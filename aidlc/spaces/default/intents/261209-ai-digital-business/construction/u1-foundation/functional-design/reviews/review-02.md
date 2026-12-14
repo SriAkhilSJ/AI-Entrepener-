@@ -1,0 +1,48 @@
+## Review
+
+**Verdict:** NOT-READY
+**Reviewer:** aidlc-architecture-reviewer-agent
+**Date:** 2026-12-14
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/functional-spec.md > §3 Queue state machine and §5b Readiness before publish | §3 lists three ways into `held` (manufacture refused, guardrail refused at publish, non-retryable publish failure), but §5b adds a fourth — the readiness check failing at publish time ("the buy link isn't ready", "this post needs an image"). That transition and the decision it records appear nowhere in §3, so the table is not the complete machine it claims to be. Its recovery is missing too: `held` leaves only through `reapprove` or `edit`, so a listing held because its buy link had not appeared yet stays held after the link exists, while A26 reads as though it then publishes by itself. | Add a row to §3 for the readiness refusal (approved to held, decision `hold` with the reason named in §5b), and state how a listing held for a missing buy link becomes publishable once the product is recorded — either automatically when the product record arrives or explicitly by the owner re-timing — and make A26 say the same thing. | New |
+| R-02 | Major | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/functional-spec.md > §3 The duplicate-post guard and §5c Publish attempts; entities.md > Invariants 4 | The guard that stops a second post tests "its current attempt id is the one it holds", but no entity carries an item's current attempt id: QueueItem has no such field and Attempt holds only queueItemId and state, so the value has to be invented. `beginAttempt` is described only as "mints the attempt id C2 requires" — what it does when an attempt for that item is already open (refuse, or hand back the existing id) is unstated, yet that is exactly what decides whether two overlapping ticks can both hold an attempt, and entities.md's "only one open attempt per item" has no stated enforcement. | Name where the item's current attempt id comes from (a `currentAttemptId` on QueueItem, or a statement that it is the single open Attempt for the item), and state `beginAttempt`'s behaviour when an open attempt already exists. | New |
+| R-03 | Minor | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/functional-spec.md > §8 Command surface > `contentHash` | The hash input is `approvedBody + format + title + price + imageRef`, but the sentence explaining it says it is what makes an edited **caption** manufacture a new product. `caption` is not an input, and C4 makes the caption the offer text while `body` is the product content — so an edited caption leaves the hash unchanged and the stated effect cannot happen. | Either correct the explanation to say an edited product body re-manufactures, or add the caption to the hash inputs if that is the intent, and make A19 and A26 say the same. | New |
+| R-04 | Minor | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/rules.md > Clock rules T2 and T5 | T2's tick order omits `drainPendingTriggers`, which the spec's tick order places between the 04:00 run and `startPublish`; T5 also adds "a `publishing` item with no attempt is stranded", which the spec's `recoverStranded` (open attempt older than 10 minutes) does not cover. The two documents describe the same tick differently. | Bring T2 into line with the spec's tick order, and either add the no-attempt case to `recoverStranded` in the spec or remove it from T5. | New |
+| R-05 | Minor | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/entities.md > PendingTrigger; functional-spec.md > §1 Entities and §5b Pending triggers | PendingTrigger carries `approvedBody`, while C6's manufacture payload calls that value `body`; nothing maps one name to the other, and for a listing the body and the caption are different strings. | Use one name for the value that becomes C6's `body`, or state the mapping beside the pending-trigger rule in §5b. | New |
+| R-06 | Minor | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/functional-spec.md > §5b Conductor surface > Pending triggers | A trigger is stored only when the handler is absent or the workspace is paused. C6 may return `Failure{retryable: true}` on storage trouble, and nothing says that failure keeps the trigger — the `attempts` field hints at retries but no rule uses it — so a transient manufacture failure at approval time loses the trigger until the owner re-times the listing. | State that a retryable manufacture failure keeps the PendingTrigger for the next tick's drain, and say what increments `attempts`. | New |
+| R-07 | Minor | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/functional-spec.md > §5b Conductor surface > `startRun` and `checkRunMissed` | Run ownership is right (u1 stores none, u3 creates it), but `startRun` appends an ActivityEntry while C10's handler returns only `{ok}`, so u1 has no runId for that entry although ADR-9 says ActivityEntry carries `runId` for attribution. `checkRunMissed` then decides a run has not started without saying what it reads to decide that. | Say where the startRun entry's runId comes from, or that it carries none, and state that `checkRunMissed` reads today's run entry to decide whether a run started. | New |
+| R-08 | Major | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/functional-spec.md > State machines > Project lifecycle, against W4 step 2 | The diagram and the written transition list disagree. The list gives no exit from `Waiting for Trigger` (the diagram returns it to `Active`), so a project that reaches it is stuck under the list. The list says any state may move to `Error`, the diagram only allows `Active`, `Working` and `Paused`, so a failure during `Initializing` has no legal path. The list gives `Error` no outgoing move while the diagram has `Error` to `Paused` and `Active`, so it is unclear whether `Error` is terminal. | Make the list and the diagram one enumeration: give `Waiting for Trigger` an exit to `Active`, say whether `Error` can be left and by whom, and say whether `Initializing` can move to `Error`. | New |
+| R-09 | Major | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/entities.md > entities > Project | C1's `Project` carries `lifecycle` and `lifecycleReason`, and that is how every other unit reads it. This design moves both into a separate `LifecycleState` row under different names (`state`, `reason`) and never says `ProjectRepo.get`/`list` compose them back, so the boundary shape every consumer relies on is unresolved. | State the read projection: `ProjectRepo.get` and `list` return `Project` with `lifecycle` and `lifecycleReason` filled from the `LifecycleState` row, and `setLifecycle` writes both. | New |
+| R-10 | Minor | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/functional-spec.md > Workflows > W3 step 2 | "Sets the active project in the session for subsequent calls" reads as a session-held default argument, which is the ambient project C1 and BR1.1 forbid; step 3 says the opposite. An implementer reading step 2 alone gets a fail-open path where a missing `projectId` is silently filled in. | Keep the selection a console display value that is always passed explicitly, and remove session-stored scope so a missing `projectId` always refuses. | New |
+| R-11 | Minor | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/rules.md > BR1.8 | "IF an object contains a secret value THEN redact it" cannot be implemented as written; nothing reliably detects a secret inside an arbitrary object. | Restate it as a boundary rule: a decrypted value lives only inside the calling function, no log, error, response or audit field carries a secret, secret-bearing records serialise through an allowlist, and a leak test asserts it. | New |
+| R-12 | Minor | aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/rules.md > BR1.7 | C3 requires a missing secret to fail as `SecretMissing` naming the settings row, never an empty string; no rule or workflow here defines reading an absent secret. | Add the missing-secret case: absent secret returns `SecretMissing` naming the kind and the settings row that fixes it. | New |
+
+> R-01 Not re-checked this round
+
+> R-02 Not re-checked this round
+
+> R-03 Not re-checked this round
+
+> R-04 Not re-checked this round
+
+> R-05 Not re-checked this round
+
+> R-06 Not re-checked this round
+
+> R-07 Not re-checked this round
+
+### Validation Tool Results
+
+| Tool | Result | Interpretation |
+|---|---|---|
+| none dispatched | not run | No validation tool was named for this pass; cross-checks were done by hand against C1, C2 and C3. |
+
+### Summary
+
+Tenancy, audit and secret shapes track C1, C2 and C3, and the U1/U9 split holds (W8 proves only the mechanism; scheduling, retention, drill and restore API stay with C15). The lifecycle state machine contradicts itself in the places that keep a project recoverable, and the `Project` read shape drops the two fields C1 requires, so fix both before Code Generation.

@@ -1,0 +1,1403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Entrepreneur — Mockup</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+  :root {
+    --bg: #080708;
+    --bg-2: #0d0b0d;
+    --panel: #141113;
+    --panel-2: #1a1518;
+    --line: #2b2024;
+    --line-2: #3a2a30;
+    --text: #f3eded;
+    --muted: #a89ba0;
+    --muted-2: #8a7c82;
+    --crimson: #ff2e4d;
+    --crimson-2: #ff7086;
+    --deep-red: #7a0f1a;
+    --blood: #a31424;
+    --bone: #efe4d2;
+    --champagne: #d8b98a;
+    --green: #5fe0a0;
+    --radius: 16px;
+    --display: "Cormorant Garamond", "Bodoni 72", Didot, "Iowan Old Style", Palatino, Georgia, serif;
+    --gold: #c9a96a;
+    --gold-soft: #e8d5b0;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background:
+      radial-gradient(1100px 600px at 12% -12%, rgba(163,20,36,.30), transparent 60%),
+      radial-gradient(800px 500px at 100% 0%, rgba(255,46,77,.10), transparent 55%),
+      radial-gradient(700px 700px at 60% 120%, rgba(122,15,26,.18), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    position: relative;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(1200px 700px at 50% -10%, transparent 42%, rgba(0,0,0,.55) 100%);
+  }
+  .app { display: grid; grid-template-columns: 252px 1fr; min-height: 100vh; position: relative; z-index: 1; }
+  .app.sidebar-collapsed { grid-template-columns: 0 1fr; }
+  .app.sidebar-collapsed .sidebar { width: 0; min-width: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
+  @media (max-width: 760px) {
+    .app.sidebar-collapsed { grid-template-columns: 1fr; }
+    .app.sidebar-collapsed .sidebar { width: 252px; padding: 18px 14px; border-right: 1px solid var(--line); visibility: visible; }
+  }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    border-right: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(20,17,19,.95), rgba(9,8,9,.95));
+    backdrop-filter: blur(12px);
+    padding: 18px 14px;
+    position: sticky; top: 0; height: 100vh;
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .sidebar::-webkit-scrollbar { display: none; }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 6px 8px 14px; position: relative; }
+  .sidebar-close { margin-left: auto; width: 26px; height: 26px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; transition: .15s ease; }
+  .sidebar-close:hover { color: var(--text); border-color: rgba(201,169,106,.4); background: rgba(255,46,77,.06); }
+  .mark {
+    width: 36px; height: 36px; border-radius: 11px;
+    background:
+      radial-gradient(circle at 32% 28%, #ff9aa7, var(--crimson) 38%, var(--deep-red) 78%, #1a0509 100%);
+    display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 14px;
+    box-shadow: 0 0 28px rgba(255,46,77,.45), inset 0 0 12px rgba(255,255,255,.18);
+    letter-spacing: -.04em;
+  }
+  .brand b { font-family: var(--display); font-size: 16px; letter-spacing: .01em; font-weight: 600; }
+  .brand small { display: block; color: var(--gold); opacity: .8; font-size: 9px; letter-spacing: .26em; margin-top: 2px; text-transform: uppercase; }
+  .nav { display: flex; flex-direction: column; gap: 3px; }
+  .nav-label { color: var(--muted-2); font-size: 9px; letter-spacing: .22em; text-transform: uppercase; padding: 12px 10px 6px; }
+  .nav button {
+    display: flex; align-items: center; gap: 11px; width: 100%;
+    background: transparent; border: 0; border-radius: 11px;
+    padding: 10px 10px; color: var(--muted); cursor: pointer; text-align: left;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+  }
+  .nav button:hover { background: rgba(255,46,77,.06); color: var(--text); }
+  .nav button.active {
+    background: linear-gradient(90deg, rgba(255,46,77,.16), rgba(255,46,77,.02));
+    color: var(--text); box-shadow: inset 2px 0 0 var(--crimson), 0 0 24px rgba(255,46,77,.08);
+  }
+  .nav button svg { width: 17px; height: 17px; flex: 0 0 auto; opacity: .8; }
+  .nav button .badge {
+    margin-left: auto; background: var(--crimson); color: #140306; font-weight: 800;
+    font-size: 9px; border-radius: 999px; padding: 2px 7px; box-shadow: 0 0 14px rgba(255,46,77,.5);
+  }
+  .sidebar-foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 14px; }
+  .owner { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 11px; }
+  .owner:hover { background: rgba(255,46,77,.05); }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%; flex: 0 0 auto;
+    background: radial-gradient(circle at 35% 30%, #3a2a30, #171113);
+    border: 1px solid var(--line-2); display: grid; place-items: center;
+    font-size: 10px; font-weight: 700; color: var(--crimson-2); letter-spacing: .04em;
+  }
+  .owner b { display: block; font-size: 12px; }
+  .owner span { display: block; color: var(--muted-2); font-size: 10px; margin-top: 1px; }
+
+  /* ---------- Main ---------- */
+  main { min-width: 0; }
+  .topbar {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 26px; border-bottom: 1px solid var(--line);
+    background: rgba(8,7,8,.55); backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .crumb { color: var(--muted-2); font-size: 12px; letter-spacing: .04em; white-space: nowrap; }
+  .crumb b { color: var(--text); font-weight: 600; }
+  .search {
+    margin-left: auto; display: flex; align-items: center; gap: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
+    padding: 8px 12px; min-width: 240px; color: var(--muted-2); font-size: 12px;
+  }
+  .search svg { width: 15px; height: 15px; }
+  .btn {
+    border: 1px solid var(--line-2); background: var(--panel); border-radius: 11px;
+    padding: 9px 14px; font-size: 12px; font-weight: 650; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px; transition: .16s ease; white-space: nowrap;
+  }
+  .btn:hover { border-color: rgba(201,169,106,.38); background: var(--panel-2); }
+  .btn.primary {
+    background: linear-gradient(135deg, var(--crimson), var(--blood));
+    border-color: transparent; color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 10px 32px rgba(255,46,77,.34);
+  }
+  .btn.primary:hover { filter: brightness(1.08); box-shadow: 0 8px 34px rgba(255,46,77,.45); }
+  .btn.ghost { background: transparent; }
+  .icon-btn {
+    width: 36px; height: 36px; padding: 0; justify-content: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
+  }
+  #newProject { margin-left: auto; }
+
+  .wrap { padding: 26px; max-width: 1500px; }
+  .view { display: none; }
+  .view.active { display: block; animation: fade .3s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+  .eyebrow { font-size: 9px; letter-spacing: .32em; text-transform: uppercase; color: var(--gold); margin-bottom: 9px; }
+  .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  .page-head h1 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 44px; line-height: 1.02; letter-spacing: -.015em; }
+  .page-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .page-head .spacer { flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    border: 1px solid var(--line-2); border-radius: 999px; padding: 5px 11px;
+    font-size: 11px; color: var(--muted); background: rgba(255,46,77,.03);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-2); }
+  .dot.live { background: var(--crimson); box-shadow: 0 0 12px rgba(255,46,77,.9); }
+  .dot.amber { background: var(--champagne); box-shadow: 0 0 10px rgba(216,185,138,.6); }
+  .dot.grey { background: var(--muted-2); }
+  .dot.violet { background: var(--crimson-2); box-shadow: 0 0 12px rgba(255,112,134,.8); }
+
+  /* ---------- KPI ---------- */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+  .kpi {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 17px 17px 15px;
+    position: relative; overflow: hidden;
+  }
+  .kpi::after {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--crimson) 38%, var(--gold) 68%, transparent);
+    opacity: .8;
+  }
+  .kpi .label { color: var(--muted); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+  .kpi .value { font-family: var(--sans); font-size: 32px; font-weight: 700; margin-top: 8px; letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum" 1, "tnum" 1; }
+  .kpi .delta { font-size: 11px; margin-top: 6px; color: var(--champagne); }
+  .kpi .delta.down { color: var(--crimson-2); }
+  .kpi .delta span { color: var(--muted-2); }
+
+  /* ---------- Layout ---------- */
+  .cols { display: grid; grid-template-columns: 1fr 372px; gap: 18px; align-items: start; }
+  .panel {
+    background: linear-gradient(180deg, rgba(30,24,27,.92), rgba(18,15,17,.96));
+    border: 1px solid #33262b; border-radius: var(--radius);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 24px 60px rgba(0,0,0,.28);
+  }
+  .panel-head { display: flex; align-items: center; gap: 10px; padding: 15px 16px; border-bottom: 1px solid var(--line); }
+  .panel-head h2 { margin: 0; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--bone); display: flex; align-items: center; gap: 8px; }
+  .panel-head h2::before { content: ""; width: 16px; height: 1px; background: var(--gold); opacity: .9; }
+  .panel-head .meta { margin-left: auto; color: var(--muted-2); font-size: 11px; }
+  .panel-body { padding: 14px 16px 16px; }
+
+  /* ---------- Project cards ---------- */
+  .projects { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .project {
+    border: 1px solid var(--line); border-radius: 13px; padding: 14px;
+    background: linear-gradient(180deg, rgba(255,46,77,.035), transparent);
+    cursor: pointer; transition: .18s ease; text-align: left; width: 100%;
+  }
+  .project:hover { border-color: #4a3038; transform: translateY(-1px); background: rgba(255,46,77,.06); }
+  .project-top { display: flex; align-items: center; gap: 10px; }
+  .project-avatar {
+    width: 38px; height: 38px; border-radius: 11px; flex: 0 0 auto;
+    display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    border: 1px solid var(--line-2);
+  }
+  .pa-1 { background: radial-gradient(circle at 35% 30%, #ff8a9a, #7a0f1a 75%); color: #fff; }
+  .pa-2 { background: radial-gradient(circle at 35% 30%, #d8b98a, #4a2b14 75%); color: #1a0f06; }
+  .pa-3 { background: radial-gradient(circle at 35% 30%, #ff7086, #3a0a12 75%); color: #fff; }
+  .pa-4 { background: radial-gradient(circle at 35% 30%, #8a6a72, #231218 75%); color: #fff; }
+  .project h3 { margin: 0; font-size: 14px; }
+  .project .sub { color: var(--muted-2); font-size: 11px; margin-top: 2px; }
+  .project .row { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 14px; }
+  .project .money { font-family: var(--sans); font-size: 20px; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum" 1, "tnum" 1; }
+  .project .money small { color: var(--muted-2); font-size: 10px; font-weight: 500; font-family: var(--sans); }
+  .project .tags { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .tag {
+    font-size: 10px; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid var(--line-2); color: var(--muted);
+  }
+  .tag.a { color: var(--crimson-2); border-color: rgba(255,46,77,.4); background: rgba(255,46,77,.07); }
+  .tag.d { color: var(--champagne); border-color: rgba(216,185,138,.35); background: rgba(216,185,138,.06); }
+  .tag.c { color: #f0c9b0; border-color: rgba(240,201,176,.3); background: rgba(240,201,176,.05); }
+  .spark { width: 78px; height: 26px; opacity: .95; }
+
+  /* ---------- Approval list ---------- */
+  .approvals { display: flex; flex-direction: column; gap: 10px; }
+  .approval {
+    border: 1px solid var(--line); border-radius: 13px; padding: 12px;
+    background: rgba(255,46,77,.025);
+  }
+  .approval .top { display: flex; align-items: center; gap: 8px; }
+  .approval .kind { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--crimson-2); }
+  .approval .when { margin-left: auto; color: var(--muted-2); font-size: 10px; }
+  .approval h4 { margin: 8px 0 4px; font-size: 13px; line-height: 1.4; font-weight: 600; }
+  .approval p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+  .approval .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .approval .actions .btn { padding: 6px 10px; font-size: 11px; }
+
+  /* ---------- Activity ---------- */
+  .activity { display: flex; flex-direction: column; }
+  .act { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid rgba(43,32,36,.6); }
+  .act:last-child { border-bottom: 0; }
+  .act .ico {
+    width: 28px; height: 28px; border-radius: 8px; flex: 0 0 auto;
+    display: grid; place-items: center; background: rgba(255,46,77,.08);
+    border: 1px solid rgba(255,46,77,.28); color: var(--crimson-2);
+  }
+  .act .ico svg { width: 14px; height: 14px; }
+  .act .txt { font-size: 12px; line-height: 1.5; }
+  .act .txt b { font-weight: 650; }
+  .act .txt span { display: block; color: var(--muted-2); font-size: 10px; margin-top: 2px; }
+
+  /* ---------- Project header ---------- */
+  .proj-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  .proj-head .big-avatar { width: 54px; height: 54px; border-radius: 15px; font-size: 18px; }
+  .proj-head h1 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 30px; }
+  .proj-head .sub { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 6px 5px 12px;
+    font-size: 11px; color: var(--muted);
+  }
+  .toggle .knob {
+    width: 30px; height: 18px; border-radius: 999px; background: rgba(255,46,77,.22);
+    border: 1px solid rgba(255,46,77,.5); position: relative;
+  }
+  .toggle .knob::after {
+    content: ""; position: absolute; top: 2px; right: 2px; width: 12px; height: 12px;
+    border-radius: 50%; background: var(--crimson); box-shadow: 0 0 10px rgba(255,46,77,.9);
+  }
+
+  /* ---------- Tabs ---------- */
+  .tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 18px; scrollbar-width: none; -ms-overflow-style: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    background: transparent; border: 0; border-bottom: 2px solid transparent;
+    padding: 10px 12px; color: var(--muted); font-size: 12px; cursor: pointer; white-space: nowrap;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--crimson); }
+
+  /* ---------- Queue cards ---------- */
+  .queue { display: flex; flex-direction: column; gap: 12px; }
+  .qcard {
+    display: grid; grid-template-columns: 118px 1fr auto; gap: 14px;
+    border: 1px solid var(--line); border-radius: 13px; padding: 12px;
+    background: rgba(255,46,77,.025);
+  }
+  .thumb { width: 118px; height: 118px; border-radius: 11px; position: relative; overflow: hidden; border: 1px solid var(--line-2); }
+  .thumb.reel { background: radial-gradient(circle at 30% 20%, #5a0a16, #1a0509 70%); }
+  .thumb.carousel { background: radial-gradient(circle at 30% 20%, #3a2a14, #150f08 70%); }
+  .thumb.link { background: radial-gradient(circle at 30% 20%, #3a0a12, #12060a 70%); }
+  .thumb .badge {
+    position: absolute; left: 7px; top: 7px; font-size: 9px; letter-spacing: .1em;
+    text-transform: uppercase; background: rgba(8,7,8,.7); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 6px; padding: 3px 6px; color: #f0e6e8;
+  }
+  .thumb .play { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.85); }
+  .thumb .play svg { width: 26px; height: 26px; filter: drop-shadow(0 2px 10px rgba(255,46,77,.5)); }
+  .thumb .lines { position: absolute; left: 10px; right: 10px; bottom: 10px; display: grid; gap: 4px; }
+  .thumb .lines i { display: block; height: 3px; border-radius: 2px; background: rgba(255,255,255,.2); }
+  .thumb .lines i:last-child { width: 60%; }
+  .qcard h3 { margin: 0 0 6px; font-size: 13px; line-height: 1.4; }
+  .qcard p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+  .qcard .meta { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .qcard .meta span { font-size: 10px; color: var(--muted-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 7px; }
+  .qcard .side { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+  .qcard .side .btn { padding: 7px 11px; font-size: 11px; }
+  .qcard .side .btn.primary { box-shadow: none; }
+
+  /* ---------- Table ---------- */
+  .table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .table th { text-align: left; color: var(--muted-2); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .table td { padding: 11px 10px; border-bottom: 1px solid rgba(43,32,36,.6); }
+  .table tr:last-child td { border-bottom: 0; }
+  .table .num { font-family: var(--mono); text-align: right; }
+  .table .up { color: var(--champagne); }
+  .table .down { color: var(--crimson-2); }
+
+  /* ---------- Brain (compact) ---------- */
+  .brain { display: flex; flex-direction: column; height: 640px; position: relative; overflow: hidden; }
+  .brain::before {
+    content: ""; position: absolute; inset: -40% -20% auto -20%; height: 70%;
+    background: radial-gradient(closest-side, rgba(255,46,77,.16), transparent 70%);
+    pointer-events: none;
+  }
+  .brain .panel-head { gap: 10px; position: relative; }
+  .brain .status { display: flex; align-items: center; gap: 7px; margin-left: auto; font-size: 10px; color: var(--muted-2); }
+  .chat { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; position: relative; }
+  .msg { max-width: 94%; }
+  .msg .who { font-size: 9px; color: var(--muted-2); margin-bottom: 5px; letter-spacing: .14em; text-transform: uppercase; }
+  .msg .bubble { border-radius: 13px; padding: 12px 14px; font-size: 12px; line-height: 1.65; }
+  .msg.ai .bubble { background: linear-gradient(180deg, rgba(255,46,77,.10), rgba(122,15,26,.08)); border: 1px solid rgba(255,46,77,.26); box-shadow: inset 0 0 24px rgba(255,46,77,.04); }
+  .msg.user { align-self: flex-end; }
+  .msg.user .who { text-align: right; }
+  .msg.user .bubble { background: var(--panel-2); border: 1px solid var(--line-2); }
+  .msg .evidence { margin-top: 9px; border-top: 1px dashed rgba(255,46,77,.28); padding-top: 8px; font-size: 11px; color: var(--muted); }
+  .msg .evidence b { color: var(--text); }
+  .msg .actions { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
+  .msg .actions .btn { padding: 6px 9px; font-size: 10px; }
+  .composer { border-top: 1px solid var(--line); padding: 12px; display: flex; gap: 8px; position: relative; }
+  .composer input { flex: 1; background: var(--bg-2); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; color: var(--text); font-size: 12px; outline: none; }
+  .composer input:focus { border-color: rgba(255,46,77,.6); box-shadow: 0 0 0 3px rgba(255,46,77,.12); }
+  .composer .send { width: 38px; height: 38px; border-radius: 11px; border: 0; cursor: pointer; background: linear-gradient(135deg, var(--crimson), var(--blood)); display: grid; place-items: center; color: #fff; box-shadow: 0 0 20px rgba(255,46,77,.35); }
+
+  /* ---------- Content studio ---------- */
+  .studio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .content-card { border: 1px solid var(--line); border-radius: 13px; overflow: hidden; background: rgba(255,46,77,.02); }
+  .content-card .preview { height: 180px; position: relative; }
+  .content-card .preview.reel { background: radial-gradient(circle at 30% 20%, #5a0a16, #150408 72%); }
+  .content-card .preview.carousel { background: radial-gradient(circle at 30% 20%, #3a2a14, #120c06 72%); }
+  .content-card .preview.image { background: radial-gradient(circle at 30% 20%, #2a0a12, #10060a 72%); }
+  .content-card .preview .frame { position: absolute; inset: 14px; border: 1px solid rgba(255,255,255,.15); border-radius: 9px; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; gap: 6px; }
+  .content-card .preview .frame b { font-family: var(--display); font-size: 17px; font-weight: 500; line-height: 1.3; }
+  .content-card .preview .frame span { font-size: 10px; color: rgba(255,255,255,.6); }
+  .content-card .preview .play { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.9); }
+  .content-card .preview .play svg { width: 34px; height: 34px; filter: drop-shadow(0 4px 14px rgba(255,46,77,.6)); }
+  .content-card .body { padding: 12px 13px 13px; }
+  .content-card h3 { margin: 0 0 5px; font-size: 13px; }
+  .content-card p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+  .content-card .foot { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+  .content-card .foot .btn { padding: 6px 9px; font-size: 10px; }
+  .content-card .foot .state { margin-left: auto; font-size: 10px; color: var(--muted-2); }
+
+  /* ---------- Brain full view ---------- */
+  .brain-hero {
+    display: grid; grid-template-columns: 320px 1fr; gap: 30px; align-items: center;
+    padding: 26px 30px; border: 1px solid var(--line); border-radius: 20px;
+    background:
+      radial-gradient(600px 300px at 12% 50%, rgba(163,20,36,.22), transparent 65%),
+      linear-gradient(180deg, rgba(26,21,24,.9), rgba(14,11,13,.9));
+    margin-bottom: 18px; overflow: hidden; position: relative;
+  }
+  .brain-hero::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 4px);
+    opacity: .5;
+  }
+  .orb-wrap { position: relative; width: 240px; height: 240px; display: grid; place-items: center; margin: 0 auto; }
+  .orb {
+    width: 150px; height: 150px; border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #ffb3bd, var(--crimson) 34%, var(--deep-red) 68%, #1a0509 100%);
+    box-shadow: 0 0 70px rgba(255,46,77,.55), 0 0 140px rgba(163,20,36,.35), inset 0 0 34px rgba(255,255,255,.18);
+    animation: orbPulse 4.5s ease-in-out infinite;
+  }
+  .ring { position: absolute; border-radius: 50%; border: 1px solid rgba(255,46,77,.28); }
+  .r1 { inset: 22px; border-top-color: rgba(255,46,77,.9); animation: spin 14s linear infinite; }
+  .r2 { inset: 2px; border-left-color: rgba(255,46,77,.65); animation: spin 22s linear infinite reverse; }
+  .r3 { inset: -18px; border-style: dashed; border-color: rgba(201,169,106,.38); animation: spin 34s linear infinite; }
+  .brain-hero .intro .eyebrow { font-size: 9px; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+  .brain-hero h1 { margin: 10px 0 8px; font-family: var(--display); font-weight: 500; font-size: 42px; line-height: 1.05; letter-spacing: -.01em; }
+  .brain-hero h1 em { color: var(--crimson); font-style: italic; }
+  .brain-hero p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; max-width: 52ch; }
+  .signal-row { display: flex; gap: 22px; margin-top: 18px; flex-wrap: wrap; }
+  .signal { }
+  .signal .k { font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted-2); }
+  .signal .v { font-family: var(--mono); font-size: 16px; margin-top: 3px; }
+  .signal .v.crimson { color: var(--crimson-2); }
+
+  .brain-grid { display: grid; grid-template-columns: 1fr 360px; gap: 18px; align-items: start; }
+  .console { display: flex; flex-direction: column; height: 520px; }
+  .console .chat { padding: 18px; }
+  .telemetry { display: flex; flex-direction: column; gap: 14px; }
+  .telemetry .panel-body { display: flex; flex-direction: column; gap: 14px; }
+  .tele { }
+  .tele .row { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+  .tele .row b { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--text); }
+  .bar { height: 4px; border-radius: 999px; background: rgba(255,255,255,.06); margin-top: 7px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--deep-red), var(--crimson)); box-shadow: 0 0 12px rgba(255,46,77,.5); }
+  .tele .hint { font-size: 10px; color: var(--muted-2); margin-top: 6px; line-height: 1.5; }
+  .memory-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 11px; line-height: 1.5; color: var(--muted); }
+  .memory-item b { color: var(--text); display: block; margin-bottom: 3px; font-size: 11px; }
+  .memory-item .src { color: var(--crimson-2); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; margin-top: 6px; display: block; }
+
+  /* ---------- Reference-style portfolio ---------- */
+  .greet { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .greet h1 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 46px; line-height: 1.02; letter-spacing: -.015em; }
+  .greet h1 .hand { font-size: 28px; }
+  .greet p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .greet .spacer { flex: 1; }
+  .kpi-top { display: flex; align-items: center; gap: 9px; }
+  .kpi-ico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,46,77,.12); border: 1px solid rgba(255,46,77,.3); color: var(--crimson-2); }
+  .kpi-ico svg { width: 14px; height: 14px; }
+  .kpi .value .of { font-size: 18px; color: var(--muted-2); }
+  .kpi .value .pos { color: var(--green); font-size: 20px; }
+  .project-list { display: flex; flex-direction: column; }
+  .project-row { display: grid; grid-template-columns: 64px 1fr 90px 118px 44px 24px; gap: 14px; align-items: center; padding: 13px 6px; border-bottom: 1px solid rgba(43,32,36,.6); }
+  .project-row:last-child { border-bottom: 0; }
+  .pthumb { width: 64px; height: 52px; border-radius: 10px; display: grid; place-items: center; font-family: var(--display); font-size: 23px; color: #fff; border: 1px solid var(--line-2); }
+  .pthumb.p1 { background: radial-gradient(circle at 30% 20%, #ff8a9a, #7a0f1a 75%); }
+  .pthumb.p2 { background: radial-gradient(circle at 30% 20%, #d8b98a, #4a2b14 75%); color: #1a0f06; }
+  .pthumb.p3 { background: radial-gradient(circle at 30% 20%, #ff7086, #3a0a12 75%); }
+  .pthumb.p4 { background: radial-gradient(circle at 30% 20%, #8a6a72, #231218 75%); }
+  .pinfo h3 { margin: 0; font-size: 14px; }
+  .psub { color: var(--muted-2); font-size: 11px; margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+  .ptags { display: flex; gap: 6px; margin-top: 7px; }
+  .tag.ok { color: #8ff0c8; border-color: rgba(95,224,160,.35); background: rgba(95,224,160,.07); }
+  .tag.pause { color: var(--muted); }
+  .prevenue { text-align: right; }
+  .prevenue .k { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted-2); }
+  .prevenue .v { font-family: var(--sans); font-size: 19px; font-weight: 700; margin-top: 2px; font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum" 1, "tnum" 1; }
+  .prevenue .pct { color: var(--green); font-size: 11px; margin-top: 1px; }
+  .switch { position: relative; width: 38px; height: 22px; display: inline-block; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid var(--line-2); cursor: pointer; transition: .2s; }
+  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted-2); transition: .2s; }
+  .switch input:checked + span { background: rgba(255,46,77,.25); border-color: rgba(255,46,77,.6); }
+  .switch input:checked + span::after { transform: translateX(16px); background: var(--crimson); box-shadow: 0 0 10px rgba(255,46,77,.9); }
+  .kebab { background: transparent; border: 0; color: var(--muted-2); cursor: pointer; font-size: 17px; }
+  .charts { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+  .chart-body { padding: 12px 16px 16px; }
+  .chart-svg { width: 100%; height: auto; display: block; }
+  .chart-legend { display: flex; gap: 14px; margin-top: 8px; color: var(--muted-2); font-size: 10px; }
+  .donut-wrap { display: flex; align-items: center; gap: 18px; padding: 14px 16px 18px; }
+  .donut { width: 132px; height: 132px; flex: 0 0 auto; }
+  .donut-center { font-family: var(--display); font-size: 26px; fill: var(--text); }
+  .donut-sub { font-family: var(--sans); font-size: 9px; fill: var(--muted-2); letter-spacing: .08em; }
+  .donut-legend { display: flex; flex-direction: column; gap: 9px; font-size: 11px; }
+  .donut-legend .row { display: flex; align-items: center; gap: 8px; }
+  .donut-legend .row i { width: 8px; height: 8px; border-radius: 50%; background: var(--crimson); }
+  .donut-legend .row b { margin-left: auto; color: var(--green); font-family: var(--mono); }
+  .brain-card .brain-mini { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .brain-orb-mini { width: 54px; height: 54px; border-radius: 50%; margin: 0 auto; background: radial-gradient(circle at 34% 28%, #ffb3bd, var(--crimson) 34%, var(--deep-red) 68%, #1a0509 100%); box-shadow: 0 0 34px rgba(255,46,77,.55); }
+  .brain-card .composer { border: 0; padding: 0; }
+  .check { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(95,224,160,.12); color: var(--green); border: 1px solid rgba(95,224,160,.35); font-size: 10px; flex: 0 0 auto; }
+  .spin { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(255,46,77,.4); color: var(--crimson-2); font-size: 10px; flex: 0 0 auto; animation: spin 2s linear infinite; }
+  .upcoming { display: flex; flex-direction: column; }
+  .up { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(43,32,36,.6); }
+  .up:last-child { border-bottom: 0; }
+  .cb { width: 15px; height: 15px; border-radius: 4px; border: 1px solid var(--line-2); flex: 0 0 auto; }
+  .up .txt { font-size: 11px; line-height: 1.4; }
+  .up .txt b { display: block; font-weight: 600; }
+  .up .txt span { color: var(--muted-2); font-size: 10px; }
+  .up .tag { margin-left: auto; }
+  .side-brain { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: radial-gradient(circle at 50% 20%, rgba(255,46,77,.12), transparent 70%); }
+  .side-brain .side-orb { width: 60px; height: 60px; border-radius: 50%; margin: 2px auto 10px; background: radial-gradient(circle at 34% 28%, #ffb3bd, var(--crimson) 34%, var(--deep-red) 68%, #1a0509 100%); box-shadow: 0 0 30px rgba(255,46,77,.5); }
+  .side-brain b { display: block; font-size: 11px; text-align: center; }
+  .side-brain .ready { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted-2); font-size: 9px; margin-top: 3px; }
+  .wave { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 18px; margin-top: 9px; }
+  .wave i { width: 2px; background: linear-gradient(180deg, var(--crimson), var(--deep-red)); border-radius: 2px; animation: wave 1.2s ease-in-out infinite; }
+  @keyframes wave { 0%,100% { height: 4px; } 50% { height: 16px; } }
+  .bell-dot { position: absolute; top: 7px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--crimson); box-shadow: 0 0 8px rgba(255,46,77,.9); }
+  .top-avatar { width: 36px; height: 36px; }
+  .top-extra { display: flex; align-items: center; gap: 8px; }
+
+  /* ---------- Signal strip, approvals, create-project ---------- */
+  .signal-line { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; color: var(--muted); font-size: 11px; }
+  .signal-line b { color: var(--text); font-weight: 600; }
+  .signal-line .warn { color: var(--crimson-2); }
+  .signal-line .link { color: var(--gold); cursor: pointer; text-decoration: none; border-bottom: 1px solid rgba(201,169,106,.4); }
+  .modal { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; background: rgba(5,4,5,.72); backdrop-filter: blur(6px); padding: 20px; }
+  .modal.open { display: grid; }
+  .modal-card { width: min(560px, 100%); background: linear-gradient(180deg, #1e181b, #141113); border: 1px solid #3a2a30; border-radius: 18px; box-shadow: 0 30px 90px rgba(0,0,0,.7); overflow: hidden; }
+  .modal-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .modal-head h2 { margin: 0; font-family: var(--display); font-size: 25px; font-weight: 500; }
+  .modal-head button { margin-left: auto; background: transparent; border: 1px solid var(--line); color: var(--muted); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; }
+  .modal-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-body label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--muted); }
+  .modal-body input:not([type=checkbox]) { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--text); font-size: 12px; outline: none; }
+  .model-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .model { text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: rgba(255,255,255,.02); cursor: pointer; }
+  .model:hover { border-color: rgba(201,169,106,.4); }
+  .model.selected { border-color: var(--crimson); box-shadow: 0 0 0 1px rgba(255,46,77,.4), 0 0 18px rgba(255,46,77,.15); }
+  .model b { display: block; font-size: 12px; }
+  .model span { display: block; color: var(--muted-2); font-size: 10px; margin-top: 3px; line-height: 1.4; }
+  .modal-body .checkline { flex-direction: row; align-items: center; gap: 8px; }
+  .modal-foot { display: flex; gap: 8px; justify-content: flex-end; }
+  .settings-section { border-top: 1px solid var(--line); padding-top: 12px; }
+  .settings-section:first-child { border-top: 0; padding-top: 0; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .seg button { border: 1px solid var(--line-2); background: var(--panel); color: var(--muted); border-radius: 8px; padding: 6px 10px; font-size: 11px; cursor: pointer; }
+  .seg button.on { border-color: var(--crimson); color: var(--text); background: rgba(255,46,77,.1); }
+  .set-row { display: flex; justify-content: space-between; gap: 14px; font-size: 11px; padding: 6px 0; color: var(--muted); }
+  .set-row b { color: var(--text); font-weight: 600; }
+  .set-row span:last-child { text-align: right; }
+  .switch input:focus-visible + span { outline: 2px solid var(--crimson-2); outline-offset: 2px; }
+  .project-row:focus-visible { outline: 2px solid var(--crimson-2); outline-offset: 2px; border-radius: 10px; }
+
+  /* ---------- Misc ---------- */
+  .grid-note { color: var(--muted-2); font-size: 11px; line-height: 1.6; padding: 12px 4px 0; }
+  .toast { position: fixed; right: 22px; bottom: 22px; z-index: 50; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 15px; font-size: 12px; color: var(--text); box-shadow: 0 18px 60px rgba(0,0,0,.65), 0 0 30px rgba(255,46,77,.08); display: none; align-items: center; gap: 10px; }
+  .toast.show { display: flex; animation: fade .2s ease; }
+  .toast .dot { background: var(--crimson); box-shadow: 0 0 10px rgba(255,46,77,.9); }
+
+  @keyframes orbPulse { 0%,100% { transform: scale(1); opacity: .95; } 50% { transform: scale(1.06); opacity: 1; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 1180px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .cols { grid-template-columns: 1fr; }
+    .brain { height: 540px; }
+    .studio { grid-template-columns: repeat(2, 1fr); }
+    .brain-grid { grid-template-columns: 1fr; }
+    .brain-hero { grid-template-columns: 1fr; text-align: center; }
+    .brain-hero p { margin: 0 auto; }
+    .signal-row { justify-content: center; }
+    .project-row { grid-template-columns: 56px 1fr 96px 38px; }
+    .project-row .spark, .project-row .kebab { display: none; }
+    .charts { grid-template-columns: 1fr; }
+    .greet h1 { font-size: 38px; }
+  }
+  @media (max-width: 1000px) {
+    .search { display: none; }
+    .greet h1 { font-size: 34px; }
+    .qcard { grid-template-columns: 90px 1fr; }
+    .thumb { width: 90px; height: 90px; }
+    .qcard .side { grid-column: 1 / -1; flex-direction: row; }
+  }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { position: fixed; left: 0; top: 0; z-index: 40; transform: translateX(-105%); transition: transform .2s ease; width: 252px; }
+    .sidebar.open { transform: none; }
+    .wrap { padding: 18px 14px; }
+    .projects { grid-template-columns: 1fr; }
+    .qcard { grid-template-columns: 76px 1fr; }
+    .thumb { width: 76px; height: 76px; }
+    .studio { grid-template-columns: 1fr; }
+    .page-head h1 { font-size: 27px; }
+    .brain-hero { padding: 22px 16px; }
+    .brain-hero h1 { font-size: 32px; }
+    .top-extra { display: none; }
+    .project-row { grid-template-columns: 44px 1fr auto 32px; gap: 10px; }
+    .project-row .prevenue .v { font-size: 16px; }
+    .project-row .prevenue .k { display: none; }
+    .brain { height: auto; max-height: 560px; }
+    .console { height: auto; max-height: 520px; }
+    .greet h1 { font-size: 34px; }
+  }
+  @media (max-width: 520px) {
+    .kpis { grid-template-columns: 1fr; }
+    .model-grid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+  :focus-visible { outline: 2px solid var(--crimson-2); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">AE</div>
+      <div><b>AI Entrepreneur</b><small>Business OS</small></div>
+      <button class="sidebar-close" id="sidebarClose" aria-label="Close navigation" title="Close navigation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <nav class="nav" aria-label="Primary">
+      <div class="nav-label">Workspace</div>
+      <button class="active" data-view="portfolio" data-primary="true" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 13h6V4H4v9Zm10 7h6V11h-6v9ZM4 20h6v-3H4v3Zm10-13h6V4h-6v3Z"/></svg>
+        Portfolio
+      </button>
+      <button data-view="portfolio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h18M3 12h18M3 17h18"/></svg>
+        Projects
+      </button>
+      <button data-view="brain">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a4 4 0 0 0-4 4 4 4 0 0 0-2 7 4 4 0 0 0 6 3 4 4 0 0 0 6-3 4 4 0 0 0-2-7 4 4 0 0 0-4-4Z"/><path d="M12 7v10"/></svg>
+        Brain
+        <span class="badge">AI</span>
+      </button>
+      <button data-view="brain">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M3 12h18"/></svg>
+        AI Activity
+        <span class="badge">3</span>
+      </button>
+      <button data-view="project">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 4-6"/></svg>
+        Analytics
+      </button>
+      <div class="nav-label">Attention</div>
+      <button data-view="approvals" data-primary="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a7 7 0 0 0-7 7v4l-2 3h18l-2-3v-4a7 7 0 0 0-7-7Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        Approvals
+        <span class="badge">4</span>
+      </button>
+      <button data-view="portfolio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/></svg>
+        Notifications
+      </button>
+      <button data-open-settings>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        Settings
+      </button>
+    </nav>
+    <div class="side-brain">
+      <div class="side-orb" aria-hidden="true"></div>
+      <b>AI Business Brain</b>
+      <div class="ready"><span class="dot live"></span> Always ready</div>
+      <div class="wave" aria-hidden="true">
+        <i style="animation-delay:0s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:.5s"></i><i style="animation-delay:.6s"></i><i style="animation-delay:.7s"></i><i style="animation-delay:.8s"></i><i style="animation-delay:.9s"></i>
+      </div>
+    </div>
+
+    <div class="sidebar-foot">
+      <div class="owner">
+        <div class="avatar">SA</div>
+        <div><b>SriAkhilSJ</b><span>Owner · 1 seat</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <button class="btn icon-btn" id="menuBtn" aria-label="Toggle navigation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <div class="crumb" id="crumb">Workspace / <b>Portfolio</b></div>
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        Search projects, content, leads…
+      </div>
+      <button class="btn primary" id="newProject">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>
+        New project
+      </button>
+      <div class="top-extra">
+        <button class="btn icon-btn" aria-label="Notifications" style="position:relative">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="17" height="17"><path d="M12 3a7 7 0 0 0-7 7v4l-2 3h18l-2-3v-4a7 7 0 0 0-7-7Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+          <span class="bell-dot"></span>
+        </button>
+        <div class="avatar top-avatar">SA</div>
+      </div>
+    </header>
+
+    <div class="wrap">
+
+      <!-- ================= PORTFOLIO ================= -->
+      <section class="view active" id="view-portfolio" aria-labelledby="portfolio-title">
+        <div class="greet">
+          <div>
+            <div class="eyebrow">Wednesday · 12 December</div>
+            <h1 id="portfolio-title">Good evening, Sri. <span class="hand">👋</span></h1>
+            <p>Your AI business portfolio is running well. Here’s what’s happening.</p>
+            <div class="signal-line">
+              <span><b>Reach</b> 42.1k · 7 days</span>
+              <span><b>Weakest gate</b> <span class="warn">clicks → sale · 2.2%</span></span>
+              <span><b>Waiting</b> <a class="link" data-go="approvals">4 approvals</a></span>
+            </div>
+          </div>
+          <div class="spacer"></div>
+          <span class="pill"><span class="dot live"></span> 4 waiting for you</span>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="6"/><path d="M15 6a6 6 0 1 1-9 5"/></svg></span><div class="label">Total revenue</div></div>
+            <div class="value">₹18,420</div>
+            <div class="delta">+32.6% <span>vs last month</span></div>
+            <div style="color:var(--muted-2); font-size:10px; margin-top:3px">₹42,980 lifetime</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 4-6"/></svg></span><div class="label">Total profit</div></div>
+            <div class="value">₹15,270</div>
+            <div class="delta">+41.3% <span>vs last month</span></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg></span><div class="label">Active projects</div></div>
+            <div class="value">3 <span class="of">/ 4</span></div>
+            <div class="delta" style="color:var(--muted-2)">1 paused <span>Digital not connected</span></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-8 0v2"/><circle cx="12" cy="7" r="4"/></svg></span><div class="label">Total leads</div></div>
+            <div class="value">2,430</div>
+            <div class="delta">+28.7% <span>vs last month</span></div>
+          </div>
+        </div>
+
+        <div class="cols">
+          <div style="display:flex; flex-direction:column; gap:18px; min-width:0">
+            <section class="panel" aria-labelledby="projects-title">
+              <div class="panel-head">
+                <h2 id="projects-title">Your projects</h2>
+                <button class="btn primary" style="margin-left:auto; padding:7px 12px; font-size:11px" data-open-create>+ Create project</button>
+              </div>
+              <div class="panel-body" style="padding-top:4px">
+                <div class="project-list">
+                  <div class="project-row" data-open-project="1">
+                    <div class="pthumb p1">F</div>
+                    <div class="pinfo">
+                      <h3>Fitness Affiliate Business</h3>
+                      <div class="psub">◎ Instagram · 120.4k followers</div>
+                      <div class="ptags"><span class="tag a">Affiliate</span><span class="tag ok">Active</span></div>
+                    </div>
+                    <svg class="spark" viewBox="0 0 78 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20 L10 18 L20 19 L30 12 L40 14 L50 8 L60 9 L70 4 L78 5" fill="none" stroke="#ff2e4d" stroke-width="2" stroke-linecap="round"/></svg>
+                    <div class="prevenue"><div class="k">Revenue</div><div class="v">₹8,240</div><div class="pct">+46%</div></div>
+                    <label class="switch" aria-label="Start or pause Fitness"><input type="checkbox" checked><span></span></label>
+                    <button class="kebab" aria-label="More">⋮</button>
+                  </div>
+
+                  <div class="project-row" data-open-project="2">
+                    <div class="pthumb p2">A</div>
+                    <div class="pinfo">
+                      <h3>AI Tools Affiliate Business</h3>
+                      <div class="psub">◎ Instagram · 68.7k followers</div>
+                      <div class="ptags"><span class="tag a">Affiliate</span><span class="tag ok">Active</span></div>
+                    </div>
+                    <svg class="spark" viewBox="0 0 78 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 L10 17 L20 13 L30 15 L40 10 L50 12 L60 7 L70 8 L78 3" fill="none" stroke="#d8b98a" stroke-width="2" stroke-linecap="round"/></svg>
+                    <div class="prevenue"><div class="k">Revenue</div><div class="v">₹6,180</div><div class="pct">+29%</div></div>
+                    <label class="switch" aria-label="Start or pause AI Tools"><input type="checkbox" checked><span></span></label>
+                    <button class="kebab" aria-label="More">⋮</button>
+                  </div>
+
+                  <div class="project-row" data-open-project="3">
+                    <div class="pthumb p3">F</div>
+                    <div class="pinfo">
+                      <h3>Finance Education</h3>
+                      <div class="psub">◎ Instagram · 84.1k followers</div>
+                      <div class="ptags"><span class="tag c">Content</span><span class="tag ok">Active</span></div>
+                    </div>
+                    <svg class="spark" viewBox="0 0 78 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8 L10 9 L20 7 L30 10 L40 12 L50 11 L60 14 L70 13 L78 15" fill="none" stroke="#ff2e4d" stroke-width="2" stroke-linecap="round"/></svg>
+                    <div class="prevenue"><div class="k">Revenue</div><div class="v">₹4,000</div><div class="pct">+37%</div></div>
+                    <label class="switch" aria-label="Start or pause Finance"><input type="checkbox" checked><span></span></label>
+                    <button class="kebab" aria-label="More">⋮</button>
+                  </div>
+
+                  <div class="project-row" data-open-project="4">
+                    <div class="pthumb p4">D</div>
+                    <div class="pinfo">
+                      <h3>Digital Product Business</h3>
+                      <div class="psub">◎ Instagram · — not connected</div>
+                      <div class="ptags"><span class="tag d">Digital product</span><span class="tag pause">Paused</span></div>
+                    </div>
+                    <svg class="spark" viewBox="0 0 78 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22 L78 22" fill="none" stroke="#6f6267" stroke-width="2" stroke-linecap="round"/></svg>
+                    <div class="prevenue"><div class="k">Revenue</div><div class="v">₹0</div><div class="pct" style="color:var(--muted-2)">—</div></div>
+                    <label class="switch" aria-label="Start or pause Digital"><input type="checkbox"><span></span></label>
+                    <button class="kebab" aria-label="More">⋮</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <div class="charts">
+              <section class="panel" aria-labelledby="rev-title">
+                <div class="panel-head"><h2 id="rev-title">Revenue overview</h2><span class="meta">Last 30 days ▾</span></div>
+                <div class="chart-body">
+                  <svg class="chart-svg" viewBox="0 0 620 220" role="img" aria-label="Revenue over the last 30 days">
+                    <defs>
+                      <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#ff2e4d" stop-opacity=".42"/>
+                        <stop offset="1" stop-color="#ff2e4d" stop-opacity="0"/>
+                      </linearGradient>
+                    </defs>
+                    <g stroke="#2b2024" stroke-width="1">
+                      <line x1="40" y1="20" x2="600" y2="20"/>
+                      <line x1="40" y1="60" x2="600" y2="60"/>
+                      <line x1="40" y1="100" x2="600" y2="100"/>
+                      <line x1="40" y1="140" x2="600" y2="140"/>
+                      <line x1="40" y1="180" x2="600" y2="180"/>
+                    </g>
+                    <path d="M40 170 C 80 160, 105 148, 130 152 S 175 132, 205 138 S 250 112, 282 120 S 330 92, 360 100 S 405 66, 438 74 S 485 46, 515 52 S 565 30, 600 36 L600 200 L40 200 Z" fill="url(#revFill)"/>
+                    <path d="M40 170 C 80 160, 105 148, 130 152 S 175 132, 205 138 S 250 112, 282 120 S 330 92, 360 100 S 405 66, 438 74 S 485 46, 515 52 S 565 30, 600 36" fill="none" stroke="#ff2e4d" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="600" cy="36" r="4" fill="#fff"/>
+                    <g fill="#6f6267" font-family="Inter, sans-serif" font-size="10">
+                      <text x="4" y="24">₹20k</text><text x="4" y="64">₹15k</text><text x="4" y="104">₹10k</text><text x="4" y="144">₹5k</text><text x="4" y="184">₹0</text>
+                      <text x="40" y="214">Jan 1</text><text x="130" y="214">Jan 5</text><text x="220" y="214">Jan 9</text><text x="310" y="214">Jan 13</text><text x="400" y="214">Jan 17</text><text x="490" y="214">Jan 21</text><text x="560" y="214">Jan 25</text>
+                    </g>
+                  </svg>
+                </div>
+              </section>
+
+              <section class="panel" aria-labelledby="perf-title">
+                <div class="panel-head"><h2 id="perf-title">Project performance</h2></div>
+                <div class="donut-wrap">
+                  <svg class="donut" viewBox="0 0 120 120" role="img" aria-label="67 percent average growth">
+                    <circle cx="60" cy="60" r="46" fill="none" stroke="#2b2024" stroke-width="12"/>
+                    <circle cx="60" cy="60" r="46" fill="none" stroke="#ff2e4d" stroke-width="12" stroke-linecap="round" stroke-dasharray="106.9 289" transform="rotate(-90 60 60)"/>
+                    <text x="60" y="57" text-anchor="middle" class="donut-center">37%</text>
+                    <text x="60" y="73" text-anchor="middle" class="donut-sub">AVG. GROWTH</text>
+                  </svg>
+                  <div class="donut-legend">
+                    <div class="row"><i></i><span>Fitness</span><b>+46%</b></div>
+                    <div class="row"><i style="background:#d8b98a"></i><span>AI Tools</span><b>+29%</b></div>
+                    <div class="row"><i style="background:#a31424"></i><span>Finance</span><b>+37%</b></div>
+                    <div class="row"><i style="background:#6f6267"></i><span>Digital</span><b style="color:var(--muted-2)">—</b></div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:18px; min-width:0">
+            <section class="panel brain-card" aria-labelledby="brain-card-title">
+              <div class="panel-head"><h2 id="brain-card-title">AI Business Brain</h2><span class="meta"><span class="dot live" style="display:inline-block; margin-right:6px"></span>Always ready</span></div>
+              <div class="brain-mini">
+                <div class="brain-orb-mini" aria-hidden="true"></div>
+                <form class="composer" onsubmit="return false"><input aria-label="Chat with your AI Entrepreneur" placeholder="Chat with your AI Entrepreneur…"><button class="send" aria-label="Send" data-toast="The brain is thinking…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg></button></form>
+                <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted-2)"><span>Portfolio budget</span><span>₹486 / ₹500</span></div>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="activity-title">
+              <div class="panel-head"><h2 id="activity-title">Today’s AI activity</h2><span class="meta">View all</span></div>
+              <div class="panel-body">
+                <div class="activity">
+                  <div class="act"><span class="check">✓</span><div class="txt"><b>Analysed content performance for Fitness</b><span>2 min ago</span></div></div>
+                  <div class="act"><span class="check">✓</span><div class="txt"><b>Found 3 new affiliate products (AI Tools)</b><span>8 min ago</span></div></div>
+                  <div class="act"><span class="check">✓</span><div class="txt"><b>Generated 5 reel scripts (Finance)</b><span>14 min ago</span></div></div>
+                  <div class="act"><span class="spin">◌</span><div class="txt"><b>Preparing tomorrow’s content calendar…</b><span>In progress</span></div></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="actions-title">
+              <div class="panel-head"><h2 id="actions-title">Upcoming actions</h2><span class="meta">View all</span></div>
+              <div class="panel-body">
+                <div class="upcoming">
+                  <div class="up"><span class="cb"></span><div class="txt"><b>Review &amp; approve 5 reels</b><span>Finance</span></div><span class="tag a">Approval</span></div>
+                  <div class="up"><span class="cb"></span><div class="txt"><b>Connect Instagram for Digital Product</b><span>Setup</span></div><span class="tag d">Setup</span></div>
+                  <div class="up"><span class="cb"></span><div class="txt"><b>Approve new affiliate product</b><span>AI Tools</span></div><span class="tag a">Approval</span></div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <p class="grid-note">Mockup only. Numbers are illustrative. The real screen reads the project records, the approval queue and the money facts.</p>
+      </section>
+
+      <!-- ================= APPROVALS (cross-project) ================= -->
+      <section class="view" id="view-approvals" aria-labelledby="approvals-page-title">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Across all projects</div>
+            <h1 id="approvals-page-title">Approvals</h1>
+            <p>4 items waiting · oldest 2h · nothing publishes without your decision.</p>
+          </div>
+          <div class="spacer"></div>
+          <span class="pill"><span class="dot live"></span> One queue, every business</span>
+        </div>
+        <div class="cols">
+          <div style="display:flex; flex-direction:column; gap:18px; min-width:0">
+            <section class="panel" aria-labelledby="queue-all-title">
+              <div class="panel-head"><h2 id="queue-all-title">Waiting for you</h2><span class="meta">4</span></div>
+              <div class="panel-body">
+                <div class="queue">
+                  <article class="qcard">
+                    <div class="thumb reel"><span class="badge">Reel · 10s</span><div class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div><div class="lines"><i></i><i></i></div></div>
+                    <div>
+                      <div class="psub" style="margin-bottom:6px">Fitness Affiliate · 2h</div>
+                      <h3>“3 mistakes killing your morning workout”</h3>
+                      <p>Caption: <b>#ad</b> 3 mistakes killing your morning workout… · disclosure on line 1 · link <b>/go/fit-8f2a</b>.</p>
+                      <div class="meta"><span>Caption preview</span><span>Disclosure #ad</span><span>Affiliate link</span></div>
+                    </div>
+                    <div class="side"><button class="btn primary" data-toast="Approved. It will publish at 7:30 AM IST.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><button class="btn ghost" data-toast="Rejected. Add one line of reason so the next run learns.">Reject</button></div>
+                  </article>
+
+                  <article class="qcard">
+                    <div class="thumb carousel"><span class="badge">Carousel · 6</span><div class="lines"><i></i><i></i><i></i></div></div>
+                    <div>
+                      <div class="psub" style="margin-bottom:6px">AI Tools Affiliate · 4h</div>
+                      <h3>“5 prompts that replace a $50/hr VA”</h3>
+                      <p>Caption: 5 prompts… · no link · save-bait checklist on slide 5.</p>
+                      <div class="meta"><span>Caption preview</span><span>No disclosure needed</span><span>No link</span></div>
+                    </div>
+                    <div class="side"><button class="btn primary" data-toast="Approved. It will publish at 6:00 PM IST.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><button class="btn ghost" data-toast="Rejected. Add one line of reason so the next run learns.">Reject</button></div>
+                  </article>
+
+                  <article class="qcard">
+                    <div class="thumb link"><span class="badge">Plan change</span><div class="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 4-6"/></svg></div><div class="lines"><i></i><i></i></div></div>
+                    <div>
+                      <div class="psub" style="margin-bottom:6px">Fitness Affiliate · plan change · 6h</div>
+                      <h3>Switch the affiliate offer to the 30-day-cookie program</h3>
+                      <p>Why: 312 clicks, 7 sales (2.2%). The current program’s landing page is the drop. Expected: +2 sales/week. Confidence: moderate.</p>
+                      <div class="meta"><span>Evidence: click-out log, 7 days</span><span>Payout ₹1,200</span><span>Never silent</span></div>
+                    </div>
+                    <div class="side"><button class="btn primary" data-toast="Approved. The plan change applies from the next run.">Approve</button><button class="btn ghost" data-toast="Rejected. The agent keeps the current offer and records why.">Reject</button></div>
+                  </article>
+
+                  <article class="qcard">
+                    <div class="thumb link"><span class="badge">Listing</span><div class="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7 12 3 4 7v10l8 4 8-4V7Z"/><path d="m4 7 8 4 8-4M12 21V11"/></svg></div><div class="lines"><i></i><i></i></div></div>
+                    <div>
+                      <div class="psub" style="margin-bottom:6px">Digital Product · listing · 1h</div>
+                      <h3>“7-Day Reset” — digital planner</h3>
+                      <p>Price <b>₹99</b> · buyer receives a PDF · checkout <b>/buy/7dr</b>. Instagram is not connected, so approving prepares the product; publishing waits for the connection.</p>
+                      <div class="meta"><span>Price ₹99</span><span>PDF · 18 pages</span><span>Needs connection</span></div>
+                    </div>
+                    <div class="side"><button class="btn primary" data-toast="Approved. The product is prepared; publishing waits for Instagram.">Approve</button><button class="btn ghost" data-toast="Opened the listing editor.">Edit</button><button class="btn ghost" data-toast="Rejected. Add one line of reason.">Reject</button></div>
+                  </article>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:18px; min-width:0">
+            <section class="panel" aria-labelledby="by-project-title">
+              <div class="panel-head"><h2 id="by-project-title">By project</h2></div>
+              <div class="panel-body">
+                <div class="upcoming">
+                  <div class="up"><span class="cb"></span><div class="txt"><b>Fitness Affiliate</b><span>2 waiting · reel + offer</span></div><span class="tag a">2</span></div>
+                  <div class="up"><span class="cb"></span><div class="txt"><b>AI Tools Affiliate</b><span>1 waiting · carousel</span></div><span class="tag a">1</span></div>
+                  <div class="up"><span class="cb"></span><div class="txt"><b>Finance Education</b><span>nothing waiting</span></div><span class="tag pause">0</span></div>
+                  <div class="up"><span class="cb"></span><div class="txt"><b>Digital Product</b><span>1 waiting · listing · not connected</span></div><span class="tag d">1</span></div>
+                </div>
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="rule-title">
+              <div class="panel-head"><h2 id="rule-title">The rule</h2></div>
+              <div class="panel-body">
+                <div class="memory-item"><b>One decision per item</b>Approve, edit or reject each post, carousel, link or plan change. A rejection needs one line of reason; the next run redrafts from it.<span class="src">Owner rule · M1</span></div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <p class="grid-note">Mockup only. The queue reads every project's pending items; a plan change is an item too.</p>
+      </section>
+
+      <!-- ================= PROJECT ================= -->
+      <section class="view" id="view-project" aria-labelledby="project-title">
+        <div class="proj-head">
+          <div class="project-avatar pa-1 big-avatar">F</div>
+          <div style="min-width:0; flex:1 1 220px">
+            <h1 id="project-title">Fitness Affiliate</h1>
+            <div class="sub">Home workouts · India · Instagram @freed_om8442</div>
+          </div>
+          <span class="tag a">Affiliate</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-left:auto">
+            <div class="toggle" role="group" aria-label="Business control"><span>Active</span><span class="knob" aria-hidden="true"></span></div>
+            <button class="btn">Open Instagram</button>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Project sections">
+          <button class="tab active" data-view="project" data-default="true">Overview</button>
+          <button class="tab" data-view="brain">Brain</button>
+          <button class="tab" data-view="project">Research</button>
+          <button class="tab" data-view="project">Strategy</button>
+          <button class="tab" data-view="project">Affiliates</button>
+          <button class="tab" data-view="content">Content studio</button>
+          <button class="tab" data-view="project">Calendar</button>
+          <button class="tab" data-view="project">Instagram</button>
+          <button class="tab" data-view="project">DM</button>
+          <button class="tab" data-view="project">Leads</button>
+          <button class="tab" data-view="project">Analytics</button>
+          <button class="tab" data-view="project">Revenue</button>
+          <button class="tab" data-view="project">Memory</button>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi"><div class="label">Revenue</div><div class="value">₹8,240</div><div class="delta">+9.1% <span>vs last week</span></div></div>
+          <div class="kpi"><div class="label">Reach</div><div class="value">42.1k</div><div class="delta">+18.3% <span>vs last week</span></div></div>
+          <div class="kpi"><div class="label">Clicks</div><div class="value">312</div><div class="delta">+6.4% <span>vs last week</span></div></div>
+          <div class="kpi"><div class="label">Conversions</div><div class="value">7</div><div class="delta">+2 <span>this week</span></div></div>
+        </div>
+
+        <div class="cols">
+          <div style="display:flex; flex-direction:column; gap:18px; min-width:0">
+            <section class="panel" aria-labelledby="queue-title">
+              <div class="panel-head"><h2 id="queue-title">Approval queue</h2><span class="meta">3 waiting · oldest 2h</span></div>
+              <div class="panel-body">
+                <div class="queue">
+                  <article class="qcard">
+                    <div class="thumb reel"><span class="badge">Reel · 10s</span><div class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div><div class="lines"><i></i><i></i></div></div>
+                    <div><h3>“3 mistakes killing your morning workout”</h3><p>Hook 0–2s · three fast beats · CTA to the link. Caption carries the affiliate disclosure on line 1.</p><div class="meta"><span>Canva template</span><span>Affiliate link</span><span>₹0 cost</span></div></div>
+                    <div class="side"><button class="btn primary" data-toast="Approved. It will publish at 7:30 AM IST.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><button class="btn ghost" data-toast="Rejected. The agent will draft a new angle.">Reject</button></div>
+                  </article>
+                  <article class="qcard">
+                    <div class="thumb carousel"><span class="badge">Carousel · 6</span><div class="lines"><i></i><i></i><i></i></div></div>
+                    <div><h3>“The 5-minute warm-up that fixes knee pain”</h3><p>Slide 1 hook · slides 2–4 one idea each · slide 5 checklist · slide 6 offer.</p><div class="meta"><span>Canva template</span><span>Save-bait</span><span>No link</span></div></div>
+                    <div class="side"><button class="btn primary" data-toast="Approved. It will publish at 6:00 PM IST.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><button class="btn ghost" data-toast="Rejected. The agent will draft a new angle.">Reject</button></div>
+                  </article>
+                  <article class="qcard">
+                    <div class="thumb link"><span class="badge">Link</span><div class="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg></div><div class="lines"><i></i><i></i></div></div>
+                    <div><h3>New affiliate program — 24% commission</h3><p>12k monthly searches, ₹1,200 average payout, 30-day cookie. The agent ranked it #1 of 3.</p><div class="meta"><span>Evidence: 3 sources</span><span>Payout ₹1,200</span><span>Lock 30d</span></div></div>
+                    <div class="side"><button class="btn primary" data-toast="Approved. The link is now available to the agent.">Approve</button><button class="btn ghost" data-toast="Rejected. The agent will not use it.">Reject</button></div>
+                  </article>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="perf-title">
+              <div class="panel-head"><h2 id="perf-title">Content performance</h2><span class="meta">last 7 days</span></div>
+              <div class="panel-body">
+                <table class="table">
+                  <thead><tr><th>Post</th><th>Reach</th><th>Saves</th><th>Clicks</th><th class="num">Revenue</th></tr></thead>
+                  <tbody>
+                    <tr><td>Reel — “text hook vs logo”</td><td class="num">18,400</td><td class="num">412</td><td class="num">186</td><td class="num up">₹5,040</td></tr>
+                    <tr><td>Carousel — knee warm-up</td><td class="num">11,200</td><td class="num">690</td><td class="num">74</td><td class="num">₹1,600</td></tr>
+                    <tr><td>Reel — “you are doing it wrong”</td><td class="num">8,900</td><td class="num">201</td><td class="num">52</td><td class="num">₹1,600</td></tr>
+                    <tr><td>Static — quote card</td><td class="num">3,600</td><td class="num">44</td><td class="num">0</td><td class="num">₹0</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:18px; min-width:0">
+            <section class="panel brain" id="brain" aria-labelledby="brain-title">
+              <div class="panel-head"><h2 id="brain-title">Business Brain</h2><span class="status"><span class="dot live"></span> online</span></div>
+              <div class="chat">
+                <div class="msg ai">
+                  <div class="who">Brain</div>
+                  <div class="bubble">This week revenue is ₹8,240 (+9.1%). The weakest gate is <b>clicks → sale</b>: 312 clicks, 7 sales (2.2%). The text-hook reel drove 58% of clicks.<div class="evidence"><b>Evidence:</b> Instagram insights, 7 days · affiliate report, 7 days</div><div class="actions"><button class="btn" data-toast="Prepared: 3 more text-hook reels.">Do more of this</button><button class="btn ghost" data-view="brain">Open full Brain</button></div></div>
+                </div>
+                <div class="msg user"><div class="who">You</div><div class="bubble">The affiliate campaign isn’t generating sales. What should we change first?</div></div>
+                <div class="msg ai">
+                  <div class="who">Brain</div>
+                  <div class="bubble">The offer is the problem, not the content. 312 clicks and only 7 sales is a 2.2% conversion; the program’s own landing page is the drop. I’d test one thing: switch to the 30-day-cookie program with the ₹1,200 payout and keep the same reels.<div class="evidence"><b>Confidence:</b> moderate · <b>Evidence:</b> click-out log, 7 days; program terms</div><div class="actions"><button class="btn primary" data-toast="Prepared a plan change for your approval.">Prepare the change</button><button class="btn ghost" data-toast="Showing the two programs side by side.">Compare offers</button></div></div>
+                </div>
+              </div>
+              <form class="composer" onsubmit="return false"><input aria-label="Ask the Business Brain" placeholder="Ask the brain about this business…" /><button class="send" aria-label="Send" data-toast="The brain is thinking…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg></button></form>
+            </section>
+
+            <section class="panel" aria-labelledby="instagram-title">
+              <div class="panel-head"><h2 id="instagram-title">Instagram</h2><span class="meta"><span class="dot live" style="display:inline-block;margin-right:6px"></span>Connected</span></div>
+              <div class="panel-body">
+                <div class="memory-item"><b>@freed_om8442</b>Token valid until 8 Feb 2027 · re-authorise if posting fails.<span class="src">Encrypted at rest · per project</span></div>
+                <button class="btn" style="margin-top:10px" data-toast="Reconnect: paste a fresh token on the connection screen.">Reconnect</button>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="budget-title">
+              <div class="panel-head"><h2 id="budget-title">Budget</h2><span class="meta">the only hard stop</span></div>
+              <div class="panel-body">
+                <div class="tele"><div class="row"><span>Portfolio lifetime</span><b>₹486 / ₹500</b></div><div class="bar"><i style="width:97%"></i></div></div>
+                <div class="tele" style="margin-top:10px"><div class="row"><span>This project today</span><b>₹4.20 / ₹10</b></div><div class="bar"><i style="width:42%"></i></div></div>
+                <div class="hint">Resets 00:00 IST. At ₹500 the machine stops.</div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <p class="grid-note">Mockup only. The Brain answers from measured facts and shows its evidence; it never invents a number.</p>
+      </section>
+
+      <!-- ================= BRAIN (full) ================= -->
+      <section class="view" id="view-brain" aria-labelledby="brain-page-title">
+        <div class="brain-hero">
+          <div class="orb-wrap" aria-hidden="true">
+            <div class="orb"></div>
+            <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+          </div>
+          <div class="intro">
+            <div class="eyebrow">Business Brain · always aware</div>
+            <h1 id="brain-page-title">It knows <em>the business.</em></h1>
+            <p>Four projects, ₹18,420 of revenue this month, four approvals waiting, and one weak gate. The Brain holds the context so you never re-explain the niche, the goal or last week’s decision.</p>
+            <div class="signal-row">
+              <div class="signal"><div class="k">Projects</div><div class="v">04</div></div>
+              <div class="signal"><div class="k">Revenue</div><div class="v">₹18,420</div></div>
+              <div class="signal"><div class="k">Pending</div><div class="v crimson">04</div></div>
+              <div class="signal"><div class="k">Weakest gate</div><div class="v crimson">clicks → sale</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="brain-grid">
+          <section class="panel console" aria-labelledby="console-title">
+            <div class="panel-head"><h2 id="console-title">Conversation</h2><span class="meta"><span class="dot live" style="display:inline-block; margin-right:6px"></span>reading 4 projects</span></div>
+            <div class="chat">
+              <div class="msg user"><div class="who">You</div><div class="bubble">Which business should I focus on this week?</div></div>
+              <div class="msg ai">
+                <div class="who">Brain</div>
+                <div class="bubble">Fitness Affiliate. It has the strongest signal: 42.1k reach, 312 clicks, 7 sales. It is one offer change away from a better conversion. AI Tools is second; Finance is third; Digital Product Business has no data yet.<div class="evidence"><b>Evidence:</b> 7-day reach and click-outs across all projects · <b>Confidence:</b> high</div><div class="actions"><button class="btn primary" data-toast="Prepared a one-change plan for Fitness.">Prepare the change</button><button class="btn ghost" data-toast="Opening the comparison.">Compare projects</button></div></div>
+              </div>
+              <div class="msg ai">
+                <div class="who">Brain</div>
+                <div class="bubble">What I would not do: start a fifth project, or change the niche. The playbook says the current niche works; the offer is the drop.<div class="evidence"><b>Evidence:</b> playbook · 3 winning hooks; stop-loss counter at 0</div></div>
+              </div>
+            </div>
+            <form class="composer" onsubmit="return false"><input aria-label="Ask the Business Brain" placeholder="Ask anything about the businesses…" /><button class="send" aria-label="Send" data-toast="The brain is thinking…"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg></button></form>
+          </section>
+
+          <aside class="telemetry" aria-label="Brain telemetry">
+            <section class="panel">
+              <div class="panel-head"><h2>Signals</h2><span class="meta">live</span></div>
+              <div class="panel-body">
+                <div class="tele"><div class="row"><span>Market signal</span><b>strong</b></div><div class="bar"><i style="width:82%"></i></div><div class="hint">3 affiliate programs, 12k monthly searches.</div></div>
+                <div class="tele"><div class="row"><span>Content signal</span><b>rising</b></div><div class="bar"><i style="width:68%"></i></div><div class="hint">Text-hook reels: 4× reach vs logo openers.</div></div>
+                <div class="tele"><div class="row"><span>Offer signal</span><b style="color:var(--crimson-2)">weak</b></div><div class="bar"><i style="width:22%"></i></div><div class="hint">2.2% clicks → sale. The landing page is the drop.</div></div>
+                <div class="tele"><div class="row"><span>Budget · portfolio</span><b>₹486 / ₹500</b></div><div class="bar"><i style="width:97%"></i></div><div class="hint">₹500 lifetime across all projects. This project ₹10/day, resets 00:00 IST; out-of-budget pauses drafting.</div></div>
+                <div class="hint" style="border-top:1px solid var(--line); padding-top:10px">Score = 7-day change vs the prior 7 days, normalized 0–100. Inputs: reach, saves, clicks, confirmed sales.</div>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>Memory</h2><span class="meta">what it keeps</span></div>
+              <div class="panel-body" style="gap:10px">
+                <div class="memory-item"><b>Text hook in the first second</b>4× reach across 3 reels.<span class="src">Playbook · measured</span></div>
+                <div class="memory-item"><b>Niche is the owner’s choice</b>A niche change needs approval.<span class="src">Project rule · affirmed</span></div>
+                <div class="memory-item"><b>Affiliate first</b>The first rupee comes from a commission.<span class="src">Scope · confirmed</span></div>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>Last decision</h2></div>
+              <div class="panel-body">
+                <div class="memory-item"><b>Change one thing: the offer</b>Hypothesis: a 30-day-cookie program lifts conversion. Expected: +2 sales/week.<span class="src">Awaiting your approval</span></div>
+              </div>
+            </section>
+          </aside>
+        </div>
+        <p class="grid-note">Mockup only. The orb is decorative; the real Brain reads project memory, measured facts and the decision record.</p>
+      </section>
+
+      <!-- ================= CONTENT STUDIO ================= -->
+      <section class="view" id="view-content" aria-labelledby="studio-title">
+        <div class="page-head">
+          <div><h1 id="studio-title">Content studio</h1><p>Fitness Affiliate · one idea, three formats, one queue</p></div>
+          <div class="spacer"></div>
+          <button class="btn primary" data-toast="Drafting a new reel for this week."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M12 5v14M5 12h14"/></svg>New draft</button>
+        </div>
+
+        <div class="tag" style="margin-bottom:16px; display:inline-flex; gap:8px; padding:6px 10px"><span class="dot live"></span> Playbook: text hook in the first second · 10s · CTA at 6s</div>
+
+        <div class="studio">
+          <article class="content-card">
+            <div class="preview reel"><div class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div><div class="frame"><b>“Your warm-up is the reason you’re sore.”</b><span>Reel · 10s · 1080×1920</span></div></div>
+            <div class="body"><h3>Reel — hook + 3 beats</h3><p>Text hook, three fast cuts, CTA to the link. Rendered from a Canva template.</p><div class="foot"><button class="btn primary" data-toast="Sent for approval.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><span class="state">Draft</span></div></div>
+          </article>
+          <article class="content-card">
+            <div class="preview carousel"><div class="frame"><b>“5-minute warm-up that fixes knee pain”</b><span>Carousel · 6 slides · 1080×1350</span></div></div>
+            <div class="body"><h3>Carousel — Save-bait</h3><p>Hook, one idea per slide, a checklist people save, offer on the last slide.</p><div class="foot"><button class="btn primary" data-toast="Sent for approval.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><span class="state">Draft</span></div></div>
+          </article>
+          <article class="content-card">
+            <div class="preview image"><div class="frame"><b>“The 2-minute rule”</b><span>Image · 1080×1350</span></div></div>
+            <div class="body"><h3>Image — Quote card</h3><p>A single line, readable at thumbnail size. No link; it feeds the profile.</p><div class="foot"><button class="btn primary" data-toast="Sent for approval.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><span class="state">Draft</span></div></div>
+          </article>
+          <article class="content-card">
+            <div class="preview reel"><div class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div><div class="frame"><b>“Stop stretching before you lift.”</b><span>Reel · 8s · 1080×1920</span></div></div>
+            <div class="body"><h3>Reel — contrarian hook</h3><p>One claim, one proof, one CTA. Generated with Gemini Omni Flash.</p><div class="foot"><button class="btn primary" data-toast="Sent for approval.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><span class="state">Draft</span></div></div>
+          </article>
+          <article class="content-card">
+            <div class="preview carousel"><div class="frame"><b>“What I’d do with ₹0 and 30 days”</b><span>Carousel · 6 slides</span></div></div>
+            <div class="body"><h3>Carousel — Story</h3><p>A short story with one takeaway. Built from last week’s best-performing structure.</p><div class="foot"><button class="btn primary" data-toast="Sent for approval.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><span class="state">Draft</span></div></div>
+          </article>
+          <article class="content-card">
+            <div class="preview image"><div class="frame"><b>“3 programs I’d actually recommend”</b><span>Carousel · 6 slides</span></div></div>
+            <div class="body"><h3>Carousel — Affiliate list</h3><p>Three programs with a plain reason each. Disclosure on line 1 of the caption.</p><div class="foot"><button class="btn primary" data-toast="Sent for approval.">Approve</button><button class="btn ghost" data-toast="Opened the editor.">Edit</button><span class="state">Draft</span></div></div>
+          </article>
+        </div>
+        <p class="grid-note">Mockup only. Reels are rendered from templates (Canva) or generated (Gemini Omni Flash); the agent supplies the text, images and timings.</p>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<div class="modal" id="createModal" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="createTitle">Create a project</h2>
+      <button id="closeCreate" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <label>Project name<input placeholder="Fitness Affiliate" /></label>
+      <label>Niche<input placeholder="Home workouts for beginners" /><span style="color:var(--muted-2); font-size:10px">Or let the AI propose three — each with a buyer, an offer and a source.</span></label>
+      <div>
+        <div class="eyebrow" style="margin-bottom:8px">Business model</div>
+        <div class="model-grid">
+          <button class="model" data-model="affiliate"><b>Affiliate</b><span>Promote other products for commission.</span></button>
+          <button class="model" data-model="digital"><b>Digital product</b><span>Make and sell your own file.</span></button>
+          <button class="model" data-model="content"><b>Content creation</b><span>Sponsored posts and brand deals.</span></button>
+          <button class="model selected" data-model="both"><b>Both</b><span>Affiliate and/or product beside content.</span></button>
+        </div>
+      </div>
+      <label class="checkline"><input type="checkbox" /> Connect an Instagram professional account now</label>
+      <div class="modal-foot"><button class="btn ghost" id="cancelCreate">Cancel</button><button class="btn primary" id="confirmCreate">Create project</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal-card" style="width:min(680px,100%)">
+    <div class="modal-head"><h2 id="settingsTitle">Settings &amp; controls</h2><button id="closeSettings" aria-label="Close">×</button></div>
+    <div class="modal-body">
+      <div class="settings-section">
+        <div class="eyebrow">Autonomy</div>
+        <div class="seg"><button>Advisory</button><button class="on">Assisted</button><button>Autonomous</button></div>
+        <div style="font-size:10px;color:var(--muted-2);margin-top:6px">Public actions still need your decision in every mode.</div>
+      </div>
+      <div class="settings-section">
+        <div class="eyebrow">Spending caps</div>
+        <div class="set-row"><span>Portfolio lifetime</span><span><b>₹486 / ₹500</b></span></div>
+        <div class="set-row"><span>This project today</span><span><b>₹4.20 / ₹10</b> · resets 00:00 IST</span></div>
+        <div style="font-size:10px;color:var(--muted-2);margin-top:6px">At a cap: wait, authorize one operation, or raise the cap. A one-off does not change the default or unblock others.</div>
+      </div>
+      <div class="settings-section">
+        <div class="eyebrow">One-operation approvals</div>
+        <div class="memory-item"><b>Weekly analysis · ₹18</b>Owner-approved for one run · 12:40 IST · everything else stays blocked.<span class="src">Audited</span></div>
+      </div>
+      <div class="settings-section">
+        <div class="eyebrow">Providers · quality first</div>
+        <div class="set-row"><span>Model</span><span><b>Best available</b> · Gemini</span></div>
+        <div class="set-row"><span>Video</span><span><b>Gemini Omni 1.2 Flash</b></span></div>
+        <div class="set-row"><span>Design</span><span><b>Canva</b> · local fallback guaranteed</span></div>
+        <div class="set-row"><span>Search</span><span><b>SearXNG</b> · DDG supplementary</span></div>
+        <div style="font-size:10px;color:var(--muted-2);margin-top:6px">A switch is offered only with its quality evaluation; never a silent downgrade.</div>
+      </div>
+      <div class="settings-section">
+        <div class="eyebrow">Security</div>
+        <div class="set-row"><span>Owner account</span><span><b>1</b> · argon2id</span></div>
+        <div class="set-row"><span>Session</span><span><b>30 days</b> inactivity</span></div>
+        <div class="set-row"><span>Sign-in limit</span><span><b>5</b> failed attempts/min</span></div>
+      </div>
+      <div class="settings-section">
+        <div class="eyebrow">Instagram</div>
+        <div class="set-row"><span>Fitness Affiliate</span><span><b>Connected</b> · @freed_om8442</span></div>
+        <div class="set-row"><span>Digital Product</span><span><b>Not connected</b> · setup</span></div>
+      </div>
+      <div class="settings-section">
+        <div class="eyebrow">Data</div>
+        <div class="set-row"><span>Export</span><span><b>JSON</b> · activity, decisions, money</span></div>
+        <div class="set-row"><span>Delete customer data</span><span><b>Delete PII</b> · finance records retained</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="dot"></span><span id="toastText"></span></div>
+
+<script>
+  const views = document.querySelectorAll('.view');
+  const navButtons = document.querySelectorAll('.nav button');
+  const tabs = document.querySelectorAll('.tab');
+  const sidebar = document.getElementById('sidebar');
+  const menuBtn = document.getElementById('menuBtn');
+
+  function showView(name) {
+    views.forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+    navButtons.forEach(b => {
+      const on = b.dataset.primary === 'true' && b.dataset.view === name;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    tabs.forEach(t => {
+      const on = t.dataset.view === name && (name !== 'project' || t.dataset.default === 'true');
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const crumb = document.getElementById('crumb');
+    if (crumb) {
+      crumb.innerHTML = name === 'portfolio'
+        ? 'Workspace / <b>Portfolio</b>'
+        : name === 'brain'
+          ? 'Workspace / <b>Business Brain</b>'
+          : name === 'approvals'
+            ? 'Workspace / <b>Approvals</b>'
+            : name === 'content'
+              ? 'Workspace / <b>Fitness Affiliate</b> / Content studio'
+              : 'Workspace / <b>Fitness Affiliate</b> / Overview';
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    sidebar.classList.remove('open');
+  }
+
+  navButtons.forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+  tabs.forEach(t => t.addEventListener('click', () => {
+    if (t.dataset.view) showView(t.dataset.view);
+  }));
+
+  document.querySelectorAll('[data-open-project]').forEach(card => {
+    card.addEventListener('click', () => showView('project'));
+  });
+  document.querySelectorAll('.project-row .switch, .project-row .kebab').forEach(el => {
+    el.addEventListener('click', (e) => e.stopPropagation());
+  });
+
+  document.querySelectorAll('[data-toast]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = document.getElementById('toast');
+      document.getElementById('toastText').textContent = el.dataset.toast;
+      t.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+      if (el.dataset.view) showView(el.dataset.view);
+    });
+  });
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastText').textContent = msg;
+    t.classList.add('show');
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  const createModal = document.getElementById('createModal');
+  const openCreate = () => { createModal.classList.add('open'); document.getElementById('closeCreate').focus(); };
+  const closeCreate = () => createModal.classList.remove('open');
+  document.getElementById('newProject').addEventListener('click', openCreate);
+  document.querySelectorAll('[data-open-create]').forEach(b => b.addEventListener('click', openCreate));
+  document.getElementById('closeCreate').addEventListener('click', closeCreate);
+  document.getElementById('cancelCreate').addEventListener('click', closeCreate);
+  document.getElementById('confirmCreate').addEventListener('click', () => { closeCreate(); showToast('Project created. The first run starts now.'); });
+  createModal.addEventListener('click', (e) => { if (e.target === createModal) closeCreate(); });
+  document.querySelectorAll('.model').forEach(m => m.addEventListener('click', () => {
+    document.querySelectorAll('.model').forEach(x => x.classList.remove('selected'));
+    m.classList.add('selected');
+  }));
+
+  const settingsModal = document.getElementById('settingsModal');
+  const openSettings = () => { settingsModal.classList.add('open'); document.getElementById('closeSettings').focus(); };
+  const closeSettings = () => settingsModal.classList.remove('open');
+  document.querySelectorAll('[data-open-settings]').forEach(b => b.addEventListener('click', openSettings));
+  document.getElementById('closeSettings').addEventListener('click', closeSettings);
+  settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) closeSettings(); });
+  document.querySelectorAll('#settingsModal .seg button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#settingsModal .seg button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+  }));
+  document.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => showView(el.dataset.go)));
+
+  // Accessible names, roles and keyboard paths for the mockup controls.
+  const projectNames = ['Fitness Affiliate', 'AI Tools Affiliate', 'Finance Education', 'Digital Product'];
+  document.querySelectorAll('.project-row .switch input').forEach((inp, i) => {
+    inp.setAttribute('aria-label', (inp.checked ? 'Pause ' : 'Start ') + projectNames[i]);
+  });
+  document.querySelectorAll('.project-row .kebab').forEach((k, i) => {
+    k.setAttribute('aria-label', 'More actions for ' + projectNames[i]);
+  });
+  document.querySelectorAll('.project-row').forEach(row => {
+    row.setAttribute('tabindex', '0');
+    row.setAttribute('role', 'link');
+    row.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showView('project'); }
+    });
+  });
+  tabs.forEach(t => t.setAttribute('role', 'tab'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (settingsModal.classList.contains('open')) { closeSettings(); return; }
+    if (createModal.classList.contains('open')) closeCreate();
+    else { app.classList.add('sidebar-collapsed'); sidebar.classList.remove('open'); menuBtn?.setAttribute('aria-expanded', 'false'); }
+  });
+
+  const app = document.querySelector('.app');
+  const sidebarClose = document.getElementById('sidebarClose');
+  const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
+  if (menuBtn) {
+    menuBtn.setAttribute('aria-expanded', 'true');
+    menuBtn.addEventListener('click', () => {
+      if (isMobile()) {
+        sidebar.classList.toggle('open');
+        menuBtn.setAttribute('aria-expanded', String(sidebar.classList.contains('open')));
+      } else {
+        app.classList.toggle('sidebar-collapsed');
+        menuBtn.setAttribute('aria-expanded', String(!app.classList.contains('sidebar-collapsed')));
+      }
+    });
+  }
+  if (sidebarClose) {
+    sidebarClose.addEventListener('click', () => {
+      if (isMobile()) sidebar.classList.remove('open');
+      else app.classList.add('sidebar-collapsed');
+    });
+  }
+</script>
+</body>
+</html>

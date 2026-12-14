@@ -1,0 +1,102 @@
+{
+  "intent": "ai-digital-business",
+  "requirements": [
+    {
+      "id": "FR1",
+      "upstream_ids": ["scope-document#2.1", "intent-backlog#B1", "intent-backlog#B2", "intent-backlog#B3", "intent-backlog#B4", "intent-backlog#B5", "intent-backlog#B6", "intent-backlog#B3a"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR1"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/scope-document.md", "section": "2.1"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B1"}
+      ]
+    },
+    {
+      "id": "FR2",
+      "upstream_ids": ["scope-document#4", "intent-backlog#B7", "intent-backlog#B8", "intent-backlog#B10"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR2"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B7"}
+      ]
+    },
+    {
+      "id": "FR3",
+      "upstream_ids": ["scope-document#5", "intent-backlog#B9", "intent-backlog#B15"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR3"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B9"}
+      ]
+    },
+    {
+      "id": "FR4",
+      "upstream_ids": ["scope-document#6", "intent-backlog#B11", "intent-backlog#B12", "intent-backlog#B13", "intent-backlog#B14"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR4"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B11"}
+      ]
+    },
+    {
+      "id": "FR5",
+      "upstream_ids": ["scope-document#10", "intent-backlog#B16", "intent-backlog#B17", "intent-backlog#B18", "intent-backlog#B19", "intent-backlog#B20", "intent-backlog#B21"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR5"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B16"}
+      ]
+    },
+    {
+      "id": "FR6",
+      "upstream_ids": ["scope-document#8", "intent-backlog#B22", "intent-backlog#B23", "intent-backlog#B24", "intent-backlog#B25", "intent-backlog#B26"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR6"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B22"}
+      ]
+    },
+    {
+      "id": "FR7",
+      "upstream_ids": ["scope-document#9", "intent-backlog#B27", "intent-backlog#B28", "intent-backlog#B28a", "intent-backlog#B29", "intent-backlog#B31"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR7"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B27"}
+      ]
+    },
+    {
+      "id": "FR8",
+      "upstream_ids": ["scope-document#12", "intent-backlog#B30", "intent-backlog#B37"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR8"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B37"}
+      ]
+    },
+    {
+      "id": "FR9",
+      "upstream_ids": ["scope-document#3", "scope-document#14", "intent-backlog#B32", "intent-backlog#B33", "intent-backlog#B34"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR9"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B33"}
+      ]
+    },
+    {
+      "id": "FR10",
+      "upstream_ids": ["scope-document#13", "intent-backlog#B2", "intent-backlog#B3", "intent-backlog#B17"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR10"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/rough-mockups/wireframes.md", "section": "Screen 1"}
+      ]
+    },
+    {
+      "id": "FR11",
+      "upstream_ids": ["scope-document#16", "intent-backlog#B35"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR11"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B35"}
+      ]
+    },
+    {
+      "id": "FR12",
+      "upstream_ids": ["scope-document#15", "intent-backlog#B36"],
+      "coverage": [
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/requirements-analysis/requirements.md", "section": "FR12"},
+        {"path": "aidlc/spaces/default/intents/261209-ai-digital-business/ideation/scope-definition/intent-backlog.md", "section": "B36"}
+      ]
+    }
+  ]
+}

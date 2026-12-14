@@ -1,0 +1,1 @@
+ALTER TABLE "publication" ADD COLUMN "owner_answer" text;

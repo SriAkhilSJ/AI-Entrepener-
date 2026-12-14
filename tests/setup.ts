@@ -1,0 +1,115 @@
+/**
+ * The test database and its fixtures.
+ *
+ * One PGlite instance per test file (real Postgres, no service), the generated
+ * migration applied once, then `reset` + `seed` before each test so no test can
+ * see another's rows.
+ *
+ * This file is both the vitest `setupFiles` entry (it sets the environment) and
+ * a module the tests import for `openTestDb`.
+ */
+
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { sql } from 'drizzle-orm';
+import { setDb, type Db } from '../src/db/client';
+import { schema, sessions } from '../src/db/schema';
+import { reset, seed, type SeedResult } from '../src/db/seed';
+import { requireOwner, type OwnerSession } from '../src/foundation/auth/guard';
+
+/** A fixed "now", so every fixture and assertion uses the same clock. */
+export const NOW = new Date('2026-12-10T09:00:00.000+05:30');
+export const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+export const MINUTE = 60_000;
+export const HOUR = 60 * MINUTE;
+export const DAY = 24 * HOUR;
+
+const env = process.env as Record<string, string | undefined>;
+env.NODE_ENV = env.NODE_ENV ?? 'test';
+env.SESSION_SECRET = env.SESSION_SECRET ?? 'test-session-secret-0123456789abcdef';
+env.TICK_SECRET = env.TICK_SECRET ?? 'test-tick-secret-0123456789abcdef';
+env.APP_ORIGIN = env.APP_ORIGIN ?? 'http://127.0.0.1:3100';
+env.DATA_KEY_V1 = env.DATA_KEY_V1 ?? '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+env.DATABASE_URL = env.DATABASE_URL ?? 'postgres://unused@localhost:5432/unused';
+// u4-shop: the product store is the local one in tests, and it lives where the
+// fixtures wrote the file — so a route reading `productStoreFromEnv()` and a
+// fixture calling `testStore()` are looking at the same directory. The default in
+// `src/foundation/shop/storage.ts` is untouched.
+env.PRODUCT_STORE_DIR = env.PRODUCT_STORE_DIR ?? 'test-results/product-store';
+
+let cached: Db | null = null;
+let client: PGlite | null = null;
+let seedResult: SeedResult | null = null;
+
+function migrationSql(): string {
+  const dir = join(process.cwd(), 'drizzle');
+  const files = readdirSync(dir)
+    .filter((file) => file.endsWith('.sql'))
+    .sort();
+  return files.map((file) => readFileSync(join(dir, file), 'utf8')).join('\n');
+}
+
+/** Opens (once per test file) the in-process database and applies the migration. */
+export async function openTestDb(): Promise<Db> {
+  if (cached) return cached;
+  client = new PGlite();
+  await client.waitReady;
+  await client.exec(migrationSql().replaceAll('--> statement-breakpoint', '\n'));
+  const db = drizzle(client, { schema }) as unknown as Db;
+  setDb(db);
+  cached = db;
+  return db;
+}
+
+/** Truncate, then seed. Every test starts from the same place. */
+export async function freshDb(db: Db, now: Date = NOW): Promise<SeedResult> {
+  await reset(db);
+  seedResult = await seed(db, now);
+  return seedResult;
+}
+
+/** The ids the seed created, for tests that only need "an item like the seed's". */
+export function seeded(): SeedResult {
+  if (!seedResult) throw new Error('freshDb() must run before seeded() is read.');
+  return seedResult;
+}
+
+export async function closeTestDb(): Promise<void> {
+  await client?.close();
+  client = null;
+  cached = null;
+  setDb(null);
+}
+
+/** Truncates the fact tables only, for the money and fact tests. */
+export async function clearFacts(db: Db): Promise<void> {
+  await db.execute(sql`TRUNCATE TABLE sales_fact, reach_snapshot, visit_fact, usage_fact, comment`);
+}
+
+/** Truncates the queue tables only, for tests that build their own items. */
+export async function clearQueue(db: Db): Promise<void> {
+  await db.execute(sql`TRUNCATE TABLE queue_item, decision, attempt, finding, schedule, pending_trigger, product CASCADE`);
+}
+
+/**
+ * A live owner session, minted the way the app mints one: a row, then the guard.
+ * Every owner-only function in the tests takes this, which is the point — a
+ * handler has no way to make one.
+ */
+export async function ownerSession(db: Db, now: Date = NOW): Promise<OwnerSession> {
+  const sessionId = `test-session-${Math.random().toString(16).slice(2)}`;
+  const [row] = await db
+    .insert(sessions)
+    .values({
+      sessionId,
+      issuedAt: now,
+      lastSeenAt: now,
+      expiresAt: new Date(now.getTime() + 30 * DAY),
+    })
+    .returning();
+  const owner = requireOwner(row ?? null, now);
+  if (!owner.ok) throw new Error('could not mint the owner session');
+  return owner.value;
+}

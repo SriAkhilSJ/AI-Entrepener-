@@ -1,0 +1,229 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-shop",
+  "date": "2026-12-11",
+  "note": "Every acceptance criterion this unit serves, the file that satisfies it, and the test that proves it. `coverage` follows the code-generation register's shape (id, status, target) with target a workspace-relative source path; `acceptance` carries the same ids with every satisfying file and every proving test. Two deviations are named in code-summary.md and visible here: the migration is 0005_shop.sql because u3's generated migration holds 0004, and this unit's Product entity is `shop_product` because u1's C6d record already owns the `product` table.",
+  "requirements": [
+    {
+      "id": "FR8.1",
+      "statement": "An approved listing is manufactured into one sellable file, once, with the price the owner chose or the ladder's.",
+      "satisfiedBy": [
+        "src/foundation/shop/manufacture.ts",
+        "src/foundation/shop/pdf.ts",
+        "src/foundation/shop/storage.ts",
+        "src/foundation/shop/registration.ts"
+      ],
+      "tests": ["tests/shop/manufacture.test.ts", "tests/shop/pdf.test.ts"]
+    },
+    {
+      "id": "FR9.1",
+      "statement": "A payment is recorded only from a verified provider webhook, one row per provider payment id.",
+      "satisfiedBy": [
+        "src/foundation/shop/webhooks.ts",
+        "src/foundation/shop/provider/signature.ts",
+        "src/app/api/webhook/payment/route.ts"
+      ],
+      "tests": ["tests/shop/webhook.test.ts", "tests/api/webhook-route.test.ts"]
+    },
+    {
+      "id": "FR9.2",
+      "statement": "A confirmed payment hands the file over through a private, expiring, download-limited link.",
+      "satisfiedBy": [
+        "src/foundation/shop/delivery.ts",
+        "src/app/download/[token]/page.tsx",
+        "src/app/api/download/[token]/route.ts"
+      ],
+      "tests": ["tests/shop/delivery.test.ts"]
+    },
+    {
+      "id": "FR9.3",
+      "statement": "A paid order that could not be delivered is PAID, NOT DELIVERED, with one action that fixes it.",
+      "satisfiedBy": [
+        "src/foundation/shop/delivery.ts",
+        "src/app/sales/page.tsx",
+        "src/app/sales/needs-attention.tsx",
+        "src/app/api/deliver/route.ts"
+      ],
+      "tests": ["tests/shop/money.test.ts", "tests/api/deliver.test.ts", "tests/e2e/sales.spec.ts"]
+    },
+    {
+      "id": "FR9.4",
+      "statement": "A refund the provider reports takes the sale out of revenue, and this unit never issues one.",
+      "satisfiedBy": ["src/foundation/shop/webhooks.ts", "src/app/api/webhook/refund/route.ts"],
+      "tests": ["tests/shop/webhook.test.ts", "tests/shop/money.test.ts", "tests/shop/provider.test.ts"]
+    },
+    {
+      "id": "FR10.1",
+      "statement": "The Sales screen reads u1's fold, so its number is the same number the dashboard shows.",
+      "satisfiedBy": ["src/app/sales/page.tsx", "src/foundation/shop/delivery.ts"],
+      "tests": ["tests/shop/money.test.ts", "tests/e2e/sales.spec.ts"]
+    }
+  ],
+  "security": [
+    {
+      "id": "S41",
+      "satisfiedBy": ["src/foundation/shop/webhooks.ts", "src/foundation/shop/provider/signature.ts"],
+      "tests": ["tests/shop/webhook.test.ts", "tests/shop/provider.test.ts"]
+    },
+    {
+      "id": "S42",
+      "satisfiedBy": ["src/foundation/shop/delivery.ts", "src/app/api/download/[token]/route.ts"],
+      "tests": ["tests/shop/delivery.test.ts"]
+    },
+    {
+      "id": "S43",
+      "satisfiedBy": ["src/foundation/shop/webhooks.ts", "src/app/download/[token]/page.tsx"],
+      "tests": ["tests/shop/webhook.test.ts"]
+    },
+    {
+      "id": "S47",
+      "satisfiedBy": [
+        "src/app/go/[token]/route.ts",
+        "src/app/api/checkout/route.ts",
+        "src/app/api/download/[token]/route.ts"
+      ],
+      "tests": ["tests/shop/links.test.ts", "tests/api/checkout.test.ts"]
+    }
+  ],
+  "contracts": [
+    {
+      "id": "C6b",
+      "satisfiedBy": ["src/foundation/shop/manufacture.ts"],
+      "tests": ["tests/shop/manufacture.test.ts"]
+    },
+    {
+      "id": "C6d",
+      "satisfiedBy": ["src/foundation/shop/manufacture.ts", "src/foundation/shop/links.ts"],
+      "tests": ["tests/shop/manufacture.test.ts"]
+    },
+    {
+      "id": "C7",
+      "satisfiedBy": ["src/foundation/shop/delivery.ts", "src/foundation/shop/webhooks.ts", "src/foundation/shop/links.ts"],
+      "tests": ["tests/shop/money.test.ts", "tests/shop/webhook.test.ts", "tests/shop/links.test.ts"]
+    },
+    {
+      "id": "C10",
+      "satisfiedBy": ["src/foundation/shop/registration.ts", "src/app/api/tick/route.ts"],
+      "tests": ["tests/shop/manufacture.test.ts"]
+    },
+    {
+      "id": "C17",
+      "satisfiedBy": ["src/foundation/shop/registration.ts"],
+      "tests": ["tests/shop/manufacture.test.ts"]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC9.1.1",
+      "statement": "A confirmed payment is delivered within the same call, or the order is PAID, NOT DELIVERED.",
+      "satisfiedBy": [
+        "src/foundation/shop/webhooks.ts",
+        "src/foundation/shop/delivery.ts",
+        "src/app/sales/page.tsx"
+      ],
+      "tests": ["tests/shop/webhook.test.ts", "tests/shop/money.test.ts", "tests/e2e/sales.spec.ts"]
+    },
+    {
+      "id": "AC9.1.2",
+      "statement": "Nothing is delivered before the provider confirms, and a signature that does not verify changes nothing.",
+      "satisfiedBy": [
+        "src/foundation/shop/provider/signature.ts",
+        "src/foundation/shop/webhooks.ts",
+        "src/foundation/shop/checkout.ts",
+        "src/app/api/webhook/payment/route.ts"
+      ],
+      "tests": ["tests/shop/webhook.test.ts", "tests/api/webhook-route.test.ts", "tests/api/checkout.test.ts"]
+    },
+    {
+      "id": "AC9.2.1",
+      "statement": "A sale counts only when delivered, and every screen reads the same total.",
+      "satisfiedBy": ["src/foundation/shop/delivery.ts", "src/app/sales/page.tsx"],
+      "tests": ["tests/shop/money.test.ts", "tests/e2e/sales.spec.ts"]
+    },
+    {
+      "id": "AC9.2.2",
+      "statement": "A link records a click-out attributed to its post, and a click is never counted as money.",
+      "satisfiedBy": ["src/foundation/shop/links.ts", "src/app/go/[token]/route.ts", "src/app/sales/page.tsx"],
+      "tests": ["tests/shop/links.test.ts", "tests/shop/store.test.ts", "tests/e2e/sales.spec.ts"]
+    },
+    {
+      "id": "AC9.3.1",
+      "statement": "PAID, NOT DELIVERED appears at the top of the Sales screen with one action, and that action delivers.",
+      "satisfiedBy": [
+        "src/app/sales/page.tsx",
+        "src/app/sales/needs-attention.tsx",
+        "src/app/api/deliver/route.ts",
+        "src/foundation/shop/delivery.ts"
+      ],
+      "tests": ["tests/e2e/sales.spec.ts", "tests/api/deliver.test.ts", "tests/shop/money.test.ts"]
+    },
+    {
+      "id": "AC9.4.1",
+      "statement": "A refund moves the sale out of sales and out of the week's total, with one refund fact.",
+      "satisfiedBy": ["src/foundation/shop/webhooks.ts", "src/app/api/webhook/refund/route.ts", "src/app/sales/page.tsx"],
+      "tests": ["tests/shop/webhook.test.ts", "tests/shop/money.test.ts"]
+    }
+  ],
+  "upstream_ids": [
+    "AC9.1.1",
+    "AC9.1.2",
+    "AC9.2.1",
+    "AC9.2.2",
+    "AC9.3.1",
+    "AC9.4.1",
+    "BR1.1",
+    "BR1.2",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR2.4",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR4.1",
+    "BR4.2",
+    "BR4.3",
+    "BR4.4",
+    "BR5.3",
+    "NFR1.1",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR4.1",
+    "NFR5.1",
+    "NFR6.1",
+    "NFR7.1"
+  ],
+  "coverage": [
+    { "id": "AC9.1.1", "status": "OK", "target": "src/foundation/shop/delivery.ts" },
+    { "id": "AC9.1.2", "status": "OK", "target": "src/foundation/shop/provider/signature.ts" },
+    { "id": "AC9.2.1", "status": "OK", "target": "src/foundation/shop/delivery.ts" },
+    { "id": "AC9.2.2", "status": "OK", "target": "src/foundation/shop/links.ts" },
+    { "id": "AC9.3.1", "status": "OK", "target": "src/app/sales/needs-attention.tsx" },
+    { "id": "AC9.4.1", "status": "OK", "target": "src/foundation/shop/webhooks.ts" },
+    { "id": "BR1.1", "status": "OK", "target": "src/foundation/shop/manufacture.ts" },
+    { "id": "BR1.2", "status": "OK", "target": "src/foundation/shop/manufacture.ts" },
+    { "id": "BR2.1", "status": "OK", "target": "src/foundation/shop/webhooks.ts" },
+    { "id": "BR2.2", "status": "OK", "target": "src/foundation/shop/delivery.ts" },
+    { "id": "BR2.3", "status": "OK", "target": "src/foundation/shop/delivery.ts" },
+    { "id": "BR2.4", "status": "OK", "target": "src/foundation/shop/webhooks.ts" },
+    { "id": "BR3.1", "status": "OK", "target": "src/foundation/shop/links.ts" },
+    { "id": "BR3.2", "status": "OK", "target": "src/foundation/shop/store.ts" },
+    { "id": "BR3.3", "status": "OK", "target": "src/foundation/shop/webhooks.ts" },
+    { "id": "BR4.1", "status": "OK", "target": "src/app/sales/page.tsx" },
+    { "id": "BR4.2", "status": "OK", "target": "src/foundation/shop/webhooks.ts" },
+    { "id": "BR4.3", "status": "OK", "target": "src/foundation/shop/manufacture.ts" },
+    { "id": "BR4.4", "status": "OK", "target": "src/foundation/shop/links.ts" },
+    { "id": "BR5.3", "status": "OK", "target": "src/foundation/shop/manufacture.ts" },
+    { "id": "NFR1.1", "status": "OK", "target": "src/foundation/shop/provider/razorpay.ts" },
+    { "id": "NFR2.1", "status": "OK", "target": "src/foundation/shop/delivery.ts" },
+    { "id": "NFR3.1", "status": "OK", "target": "src/foundation/shop/provider/razorpay.ts" },
+    { "id": "NFR3.2", "status": "OK", "target": "src/app/sales/page.tsx" },
+    { "id": "NFR3.3", "status": "OK", "target": "src/foundation/shop/store.ts" },
+    { "id": "NFR4.1", "status": "OK", "target": "src/foundation/shop/webhooks.ts" },
+    { "id": "NFR5.1", "status": "OK", "target": "src/app/buy/[token]/page.tsx" },
+    { "id": "NFR6.1", "status": "OK", "target": "src/foundation/shop/storage.ts" },
+    { "id": "NFR7.1", "status": "OK", "target": "src/db/schema.ts" }
+  ]
+}

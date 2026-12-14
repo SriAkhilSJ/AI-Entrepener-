@@ -1,0 +1,424 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-mind",
+  "date": "2026-12-10",
+  "note": "Every acceptance criterion this unit serves, the file that satisfies it, and the test that proves it. `requirements`, `businessRules`, `security` and `contracts` carry the same shape as the other units' registers: the id, every satisfying file, and every proving test. An id that only a document satisfies is not listed.",
+  "requirements": [
+    {
+      "id": "FR4.1",
+      "statement": "The daily run drafts at 04:00 IST and leaves the queue holding what it produced.",
+      "satisfiedBy": [
+        "src/foundation/mind/run.ts",
+        "src/foundation/mind/registration.ts",
+        "src/app/api/tick/route.ts"
+      ],
+      "tests": ["tests/mind/run.test.ts"]
+    },
+    {
+      "id": "FR4.2",
+      "statement": "The owner can ask for an extra run, and it obeys the same limits.",
+      "satisfiedBy": ["src/app/api/run/route.ts", "src/foundation/mind/run.ts"],
+      "tests": ["tests/api/run.test.ts", "tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR4.3",
+      "statement": "A run that produced nothing is recorded as producing nothing.",
+      "satisfiedBy": ["src/foundation/mind/run.ts", "src/foundation/mind/store.ts"],
+      "tests": ["tests/mind/run.test.ts"]
+    },
+    {
+      "id": "FR4.4",
+      "statement": "A run that exceeds the limits is recorded as a defect and the excess is not queued.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/run.test.ts", "tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR4.5",
+      "statement": "A run not started by 05:00 is recorded as missed, and the record carries one angle per run.",
+      "satisfiedBy": ["src/foundation/mind/run.ts", "src/foundation/mind/angle.ts"],
+      "tests": ["tests/mind/run.test.ts", "tests/mind/angle.test.ts"]
+    },
+    {
+      "id": "FR5.1",
+      "statement": "A draft carries a caption, hashtags and an image.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/image.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR5.2",
+      "statement": "A drafted reply names the comment it answers.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR5.3",
+      "statement": "Every draft carries a reason a non-expert can judge.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/model/prompt.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR8.1",
+      "statement": "A listing proposal names its format and what the buyer receives.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR8.2",
+      "statement": "An affiliate item names the platform that pays.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR8.3",
+      "statement": "The listing and affiliate drafts arrive as queue items the owner approves, never published directly.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/queue/decide.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR12.1",
+      "statement": "A draft in a prohibited area is dropped, and one line says which area.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/run.ts", "src/foundation/rules/rules.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR12.5",
+      "statement": "A factual claim needs a source on the allowlist, openable over https, with no redirect.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/sources.test.ts", "tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "FR14.1",
+      "statement": "A weekly analysis covers Monday to Sunday and is shown on the screen and in the log.",
+      "satisfiedBy": [
+        "src/foundation/mind/weekly.ts",
+        "src/app/weekly/page.tsx",
+        "src/foundation/mind/store.ts"
+      ],
+      "tests": ["tests/mind/weekly.test.ts", "tests/e2e/weekly.spec.ts"]
+    },
+    {
+      "id": "FR14.2",
+      "statement": "The plan change offers three options with the evidence behind each line.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts"],
+      "tests": ["tests/mind/weekly.test.ts"]
+    },
+    {
+      "id": "FR14.3",
+      "statement": "Nothing changes what the AI drafts until the plan change is approved; the proposal is a queue item.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/app/api/plan-change/route.ts"],
+      "tests": ["tests/mind/weekly.test.ts", "tests/api/plan-change.test.ts"]
+    },
+    {
+      "id": "FR14.4",
+      "statement": "A change is compared sales first, and a loss is reported with a revert proposed.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/app/weekly/last-change-card.tsx", "src/app/api/plan-change/route.ts"],
+      "tests": ["tests/mind/weekly.test.ts", "tests/api/plan-change.test.ts", "tests/e2e/weekly.spec.ts"]
+    },
+    {
+      "id": "FR10.2",
+      "statement": "Per-post reach is shown beside the account-wide total.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/app/weekly/page.tsx"],
+      "tests": ["tests/mind/weekly.test.ts", "tests/e2e/weekly.spec.ts"]
+    }
+  ],
+  "businessRules": [
+    {
+      "id": "BR1.1",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "BR1.3",
+      "satisfiedBy": ["src/foundation/mind/run.ts", "src/foundation/mind/store.ts"],
+      "tests": ["tests/mind/store.test.ts"]
+    },
+    {
+      "id": "BR2.1",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/image.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "BR2.2",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "BR2.3",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "BR2.4",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "BR4.1",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts"],
+      "tests": ["tests/mind/weekly.test.ts"]
+    },
+    {
+      "id": "BR4.2",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts"],
+      "tests": ["tests/mind/weekly.test.ts"]
+    },
+    {
+      "id": "BR4.3",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/foundation/mind/store.ts"],
+      "tests": ["tests/mind/weekly.test.ts", "tests/mind/store.test.ts"]
+    },
+    {
+      "id": "BR4.4",
+      "satisfiedBy": ["src/foundation/mind/playbook.ts", "src/foundation/mind/store.ts"],
+      "tests": ["tests/mind/playbook.test.ts", "tests/mind/store.test.ts"]
+    },
+    {
+      "id": "BR5.1",
+      "satisfiedBy": ["src/foundation/mind/stopLoss.ts"],
+      "tests": ["tests/mind/stopLoss.test.ts"]
+    },
+    {
+      "id": "BR5.2",
+      "satisfiedBy": ["src/foundation/mind/stopLoss.ts", "src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/stopLoss.test.ts", "tests/mind/run.test.ts"]
+    },
+    {
+      "id": "BR6.1",
+      "satisfiedBy": ["src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/run.test.ts", "tests/mind/budget.test.ts"]
+    },
+    {
+      "id": "BR6.2",
+      "satisfiedBy": ["src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/run.test.ts"]
+    }
+  ],
+  "security": [
+    {
+      "id": "S6",
+      "satisfiedBy": ["src/app/api/run/route.ts", "src/app/api/plan-change/route.ts"],
+      "tests": ["tests/api/run.test.ts", "tests/api/plan-change.test.ts"]
+    },
+    {
+      "id": "S7",
+      "satisfiedBy": ["src/shared/env.ts", "src/foundation/mind/model/client.ts"],
+      "tests": ["tests/mind/model.test.ts"]
+    },
+    {
+      "id": "S34",
+      "satisfiedBy": ["src/foundation/mind/model/prompt.ts", "src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/sources.test.ts", "tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "S36",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "S37",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/sources.test.ts"]
+    }
+  ],
+  "contracts": [
+    {
+      "id": "C3",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts"],
+      "tests": ["tests/mind/weekly.test.ts"]
+    },
+    {
+      "id": "C4",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/drafts.test.ts", "tests/mind/run.test.ts"]
+    },
+    {
+      "id": "C8",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/foundation/mind/store.ts"],
+      "tests": ["tests/mind/weekly.test.ts"]
+    },
+    {
+      "id": "C10",
+      "satisfiedBy": ["src/foundation/mind/registration.ts", "src/app/api/tick/route.ts"],
+      "tests": ["tests/api/tick.test.ts"]
+    },
+    {
+      "id": "C11",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/rules/check.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "C15",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/foundation/facts/read.ts"],
+      "tests": ["tests/mind/weekly.test.ts"]
+    },
+    {
+      "id": "C17",
+      "satisfiedBy": ["src/foundation/mind/image.ts"],
+      "tests": ["tests/mind/run.test.ts"]
+    },
+    {
+      "id": "C18",
+      "satisfiedBy": ["src/foundation/mind/stopLoss.ts", "src/app/api/plan-change/route.ts"],
+      "tests": ["tests/mind/stopLoss.test.ts", "tests/api/plan-change.test.ts"]
+    },
+    {
+      "id": "C22",
+      "satisfiedBy": ["src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/run.test.ts"]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC4.1.1",
+      "statement": "By 05:00 IST the queue holds what the run produced, or keeps what it had if the run produced nothing.",
+      "satisfiedBy": ["src/foundation/mind/run.ts", "src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/run.test.ts"]
+    },
+    {
+      "id": "AC4.1.2",
+      "statement": "A run not started by 05:00 IST is recorded as missed.",
+      "satisfiedBy": ["src/foundation/mind/run.ts", "src/foundation/mind/store.ts"],
+      "tests": ["tests/mind/store.test.ts"]
+    },
+    {
+      "id": "AC4.2.1",
+      "statement": "The extra run obeys the same output limits as the nightly one.",
+      "satisfiedBy": ["src/app/api/run/route.ts", "src/foundation/mind/drafts.ts"],
+      "tests": ["tests/api/run.test.ts", "tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "AC4.3.1",
+      "statement": "A run producing nothing is recorded as producing nothing, not as a failure.",
+      "satisfiedBy": ["src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/run.test.ts"]
+    },
+    {
+      "id": "AC4.3.2",
+      "statement": "A run that exceeds the limits is recorded as a defect and the excess is not queued.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/run.test.ts", "tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "AC5.1.1",
+      "statement": "A draft contains caption, hashtags and an image or image brief.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/image.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "AC5.2.1",
+      "statement": "Every draft carries a reason, and the reason is visible before approval.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/model/prompt.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "AC5.3.1",
+      "statement": "Each drafted reply shows the comment it answers and the reply text.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "AC8.1.1",
+      "statement": "The listing names the format and what the buyer receives.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "AC8.2.1",
+      "statement": "An affiliate item names the platform that pays.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "AC12.1.1",
+      "statement": "A request in a prohibited area produces no draft and one line saying why.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/drafts.test.ts"]
+    },
+    {
+      "id": "AC12.2.1",
+      "statement": "A draft with an unsourced factual claim is not produced; the log records that it was dropped.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts", "src/foundation/mind/run.ts"],
+      "tests": ["tests/mind/drafts.test.ts", "tests/mind/sources.test.ts"]
+    },
+    {
+      "id": "AC12.2.2",
+      "statement": "A valid source is a named publisher plus a link the owner can open.",
+      "satisfiedBy": ["src/foundation/mind/drafts.ts"],
+      "tests": ["tests/mind/sources.test.ts"]
+    },
+    {
+      "id": "AC14.1.1",
+      "statement": "The analysis covers Monday to Sunday, appears on the screen and in the log.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/app/weekly/page.tsx"],
+      "tests": ["tests/mind/weekly.test.ts", "tests/e2e/weekly.spec.ts"]
+    },
+    {
+      "id": "AC14.1.2",
+      "statement": "Per-post reach is shown in the analysis.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/app/weekly/page.tsx"],
+      "tests": ["tests/mind/weekly.test.ts", "tests/e2e/weekly.spec.ts"]
+    },
+    {
+      "id": "AC14.2.1",
+      "statement": "The proposal lists the three sets with the evidence behind each line.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts"],
+      "tests": ["tests/mind/weekly.test.ts"]
+    },
+    {
+      "id": "AC14.3.1",
+      "statement": "Nothing changes what the AI drafts until the plan change is approved; an edited one returns for approval.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/app/api/plan-change/route.ts"],
+      "tests": ["tests/mind/weekly.test.ts", "tests/api/plan-change.test.ts"]
+    },
+    {
+      "id": "AC14.4.1",
+      "statement": "The comparison reports sales first, then clicks, then reach.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/app/weekly/page.tsx"],
+      "tests": ["tests/mind/weekly.test.ts", "tests/e2e/weekly.spec.ts"]
+    },
+    {
+      "id": "AC14.4.2",
+      "statement": "A change that reduced sales is reported as a failure and a revert is proposed.",
+      "satisfiedBy": ["src/foundation/mind/weekly.ts", "src/app/api/plan-change/route.ts", "src/app/weekly/last-change-card.tsx"],
+      "tests": ["tests/mind/weekly.test.ts", "tests/api/plan-change.test.ts", "tests/e2e/weekly.spec.ts"]
+    }
+  ],
+  "upstream_ids": [
+    "AC4.1.1", "AC4.1.2", "AC4.2.1", "AC4.3.1", "AC4.3.2",
+    "AC5.1.1", "AC5.2.1", "AC5.3.1",
+    "AC8.1.1", "AC8.2.1",
+    "AC12.1.1", "AC12.2.1", "AC12.2.2",
+    "AC14.1.1", "AC14.1.2", "AC14.2.1", "AC14.3.1", "AC14.4.1", "AC14.4.2",
+    "NFR1.1", "NFR2.1", "NFR3.1", "NFR3.2", "NFR3.3", "NFR4.1", "NFR5.1", "NFR6.1", "NFR7.1"
+  ],
+  "coverage": [
+    { "id": "AC4.1.1", "status": "OK", "target": "src/foundation/mind/run.ts" },
+    { "id": "AC4.1.2", "status": "OK", "target": "src/foundation/mind/registration.ts" },
+    { "id": "AC4.2.1", "status": "OK", "target": "src/foundation/mind/drafts.ts" },
+    { "id": "AC4.3.1", "status": "OK", "target": "src/foundation/mind/run.ts" },
+    { "id": "AC4.3.2", "status": "OK", "target": "src/foundation/mind/drafts.ts" },
+    { "id": "AC5.1.1", "status": "OK", "target": "src/foundation/mind/drafts.ts" },
+    { "id": "AC5.2.1", "status": "OK", "target": "src/foundation/mind/angle.ts" },
+    { "id": "AC5.3.1", "status": "OK", "target": "src/foundation/mind/drafts.ts" },
+    { "id": "AC8.1.1", "status": "OK", "target": "src/foundation/mind/drafts.ts" },
+    { "id": "AC8.2.1", "status": "OK", "target": "src/foundation/mind/drafts.ts" },
+    { "id": "AC12.1.1", "status": "OK", "target": "src/foundation/mind/drafts.ts" },
+    { "id": "AC12.2.1", "status": "OK", "target": "src/foundation/mind/drafts.ts" },
+    { "id": "AC12.2.2", "status": "OK", "target": "src/foundation/mind/model/shapes.ts" },
+    { "id": "AC14.1.1", "status": "OK", "target": "src/foundation/mind/weekly.ts" },
+    { "id": "AC14.1.2", "status": "OK", "target": "src/foundation/mind/weekly.ts" },
+    { "id": "AC14.2.1", "status": "OK", "target": "src/foundation/mind/weekly.ts" },
+    { "id": "AC14.3.1", "status": "OK", "target": "src/app/api/plan-change/route.ts" },
+    { "id": "AC14.4.1", "status": "OK", "target": "src/foundation/mind/weekly.ts" },
+    { "id": "AC14.4.2", "status": "OK", "target": "src/foundation/mind/weekly.ts" },
+    { "id": "NFR1.1", "status": "OK", "target": "src/foundation/mind/model/client.ts" },
+    { "id": "NFR2.1", "status": "OK", "target": "src/foundation/mind/run.ts" },
+    { "id": "NFR3.1", "status": "OK", "target": "src/foundation/mind/run.ts" },
+    { "id": "NFR3.2", "status": "OK", "target": "src/foundation/mind/weekly.ts" },
+    { "id": "NFR3.3", "status": "OK", "target": "src/foundation/mind/run.ts" },
+    { "id": "NFR4.1", "status": "OK", "target": "src/foundation/mind/run.ts" },
+    { "id": "NFR5.1", "status": "OK", "target": "src/app/weekly/page.tsx" },
+    { "id": "NFR6.1", "status": "OK", "target": "src/foundation/mind/model/client.ts" },
+    { "id": "NFR7.1", "status": "OK", "target": "src/foundation/mind/store.ts" }
+  ]
+}

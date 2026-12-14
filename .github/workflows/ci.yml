@@ -1,0 +1,67 @@
+# Continuous integration.
+#
+# One job, one command: `npm run ci` is typecheck → lint → the no-live-provider
+# guard → coverage (the 80% floor) → build → the browser suite. The workflow adds
+# only what the command cannot do for itself: install, a browser, and the refusal
+# to carry a live payment flag or a payment key into a build.
+#
+# No payment secret is supplied here, on purpose. u4-shop's guard test
+# (`tests/shop/provider.test.ts`) proves that a client for the real host cannot be
+# built without RAZORPAY_LIVE=1, and the step below proves the variable is not set
+# even if a repository secret were added by mistake.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      NODE_ENV: test
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the browser the e2e suite drives
+        run: npx playwright install --with-deps chromium
+
+      - name: Refuse a live payment provider, and refuse a payment key
+        run: |
+          if [ -n "${RAZORPAY_LIVE:-}" ]; then
+            echo "RAZORPAY_LIVE is set. No test or CI run may reach the provider."
+            exit 1
+          fi
+          for name in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET; do
+            if [ -n "$(printenv "$name" || true)" ]; then
+              echo "$name is set. CI holds no payment credential."
+              exit 1
+            fi
+          done
+          echo "No live payment flag and no payment key: the shop suite drives a stub."
+
+      - name: The shop's own guard, named on its own
+        run: npm run test:shop:no-live
+
+      - name: The whole build
+        run: npm run ci

@@ -1,0 +1,239 @@
+{
+  "stage": "code-generation",
+  "unit": "u5-face",
+  "date": "2026-12-11",
+  "note": "Every requirement, acceptance criterion, contract and security row this unit serves, the file that satisfies it and the test that proves it. `coverage` follows the code-generation register's shape (id, status, target) with target a workspace-relative source path. This unit computes no figure of its own: the dashboard's numbers are u1's fold (`moneySummary`, `reachSummary`, `waitingCount`) and u1's chronicle, and the two embedded screens are u3's and u4's own components. Three additive changes outside `src/foundation/face/` are named in code-summary.md §3: u1's `reachSummary`, the empty-install seed flag with the second e2e server, and a five-line fix in u4's delivered-link message.",
+  "requirements": [
+    {
+      "id": "FR10.1",
+      "statement": "The dashboard is the home screen and shows money first: this week, lifetime, sales, refunded.",
+      "satisfiedBy": [
+        "src/app/page.tsx",
+        "src/app/blocks.tsx",
+        "src/foundation/face/dashboard.ts",
+        "src/foundation/facts/fold.ts"
+      ],
+      "tests": ["tests/face/render.test.ts", "tests/face/dashboard.test.ts", "tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "FR10.2",
+      "statement": "It shows account-wide reach for the last 7 days — views, likes, comments, follows, clicks, saves — with clicks defined.",
+      "satisfiedBy": ["src/app/blocks.tsx", "src/foundation/facts/fold.ts", "src/foundation/face/dashboard.ts"],
+      "tests": ["tests/face/dashboard.test.ts", "tests/face/render.test.ts", "tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "FR10.3",
+      "statement": "It shows the count of items waiting for approval, linking to the queue.",
+      "satisfiedBy": ["src/app/blocks.tsx", "src/foundation/facts/fold.ts"],
+      "tests": ["tests/face/render.test.ts", "tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "FR10.4",
+      "statement": "It shows what the AI did today, one line per action.",
+      "satisfiedBy": ["src/app/blocks.tsx", "src/foundation/face/dashboard.ts", "src/foundation/chronicle/append.ts"],
+      "tests": ["tests/face/dashboard.test.ts", "tests/face/render.test.ts", "tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "FR10.5",
+      "statement": "It shows the most recent weekly analysis and any plan change waiting for approval.",
+      "satisfiedBy": ["src/app/page.tsx"],
+      "tests": ["tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "FR11.2",
+      "statement": "The log is reachable from the dashboard and has its own empty state.",
+      "satisfiedBy": ["src/app/blocks.tsx"],
+      "tests": ["tests/face/render.test.ts", "tests/e2e/dashboard.spec.ts"]
+    }
+  ],
+  "contracts": [
+    {
+      "id": "C8",
+      "satisfiedBy": ["src/foundation/face/dashboard.ts", "src/foundation/facts/fold.ts"],
+      "tests": ["tests/face/dashboard.test.ts", "tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "C10",
+      "satisfiedBy": ["src/app/run-now-button.tsx", "src/app/api/run/route.ts"],
+      "tests": ["tests/api/run-from-dashboard.test.ts", "tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "C12",
+      "satisfiedBy": ["src/foundation/face/dashboard.ts", "src/foundation/chronicle/append.ts"],
+      "tests": ["tests/face/dashboard.test.ts"]
+    },
+    {
+      "id": "C14",
+      "satisfiedBy": ["src/foundation/facts/fold.ts", "src/foundation/face/dashboard.ts"],
+      "tests": ["tests/face/dashboard.test.ts"]
+    }
+  ],
+  "security": [
+    {
+      "id": "S4",
+      "note": "The dashboard and the export verify the owner's session before any read; an anonymous request is sent to sign-in and never partially rendered.",
+      "satisfiedBy": ["src/app/page.tsx", "src/app/api/export/route.ts"],
+      "tests": ["tests/api/export.test.ts"]
+    },
+    {
+      "id": "S6",
+      "note": "`requireOwner` mints the branded session the export route needs; the Run now button posts to u3's owner-only route.",
+      "satisfiedBy": ["src/app/api/export/route.ts", "src/app/page.tsx"],
+      "tests": ["tests/api/export.test.ts", "tests/api/run-from-dashboard.test.ts"]
+    },
+    {
+      "id": "S17",
+      "note": "The export is field-allowlisted per table, so the encrypted Instagram token cannot reach the file by default.",
+      "satisfiedBy": ["src/foundation/face/export.ts"],
+      "tests": ["tests/face/export.test.ts"]
+    },
+    {
+      "id": "S18",
+      "note": "The export logs its record count and byte count, never a row; the file itself is stored nowhere.",
+      "satisfiedBy": ["src/app/api/export/route.ts"],
+      "tests": ["tests/api/export.test.ts"]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC10.1.1",
+      "statement": "The first thing on screen is this week, lifetime, sales and refunded.",
+      "satisfiedBy": ["src/app/page.tsx", "src/app/blocks.tsx"],
+      "tests": ["tests/face/render.test.ts", "tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "AC10.2.1",
+      "statement": "Views, likes, comments, follows, clicks and saves are shown account-wide; clicks are defined on screen.",
+      "satisfiedBy": ["src/app/blocks.tsx", "src/foundation/facts/fold.ts"],
+      "tests": ["tests/face/render.test.ts", "tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "AC10.3.1",
+      "statement": "The waiting count links to the queue and matches its contents.",
+      "satisfiedBy": ["src/app/blocks.tsx", "src/foundation/facts/fold.ts"],
+      "tests": ["tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "AC10.4.1",
+      "statement": "One line per action, newest last.",
+      "satisfiedBy": ["src/app/blocks.tsx", "src/foundation/face/dashboard.ts"],
+      "tests": ["tests/face/dashboard.test.ts", "tests/face/render.test.ts"]
+    },
+    {
+      "id": "AC10.4.2",
+      "statement": "The most recent weekly analysis and any plan change waiting for approval are shown.",
+      "satisfiedBy": ["src/app/page.tsx"],
+      "tests": ["tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "AC11.1.1",
+      "statement": "Every AI action and owner decision has a timestamp and is reachable from the dashboard.",
+      "satisfiedBy": ["src/app/blocks.tsx"],
+      "tests": ["tests/face/render.test.ts", "tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "AC15.1.1",
+      "statement": "One action produces a JSON file containing drafts, decisions, sales and refunds.",
+      "satisfiedBy": ["src/app/settings/page.tsx", "src/app/api/export/route.ts", "src/foundation/face/export.ts"],
+      "tests": ["tests/face/export.test.ts", "tests/api/export.test.ts"]
+    },
+    {
+      "id": "AC15.2.1",
+      "statement": "The dashboard is usable within 3 seconds on a phone over mobile data.",
+      "satisfiedBy": ["src/app/page.tsx", "src/foundation/face/dashboard.ts"],
+      "tests": ["tests/e2e/dashboard.spec.ts"]
+    },
+    {
+      "id": "AC15.3.1",
+      "statement": "Every screen meets WCAG 2.1 AA: headings, landmarks, keyboard reachability, state as text.",
+      "satisfiedBy": ["src/app/blocks.tsx", "src/app/run-now-button.tsx"],
+      "tests": ["tests/e2e/dashboard.spec.ts", "tests/face/render.test.ts"]
+    }
+  ],
+  "nfr": [
+    {
+      "id": "NFR3",
+      "statement": "The dashboard loads within 3 seconds on a phone over mobile data.",
+      "satisfiedBy": ["src/foundation/face/dashboard.ts", "src/app/page.tsx"],
+      "tests": ["tests/e2e/dashboard.spec.ts", "tests/face/bundle.test.ts"]
+    },
+    {
+      "id": "NFR7",
+      "statement": "Drafts, decisions and sales are kept indefinitely and exportable as a JSON file.",
+      "satisfiedBy": ["src/foundation/face/export.ts", "src/app/api/export/route.ts"],
+      "tests": ["tests/face/export.test.ts", "tests/api/export.test.ts"]
+    }
+  ],
+  "upstream_ids": [
+    "AC10.1.1",
+    "AC10.2.1",
+    "AC10.3.1",
+    "AC10.4.1",
+    "AC10.4.2",
+    "AC11.1.1",
+    "AC15.1.1",
+    "AC15.2.1",
+    "AC15.3.1",
+    "FR10.1",
+    "FR10.2",
+    "FR10.3",
+    "FR10.4",
+    "FR10.5",
+    "FR11.2",
+    "NFR3",
+    "NFR7",
+    "C8",
+    "C10",
+    "C12",
+    "C14",
+    "S4",
+    "S6",
+    "S17",
+    "S18",
+    "NFR1.1",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR4.1",
+    "NFR5.1",
+    "NFR6.1",
+    "NFR7.1"
+  ],
+  "coverage": [
+    { "id": "FR10.1", "status": "OK", "target": "src/app/blocks.tsx" },
+    { "id": "FR10.2", "status": "OK", "target": "src/foundation/facts/fold.ts" },
+    { "id": "FR10.3", "status": "OK", "target": "src/foundation/facts/fold.ts" },
+    { "id": "FR10.4", "status": "OK", "target": "src/foundation/face/dashboard.ts" },
+    { "id": "FR10.5", "status": "OK", "target": "src/app/page.tsx" },
+    { "id": "FR11.2", "status": "OK", "target": "src/app/blocks.tsx" },
+    { "id": "C8", "status": "OK", "target": "src/foundation/face/dashboard.ts" },
+    { "id": "C10", "status": "OK", "target": "src/app/run-now-button.tsx" },
+    { "id": "C12", "status": "OK", "target": "src/foundation/face/dashboard.ts" },
+    { "id": "C14", "status": "OK", "target": "src/foundation/facts/fold.ts" },
+    { "id": "S4", "status": "OK", "target": "src/app/page.tsx" },
+    { "id": "S6", "status": "OK", "target": "src/app/api/export/route.ts" },
+    { "id": "S17", "status": "OK", "target": "src/foundation/face/export.ts" },
+    { "id": "S18", "status": "OK", "target": "src/app/api/export/route.ts" },
+    { "id": "AC10.1.1", "status": "OK", "target": "src/app/blocks.tsx" },
+    { "id": "AC10.2.1", "status": "OK", "target": "src/app/blocks.tsx" },
+    { "id": "AC10.3.1", "status": "OK", "target": "src/app/blocks.tsx" },
+    { "id": "AC10.4.1", "status": "OK", "target": "src/app/blocks.tsx" },
+    { "id": "AC10.4.2", "status": "OK", "target": "src/app/page.tsx" },
+    { "id": "AC11.1.1", "status": "OK", "target": "src/app/blocks.tsx" },
+    { "id": "AC15.1.1", "status": "OK", "target": "src/foundation/face/export.ts" },
+    { "id": "AC15.2.1", "status": "OK", "target": "src/app/page.tsx" },
+    { "id": "AC15.3.1", "status": "OK", "target": "src/app/run-now-button.tsx" },
+    { "id": "NFR3", "status": "OK", "target": "src/foundation/face/dashboard.ts" },
+    { "id": "NFR7", "status": "OK", "target": "src/foundation/face/export.ts" },
+    { "id": "NFR1.1", "status": "OK", "target": "src/foundation/face/export.ts" },
+    { "id": "NFR2.1", "status": "OK", "target": "src/foundation/face/dashboard.ts" },
+    { "id": "NFR3.1", "status": "OK", "target": "src/app/page.tsx" },
+    { "id": "NFR3.2", "status": "OK", "target": "src/app/page.tsx" },
+    { "id": "NFR3.3", "status": "OK", "target": "src/app/api/run/route.ts" },
+    { "id": "NFR4.1", "status": "OK", "target": "src/foundation/face/dashboard.ts" },
+    { "id": "NFR5.1", "status": "OK", "target": "src/app/page.tsx" },
+    { "id": "NFR6.1", "status": "OK", "target": "src/foundation/face/export.ts" },
+    { "id": "NFR7.1", "status": "OK", "target": "src/foundation/face/export.ts" }
+  ]
+}

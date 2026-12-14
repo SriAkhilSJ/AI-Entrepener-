@@ -1,0 +1,18 @@
+{
+  "stage": "functional-design",
+  "unit": "u5-face",
+  "upstream_ids": ["AC10.1.1", "AC10.2.1", "AC10.3.1", "AC10.4.1", "AC10.4.2", "AC15.1.1", "AC15.2.1"],
+  "coverage": [
+    { "id": "AC10.1.1", "status": "OK", "target": "functional-spec.md" },
+    { "id": "AC10.2.1", "status": "OK", "target": "functional-spec.md" },
+    { "id": "AC10.3.1", "status": "OK", "target": "functional-spec.md" },
+    { "id": "AC10.4.1", "status": "OK", "target": "functional-spec.md" },
+    { "id": "AC10.4.2", "status": "OK", "target": "frontend-components.md" },
+    { "id": "AC15.1.1", "status": "OK", "target": "functional-spec.md" },
+    { "id": "AC15.2.1", "status": "OK", "target": "frontend-components.md" }
+  ],
+  "reverse": [
+    { "id": "clicks-definition", "status": "N/A", "target": "a definition line the design requires; no AC names it" },
+    { "id": "run-now-disabled-while-paused", "status": "N/A", "target": "answers this stage's Q3" }
+  ]
+}

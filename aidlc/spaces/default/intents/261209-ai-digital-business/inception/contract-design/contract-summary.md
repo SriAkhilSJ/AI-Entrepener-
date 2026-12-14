@@ -1,0 +1,577 @@
+# AI Entrepreneur — Contract Specification v1.0
+
+The formal agreements across every boundary of the nine-unit system. Sources: `inception/units-generation/unit-of-work.md`, `inception/units-generation/unit-of-work-dependency.md`, `inception/domain-design/components.md`, `inception/requirements-analysis/requirements.md`.
+
+Every business boundary is an in-process typed interface over an owned table, except the two outbound provider integrations, the inbound webhook surface and U9's operational interfaces. **There is no public API in version one.**
+
+Contract count: **16** — 11 between units, 3 outbound external integrations, 2 inbound external surfaces.
+
+## Contracts Table
+
+| # | Provider Unit | Consumer | Mechanism | Owner |
+|---|---|---|---|---|
+| C1 | U1 Foundation | U2–U9 | Typed repository + shared schema (`projectId` required) | U1 |
+| C2 | U1 Foundation | U1–U9 | Typed append call (`Chronicle.append`) | U1 |
+| C3 | U1 Foundation | U2, U5, U6 | Typed secret read (`Secret.get`) | U1 |
+| C4 | U2 Runtime | U3, U4, U5, U6, U7 | Typed interface (`ProviderHub.complete` / `.generate`) | U2 |
+| C5 | U2 Runtime | U2, U4, U5, U6, U7 | Typed interface + transaction (`Ledger.reserve` / `.settle` / `.release`) | U2 |
+| C6 | U2 Runtime | U4, U5, U6, U8 | Typed interface (`MediaStore`) | U2 |
+| C7 | U2 Runtime declares / U7 implements | U3, U5, U6, U8 | Typed port (`MetricsPort.recordFact` / `.readMetrics`) | U2 (declaration), U7 (implementation) |
+| C8 | U3 Brain | U4 | Shared model (`Strategy`, creative brief) | U3 |
+| C9 | U4 Content | U5, U6, U7 | Shared model + verification call (`Approval`) | U4 |
+| C10 | U5 Instagram | External: Instagram | Outbound HTTPS, idempotent on `operationRef` | U5 |
+| C11 | U6 Commerce | External: payment provider | Outbound HTTPS, owner-authorized, signature-verified callback | U6 |
+| C12 | External: Instagram, payment provider | U5, U6 | Inbound webhook (signature-verified) | U5 (Instagram), U6 (payment) |
+| C13 | U7 Learning | U4 | Shared model (`PlanChange` → `ReviewItem`) | U7 |
+| C14 | U8 Console | U1–U7 | Typed commands and queries | U8 |
+| C15 | U9 Operations | External: hosting and database | Backup / restore / migration job contract | U9 |
+| C16 | U9 Operations | External: uptime monitor | Health and readiness endpoint | U9 |
+
+**U9 has no business contract.** It owns no business record and no unit calls it at runtime; its two contracts (C15, C16) are operational and are listed because they cross the system boundary. Nothing in U1–U8 imports U9, which is why U9 sits last in the DAG.
+
+## Per-Contract Specs
+
+### C1 — Tenancy, identity, lifecycle and autonomy
+
+Every call that reads or writes project data takes `projectId` as its first argument. The repository throws `MissingProjectScope` when it is absent or empty; there is no ambient current-project. Consumers ignore unknown fields.
+
+```ts
+type ProjectId = string & { readonly __brand: "ProjectId" };
+
+interface ProjectRepo {
+  get(projectId: ProjectId): Promise<Project | null>;
+  list(): Promise<Project[]>;
+  create(ownerId: string, input: CreateProjectInput): Promise<Project>;
+  updateSettings(projectId: ProjectId, patch: ProjectSettingsPatch): Promise<Project>;
+  setLifecycle(projectId: ProjectId, state: LifecycleState, reason: string): Promise<void>;
+}
+
+// FR1.3 — the exact vocabulary; no synonym is accepted.
+type LifecycleState =
+  | "Not Started"
+  | "Initializing"
+  | "Active"
+  | "Working"
+  | "Waiting for Approval"
+  | "Waiting for Trigger"
+  | "Paused"
+  | "Error";
+
+// FR12/FR13 — the exact vocabulary.
+type AutonomyMode = "Advisory" | "Assisted" | "Autonomous";
+
+interface Project {
+  projectId: ProjectId;
+  name: string;
+  niche: string;
+  businessModel: "affiliate" | "own_product" | "content" | "both";
+  autonomyMode: AutonomyMode;
+  lifecycle: LifecycleState;
+  lifecycleReason: string;
+  createdAt: string;            // ISO-8601 UTC
+}
+
+class MissingProjectScope extends Error {
+  code = "MISSING_PROJECT_SCOPE";
+  retryable = false;
+}
+```
+
+**Rules:** `Paused` never deletes data and never disconnects Instagram. A move to `Error` records `lifecycleReason`. In `Advisory` the AI recommends only; in `Assisted` it prepares and waits for approval; in `Autonomous` it runs without a tap **but public actions still require an owner decision** — autonomy never relaxes C9. An Instagram account id is bound to exactly one project: `InstagramConnection` is unique on `providerAccountId`, and connecting an account already bound elsewhere is refused with `ACCOUNT_ALREADY_BOUND`. Timeout: 2 s. No retry.
+
+### C2 — Audit
+
+```ts
+interface Chronicle {
+  append(entry: {
+    projectId: ProjectId | null;   // null only for portfolio-level events
+    actor: "owner" | "system" | "worker";
+    action: string;                // stable verb, e.g. "content.approved"
+    subjectKind: string;
+    subjectId: string;
+    details?: Record<string, unknown>;
+  }): Promise<void>;
+}
+```
+
+**Failure behaviour:** append is write-once and never updated. A failed append fails the operation that caused it inside the same transaction where one exists; where it does not, the operation is refused rather than recorded silently. Timeout: 2 s.
+
+### C3 — Secrets
+
+```ts
+interface SecretStore {
+  get(projectId: ProjectId, kind: SecretKind): Promise<string>;  // decrypted, in memory only
+  put(projectId: ProjectId, kind: SecretKind, value: string): Promise<void>;
+  delete(projectId: ProjectId, kind: SecretKind): Promise<void>;
+}
+type SecretKind = "instagram_token" | "payment_key" | "provider_key";
+```
+
+**Failure behaviour:** a missing secret is `SecretMissing` and names the Settings row to fix; never an empty string. A secret value never appears in a log, an error, or a response. Timeout: 2 s.
+
+### C4 — ProviderHub (quality-first, reservation-bound)
+
+```ts
+interface ProviderHub {
+  complete(req: ModelRequest): Promise<ModelResponse>;
+  generate(req: MediaRequest): Promise<MediaResponse>;
+}
+
+interface ModelRequest {
+  projectId: ProjectId;
+  capability: Capability;        // "reasoning" | "copy" | "image" | "video" | "search" | "render"
+  operationRef: string;          // idempotency key, unique per logical operation
+  qualityTarget: "best" | "good";
+  costCeilingMinor: number;      // paise; the hub never dispatches above it
+  input: unknown;
+}
+
+interface ModelResponse {
+  reservationId: string;         // the reservation this call consumed
+  provider: string;
+  model: string;
+  qualityEvidence: { score: number; basis: string; evaluatedAt: string };
+  costActualMinor: number;
+  overageMinor: number;          // 0 unless the provider charged above the reservation
+  hardLimitBreached: boolean;    // true when costActualMinor > reservedMinor × 1.5
+  usage: { inputTokens?: number; outputTokens?: number; units?: number };
+  output: unknown;
+}
+
+type ProviderError =
+  | { code: "PROVIDER_UNAVAILABLE"; retryable: true; provider: string }
+  | { code: "CAP_REACHED"; retryable: false; cap: "portfolio_lifetime" | "project_daily"; remainingMinor: number }
+  | { code: "QUALITY_BELOW_TARGET"; retryable: false; provider: string; score: number }
+  | { code: "QUALITY_OVERRIDE_REQUIRED"; retryable: false; bestScore: number; candidateScore: number }
+  | { code: "RESERVATION_REQUIRED"; retryable: false }
+  | { code: "COST_CEILING_NOT_SUPPORTED"; retryable: false; provider: string; capability: Capability }
+  | { code: "OVERAGE_UNACKNOWLEDGED"; retryable: false; projectId: ProjectId };
+```
+
+**Money binding (blocking issue 3).** The hub is the only caller of `Ledger.reserve`. Order is fixed: **reserve → dispatch → settle or release.** There is no dispatch without a successful reservation, and a request that reaches the hub without one is refused with `RESERVATION_REQUIRED`. The hub reserves `min(costCeilingMinor, estimate)` before the call and settles the actual after it.
+
+**The 1.5× ceiling is enforced before dispatch, never by refusing to record money afterwards.** Where the provider supports a hard output limit (maximum tokens, maximum seconds, maximum images, a budget parameter), the hub sets it from the reservation so the charge cannot exceed the ceiling. Where a provider exposes no such limit, the hub refuses to dispatch an operation whose ceiling the reservation cannot cover (`COST_CEILING_NOT_SUPPORTED`), rather than discovering the overage afterwards.
+
+**When the actual charge still exceeds the reservation.** The actual is **always** recorded, whatever its size — money that left the account is never left unrecorded. `settle` books the full actual against the portfolio lifetime and project daily totals, returns `overageMinor` and `hardLimitBreached`, and writes the matching audit events:
+
+- any excess writes `OVERAGE` (with the delta and the provider reference);
+- an excess above `reservedMinor × 1.5` additionally writes `HARD_LIMIT_BREACH`.
+
+Either event pauses **billable operations and autonomous execution** for that project, moves it to `Waiting for Approval` with `lifecycleReason = "provider overage"`, and blocks new reservations until the owner acknowledges in the console. The cap totals therefore always equal what was actually spent, and profit calculations stay correct.
+
+**Quality rule (enforcement).** Selection follows the configured order and the last measured quality score. A cheaper provider is chosen only when its score is equal to or higher than the best available. Cold start follows the configured order; a tie keeps the order. Any downgrade requires an owner-authorized `QualityOverride` recorded as a `ReviewItem` of kind `quality_override`; the hub returns `QUALITY_OVERRIDE_REQUIRED` instead of degrading.
+
+**Verification condition (owner-mandated).** For every provider and capability, a test must prove that the provider-side usage limit actually bounds the **monetary** charge, not merely a usage metric: set a ceiling, run the largest permitted operation, and assert `costActualMinor ≤ costCeilingMinor`. A provider whose limit cannot be mapped to money fails the test and is treated as `COST_CEILING_NOT_SUPPORTED` for that capability. This test is part of Build and Test, not a manual check.
+
+**Failure behaviour:** a provider failure surfaces as a typed error; the hub **never** falls back to a lower-quality provider. `CAP_REACHED` is returned before any call. Timeout per capability: reasoning 120 s, image 180 s, video 600 s, search 20 s, render 300 s. Retry: at most 2 attempts with jitter on `PROVIDER_UNAVAILABLE` only; never on a cap, quality or reservation error. Every retry reuses the same `operationRef` and therefore the same reservation.
+
+### C5 — Ledger (the single money gate)
+
+```ts
+interface Ledger {
+  reserve(projectId: ProjectId, estimateMinor: number, operationRef: string, expiresAt: string): Promise<Reservation>;
+  reserveOverCap(projectId: ProjectId, estimateMinor: number, operationRef: string, expiresAt: string, auth: Authorization): Promise<Reservation>;
+  settle(reservationId: string, actualMinor: number, providerRef: string): Promise<SettlementResult>;
+  release(reservationId: string, reason: string): Promise<void>;
+  readCaps(projectId: ProjectId): Promise<CapView>;
+  acknowledgeOverage(projectId: ProjectId, reservationId: string, ownerNote: string): Promise<void>;
+  resolveMoneyException(exceptionId: string, actualMinor: number, ownerNote: string): Promise<SettlementResult>;
+  setPortfolioCap(newLimitMinor: number, note: string): Promise<CapView>;
+}
+
+interface Reservation {
+  reservationId: string;
+  operationRef: string;
+  projectId: ProjectId;
+  reservedMinor: number;
+  expiresAt: string;             // sized to the capability: see the expiry rule below
+}
+
+interface SettlementResult {
+  settledMinor: number;          // always the full actual the provider reported
+  overageMinor: number;          // > 0 means `Waiting for Approval` was set
+  hardLimitBreached: boolean;    // actual > reservedMinor × 1.5
+  lateSettlement: boolean;       // true when the reservation had already expired
+}
+
+interface CapView {
+  portfolio: { limitMinor: number; spentMinor: number; reservedMinor: number };
+  projectDaily: { limitMinor: number; spentMinor: number; reservedMinor: number };
+  asOf: string;
+}
+
+type MoneyError =
+  | { code: "CAP_REACHED"; cap: "portfolio_lifetime" | "project_daily"; remainingMinor: number }
+  | { code: "OVERAGE_UNACKNOWLEDGED"; projectId: ProjectId }
+  | { code: "MONEY_EXCEPTION_OPEN"; projectId: ProjectId; exceptionId: string }
+  | { code: "OVER_CAP_NOT_AUTHORIZED"; projectId: ProjectId };
+```
+
+**Rules:** `reserve` is idempotent on `operationRef` (same ref → same reservation). The portfolio lifetime total and the per-project daily total are checked and incremented in one transaction. **`settle` always records the actual charge, idempotently on `reservationId`** — a provider charge is never refused or truncated, because unrecorded spend corrupts both caps and the profit calculation.
+
+**Reservation expiry never blocks booking.** The **hub computes** `expiresAt` — the ledger has no capability knowledge — as `now + capabilityTimeout × (maxAttempts + 1) + 5 minutes`, and passes it into `reserve`/`reserveOverCap`. Video therefore gets 35 minutes and reasoning 10. Expiry only returns the *reserved* amount to the cap; it never closes the booking path. A `settle` that arrives after expiry still books the full actual and returns `lateSettlement: true`. A renewal before each retry keeps a long operation inside its window.
+
+**Dispatched-but-unsettled reconciliation never invents a cost.** Every dispatch writes an `operation` row in state `dispatched` before the provider call. A reconciliation job scans operations still `dispatched` after their window plus 10 minutes and reads the provider's usage record:
+
+- usage record present → `settle` the actual;
+- provider confirms the call was never charged → `release`;
+- usage record unreadable → the operation becomes an open **`MONEY_EXCEPTION`**, `reserve` returns `MONEY_EXCEPTION_OPEN` for that project, and the project pauses until the owner resolves it with `resolveMoneyException(exceptionId, actualMinor, note)`. A dispatched operation is **never** released just because its cost is unknown, and zero is never assumed.
+
+**Over-cap and cap raise (the two owner choices).** At a cap, `reserve` returns `CAP_REACHED`. The owner may then (a) authorize exactly one over-cap operation: `C14.authorizeOverCap` creates an `over_cap` authorization for a named `operationRef` and estimate, and `reserveOverCap` books that single reservation beyond the cap, writing an `OVER_CAP_AUTHORIZED` audit event — it does not change the default or unblock any other operation; or (b) raise the cap with `C14.setPortfolioCap`, which writes a `CAP_RAISED` audit event and returns the new `CapView`. Without an `over_cap` authorization, `reserveOverCap` returns `OVER_CAP_NOT_AUTHORIZED`.
+
+**The `over_cap` authorization has no review item.** `authorizeOverCap` mints the authorization directly, with `approvalId = "over_cap:<operationRef>"` and `contentHash = sha256("over_cap:v1:<operationRef>:<amountMinor>")`, `action = "over_cap"`, `subjectId = operationRef`. `authorize()` is not used for this action and no `ReviewItem` is created; the owner's click in the console is the approval, and the audit event is the record. The tuple check still applies in full, so a different operation or amount cannot reuse it.
+
+An overage is booked in full, tagged with the provider reference, audited as `OVERAGE`, and above 1.5× additionally as `HARD_LIMIT_BREACH`; either pauses billable operations and autonomous execution until the owner acknowledges, and `reserve` returns `OVERAGE_UNACKNOWLEDGED` meanwhile. The spending ceiling is enforced **before dispatch** (see C4), not by refusing to book money afterwards. The cap is ₹500 lifetime across the portfolio and ₹10/day per project — validation guards, not the quality target. `release` is mandatory on a failed or abandoned call.
+
+### C6 — MediaStore
+
+```ts
+interface MediaStore {
+  put(projectId: ProjectId, kind: MediaKind, bytes: Uint8Array, meta: MediaMeta): Promise<MediaObject>;
+  get(projectId: ProjectId, mediaId: string): Promise<{ bytes: Uint8Array; meta: MediaMeta }>;
+  delete(projectId: ProjectId, mediaId: string): Promise<void>;
+  deliveryLink(projectId: ProjectId, mediaId: string, opts: { expiresInSeconds: number; maxDownloads: number }): Promise<{ url: string; expiresAt: string; maxDownloads: number }>;
+}
+type MediaKind = "image" | "carousel_slide" | "reel" | "product_file";
+interface MediaMeta { contentType: string; bytes: number; ownerKind: string; ownerId: string; retentionDays?: number }
+```
+
+**Rules:** keys are `projects/<projectId>/<kind>/<mediaId>`; a read for a different project is `NotFound`. A delivery link expires after 7 days and 5 downloads, whichever comes first. Deleting a `product_file` with a delivered sale is refused. Timeout: 60 s.
+
+### C7 — MetricsPort
+
+```ts
+interface MetricsPort {
+  recordFact(fact: {
+    factId: string;              // idempotency key
+    projectId: ProjectId;
+    kind: "impression" | "reach" | "click" | "sale" | "spend" | "comment" | "dm";
+    occurredAt: string;
+    payload: Record<string, unknown>;
+  }): Promise<void>;
+  readMetrics(projectId: ProjectId, range: { from: string; to: string }): Promise<MetricsView>;
+}
+
+interface MetricsView {
+  asOf: string;
+  measured: boolean;             // false = nothing recorded yet, not zero
+  totals: { impressions: number; reach: number; clicks: number; sales: number; revenueMinor: number };
+  daily: Array<{ date: string; impressions: number; clicks: number; sales: number; revenueMinor: number }>;
+}
+```
+
+**Rules:** `recordFact` is idempotent on `factId`; a replay records nothing new. `readMetrics` is eventually consistent and carries `asOf`; an empty projection returns `measured: false`, rendered as "not measured yet". U7 never reads `InsightSnapshot`, `Publication`, `Sale` or `Ledger` directly. Timeout: 5 s.
+
+### C8 — Strategy and creative brief
+
+```ts
+interface Strategy {
+  strategyId: string;
+  projectId: ProjectId;
+  niche: string;
+  audience: string;
+  offer: { kind: "affiliate" | "own_product" | "content"; proposition: string };
+  angle: string;
+  sources: Array<{ url: string; title: string; accessedAt: string }>;
+  createdAt: string;
+}
+
+interface CreativeBrief {
+  briefId: string;
+  strategyId: string;
+  projectId: ProjectId;
+  format: "single_image" | "carousel" | "reel";
+  objective: string;
+  keyMessage: string;
+  callToAction: string;
+  mustInclude: string[];
+  mustAvoid: string[];
+}
+```
+
+**Rules:** a brief always names the strategy it came from; a claim without a source is refused. Consumers ignore unknown fields.
+
+### C9 — Approval and authorization (hash-bound)
+
+```ts
+interface ApprovalGate {
+  request(item: ReviewItem): Promise<void>;
+  approve(approvalId: string, contentHash: string, scheduledAt: string): Promise<Approval>;
+  authorize(req: AuthorityRequest): Promise<Authorization>;
+}
+
+interface ReviewItem {
+  itemId: string;
+  projectId: ProjectId;
+  kind: "content" | "listing" | "dm_reply" | "plan_change" | "niche_change" | "quality_override" | "refund";
+  contentHash: string;           // sha256 of the exact public payload
+  version: number;               // increments on every edit
+  state: "Waiting" | "Approved" | "Rejected" | "Superseded";
+  preview: Record<string, unknown>;
+}
+
+interface AuthorityRequest {
+  projectId: ProjectId;
+  approvalId: string;
+  contentHash: string;
+  action: AuthorityAction;       // "publish" | "sell" | "reply" | "refund" | "quality_override" | "over_cap"
+  subjectId: string;             // the content, listing, conversation, sale or operation id
+  amountMinor?: number;          // required for "refund" and "over_cap"; the exact bound amount
+}
+
+type AuthorityAction = "publish" | "sell" | "reply" | "refund" | "quality_override" | "over_cap";
+
+interface Authorization {
+  authorizationId: string;
+  projectId: ProjectId;
+  approvalId: string;
+  contentHash: string;
+  action: AuthorityAction;
+  subjectId: string;
+  amountMinor?: number;          // present for "refund" and "over_cap"
+  version: number;
+  expiresAt: string;             // 15 minutes
+  singleUse: true;
+}
+```
+
+**Binding rule (blocking issue 6).** An authorization is valid only for the exact tuple `(projectId, approvalId, contentHash, action, subjectId, version, amountMinor)`. `amountMinor` is compared for equality when present, so a refund approved for ₹X can never be presented as ₹Y. For a refund the review item's `contentHash` is computed over the canonical string `refund:<saleId>:<amountMinor>`, and `refund()` recomputes and compares it before any provider call. `authorize` re-reads the item and refuses with `APPROVAL_STALE` on any hash or version mismatch, `APPROVAL_SCOPE_MISMATCH` on a project, action, subject or amount mismatch, and `APPROVAL_NOT_ACTIVE` unless the state is `Approved`. A change to one version can therefore never authorize another. The authorization is single-use, expires in 15 minutes, and is consumed atomically by the receiving unit.
+
+### C10 — Instagram (outbound, idempotent)
+
+```ts
+interface InstagramClient {
+  publish(projectId: ProjectId, content: PublishInput, auth: Authorization, operationRef: string): Promise<{ publicationId: string; permalink: string }>;
+  fetchInsights(projectId: ProjectId, since: string): Promise<InsightRow[]>;
+  fetchComments(projectId: ProjectId, since: string): Promise<CommentRow[]>;
+  sendDm(projectId: ProjectId, to: string, text: string, auth: Authorization, operationRef: string): Promise<{ messageId: string }>;
+}
+
+// The one type both U4 and U5 hash. Defined in the shared `contracts/v1` module.
+interface PublishInput {
+  kind: "image" | "carousel" | "reel";
+  caption: string;
+  media: Array<{ mediaId: string; order: number; altText?: string }>;  // sorted by `order`
+  firstComment?: string;
+  locationId?: string;
+}
+
+// Canonical bytes hashed into `contentHash`:
+//   sha256("publish:v1:" + JSON.stringify(payload, sortedKeys, media by order))
+// `altText` is part of the payload. U4 computes the hash when the item is created
+// or edited; U5 recomputes it immediately before publishing and refuses a mismatch
+// with APPROVAL_STALE. Neither unit may serialize the payload any other way.
+
+// DM: sha256("dm:v1:" + JSON.stringify({ to, text })) — the same rule for U4 and U5.
+```
+
+**Idempotency and reconciliation (blocking issue 5).** The intent row `(projectId, operationRef)` is written **before** the network call. On a retry, timeout or unknown result, the client reconciles before posting again: it reads the account's recent media (or recent messages) within a 10-minute window and matches the operation marker embedded in the caption metadata or message reference. A match marks the attempt complete and returns the existing id; no match after the window allows one controlled retry with the same `operationRef`. A network failure therefore cannot create a duplicate post or message.
+
+**Failure behaviour:** a rate limit returns `RATE_LIMITED` with `retryAfterSeconds`; the caller schedules, never busy-loops. A revoked token returns `TOKEN_REVOKED` and moves the project to a reconnect state. Timeout: 30 s. Retry: 2 attempts with jitter on 429/5xx only, always through reconciliation.
+
+### C11 — Payment (outbound, owner-authorized)
+
+```ts
+interface PaymentClient {
+  createCheckout(projectId: ProjectId, listingId: string, amountMinor: number, auth: Authorization): Promise<{ checkoutUrl: string; providerRef: string }>;
+  refund(projectId: ProjectId, saleId: string, amountMinor: number, auth: Authorization): Promise<{ refundRef: string }>;
+  verifyWebhook(rawBody: Uint8Array, signature: string): boolean;
+}
+```
+
+**Financial authorization (blocking issue 4).** `createCheckout` requires an authorization with `action: "sell"` bound to the **listing's** approval and content hash, so a buyer can only ever buy a listing the owner approved. `refund` requires an authorization with `action: "refund"` bound to the sale and the amount, created when the owner approves that refund in the console. A missing, expired, reused or mismatched authorization is refused (`APPROVAL_SCOPE_MISMATCH`), and no provider call is made. A sale is recorded only after provider confirmation; `createCheckout` alone creates no sale. Amounts are integer paise. Timeout: 30 s.
+
+### C12 — Inbound webhooks
+
+```yaml
+openapi: 3.1.0
+info:
+  title: Inbound webhooks
+  version: v1
+paths:
+  /api/webhooks/instagram:
+    post:
+      summary: Instagram event (comment, mention, message)
+      parameters:
+        - in: header
+          name: X-Hub-Signature-256
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [object, entry]
+              properties:
+                object: { type: string }
+                entry:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, time, changes]
+                    properties:
+                      id: { type: string, description: "Instagram account id" }
+                      time: { type: integer }
+                      changes:
+                        type: array
+                        items:
+                          type: object
+                          required: [field, value]
+                          properties:
+                            field: { type: string, enum: [comments, messages, mentions] }
+                            value:
+                              type: object
+                              description: "The provider object; its `id` is the dedupe key."
+                              properties:
+                                id: { type: string, description: "comment id, message id or mention id" }
+                                from: { type: object }
+                                media: { type: object }
+                                text: { type: string }
+      responses:
+        "200": { description: Accepted or already processed }
+        "401": { description: Signature verification failed }
+  /api/webhooks/payment:
+    post:
+      summary: Payment provider callback
+      parameters:
+        - in: header
+          name: X-Razorpay-Signature
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, event, payload]
+              properties:
+                id: { type: string }
+                event: { type: string }
+                payload: { type: object }
+      responses:
+        "200": { description: Processed or duplicate }
+        "401": { description: Signature verification failed }
+```
+
+**Rules:** the signature is verified over the raw body before parsing. The project is resolved **before any write** from the account reference: an Instagram event's `entry[].id` is the account id, looked up in U1's `InstagramConnection` record, which is unique on `(providerAccountId)` and bound to exactly one project. **One Instagram account serves one project**: connecting an account already bound elsewhere is refused with `ACCOUNT_ALREADY_BOUND`, so `(projectId, "ig", value.id)` is unique by construction. A payment event resolves through the `providerRef` written by C11 on the checkout.
+
+**Dedupe keys.** Instagram: `(projectId, "ig", entry[].changes[].value.id)` — the comment id for `comments`, the message id for `messages`, the mention id for `mentions`; `entry[].id` is the account and `entry[].time` is not unique, so neither is a key. Payment: `(projectId, "pay", event.id)`, and `id` is a required field: a body without it is rejected with 400 and audited rather than processed. A duplicate is acknowledged with `200`, writes nothing and emits no event. A body that fails verification is rejected with `401` and audited. No retry is requested from the provider for a 4xx.
+
+### C13 — Learning
+
+```ts
+interface LearningLoop {
+  propose(change: PlanChange): Promise<{ reviewItemId: string }>;
+}
+interface PlanChange {
+  projectId: ProjectId;
+  scope: "offer" | "format" | "angle" | "niche";
+  current: string;
+  proposed: string;
+  evidence: { decisionId: string; observed: string; expected: string };
+  attempt: number;               // 1..3 before asking the owner
+}
+```
+
+**Rules:** a niche change always creates a `niche_change` review item and is never applied without an approval. Every other change also becomes a review item, because nothing public changes without one. U7 reads `DecisionRecord` from U3; U3 never writes a `PlanChange`.
+
+### C14 — Console commands
+
+```ts
+interface ConsoleCommands {
+  createProject(input: CreateProjectInput): Promise<Project>;
+  updateSettings(projectId: ProjectId, patch: ProjectSettingsPatch): Promise<Project>;
+  runNow(projectId: ProjectId): Promise<{ jobId: string }>;
+  decide(approvalId: string, decision: "approve" | "reject", contentHash: string, scheduledAt?: string): Promise<void>;
+  authorizeRefund(projectId: ProjectId, saleId: string, amountMinor: number, note: string): Promise<Authorization>;
+  authorizeOverCap(projectId: ProjectId, operationRef: string, estimateMinor: number, note: string): Promise<Authorization>;
+  setPortfolioCap(newLimitMinor: number, note: string): Promise<CapView>;
+  askBrain(projectId: ProjectId, question: string): Promise<{ answer: string; sources: Source[] }>;
+  readProject(projectId: ProjectId): Promise<ProjectView>;
+}
+```
+
+**Rules:** the console holds no business rule; every action is one of these commands. Every call is session-authenticated and owner-only. A mutation returns the new state so the screen can render it without a second read. `authorizeRefund` creates the refund authorization that C11 requires. `authorizeOverCap` mints a single-use `over_cap` authorization for exactly one named operation, with `approvalId = over_cap:<operationRef>` and no review item; using it writes `OVER_CAP_AUTHORIZED`, and it does not move the cap or unblock anything else. `setPortfolioCap` is the only way to change the ₹500 guard and is audited as `CAP_RAISED`. Timeout: 10 s for reads, 60 s for a command that starts a job.
+
+### C15 — Backup and restore (U9)
+
+```ts
+interface BackupContract {
+  backup(snapshotId: string): Promise<{ snapshotId: string; createdAt: string; bytes: number; checksum: string }>;
+  verify(snapshotId: string): Promise<{ restorable: boolean; checkedAt: string }>;
+  restore(snapshotId: string): Promise<{ restoredAt: string; tables: number }>;
+  listRetained(): Promise<Array<{ snapshotId: string; createdAt: string }>>;
+}
+```
+
+**Rules:** a snapshot is encrypted at rest and never contains a plaintext secret. Retention: 7 daily plus 4 weekly. A restore drill runs monthly and its result is audited; a failed drill raises an alert. A restore is owner-initiated only and is audited with the snapshot id. Timeout: 30 minutes for restore.
+
+### C16 — Health and readiness (U9)
+
+```yaml
+openapi: 3.1.0
+info:
+  title: Operational endpoints
+  version: v1
+paths:
+  /api/health:
+    get:
+      summary: Liveness — process is up
+      security: []
+      responses:
+        "200":
+          description: Alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version]
+                properties:
+                  status: { type: string, enum: [ok] }
+                  version: { type: string }
+  /api/ready:
+    get:
+      summary: Readiness — database, storage and queue reachable
+      security: []
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, checks]
+                properties:
+                  status: { type: string, enum: [ok, degraded] }
+                  checks:
+                    type: object
+                    additionalProperties: { type: string, enum: [ok, fail] }
+        "503": { description: Not ready }
+```
+
+**Rules:** both endpoints are unauthenticated by design and expose no business data — no project id, no counts, no error detail. `/api/ready` fails with 503 when the database or storage is unreachable. A monitor polls them; an alert fires after 3 consecutive failures.
+
+## Contract Ownership Rules
+
+- Each spec is owned by the unit named in the table; only the owner changes its shape.
+- **Additive only:** consumers ignore unknown fields; a new optional field is not a breaking change.
+- **Breaking change:** needs a new version (`v2`), both sides updated in the same pull request, and an ADR. No in-place breaking change.
+- **One error envelope** across units: `{ code, message, retryable, details? }`. A typed error class may extend it but never replaces it.
+- **No cross-unit table writes.** A unit reads its own tables; anything else goes through the owning unit's interface.
+- `projectId` is required on every project-scoped call and every media key; a missing scope throws rather than defaults.
+- **The three business-critical contracts — C1 tenancy, C5 money, C9 approval — change only with the owner's explicit approval and an ADR.**
+- Every billable operation is reservation-bound through C4 → C5; a direct provider call is a defect.
+- Every public action is authorization-bound through C9; an unbound action is a defect.
+- Interface versions live in code as `v1` types; this specification is updated in the same pull request as the change.
+- **v1.0 is frozen** once approved: changes after freeze follow the breaking-change rule above.
+
+## Open Questions
+
+| Contract | Question | Default in force | Blocks |
+|---|---|---|---|
+| C7 | Weekly analysis window: rolling 7 days or calendar week? | Rolling 7 days | U7 |
+| C10 | DM replies in `Autonomous` mode: auto-send or always approve? | Always approve (M1: nothing public without the owner) | U5, U8 |
+| C11 | Own-product refund window: 7 or 14 days? | 7 days | U6 |

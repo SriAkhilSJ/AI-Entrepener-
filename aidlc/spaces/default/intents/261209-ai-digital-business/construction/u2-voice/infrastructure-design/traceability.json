@@ -1,0 +1,20 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u2-voice",
+  "upstream_ids": ["NFR1.1", "NFR2.1", "NFR3.1", "NFR3.2", "NFR3.3", "NFR4.1", "NFR5.1", "NFR6.1", "NFR7.1"],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "infrastructure-specification.md#5-secrets-and-their-handling" },
+    { "id": "NFR2.1", "status": "OK", "target": "infrastructure-specification.md#6-failure-modes-at-the-infrastructure-level" },
+    { "id": "NFR3.1", "status": "OK", "target": "infrastructure-specification.md#1-what-changes" },
+    { "id": "NFR3.2", "status": "OK", "target": "cicd-pipeline.md#1-what-the-pipeline-gains" },
+    { "id": "NFR3.3", "status": "OK", "target": "monitoring-design.md#2-signals" },
+    { "id": "NFR4.1", "status": "OK", "target": "monitoring-design.md#3-what-is-logged-and-what-is-never-logged" },
+    { "id": "NFR5.1", "status": "OK", "target": "cicd-pipeline.md#1-what-the-pipeline-gains" },
+    { "id": "NFR6.1", "status": "OK", "target": "infrastructure-specification.md#7-cost-statement" },
+    { "id": "NFR7.1", "status": "OK", "target": "monitoring-design.md#6-retention" }
+  ],
+  "reverse": [
+    { "id": "posts-public-bucket", "status": "N/A", "target": "answers this stage's Q4 (public unguessable image links); no inception NFR names a bucket" },
+    { "id": "manual-first-post-gate", "status": "N/A", "target": "the account cannot be proven by CI; the checklist is the human step" }
+  ]
+}

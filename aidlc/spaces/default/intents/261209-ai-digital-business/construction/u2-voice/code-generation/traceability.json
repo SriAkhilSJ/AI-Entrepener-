@@ -1,0 +1,282 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-voice",
+  "date": "2026-12-10",
+  "note": "Every acceptance criterion this unit serves, the file that satisfies it, and the test that proves it. `coverage` follows the code-generation register's shape (id, status, target) with target a workspace-relative source path; `acceptance` carries the same ids with every satisfying file and every proving test, so an AC can be read from either direction. Nothing here was satisfied by a document alone.",
+  "requirements": [
+    {
+      "id": "FR7.1",
+      "statement": "An approved item reaches the platform at its time, exactly once.",
+      "satisfiedBy": [
+        "src/foundation/voice/publish.ts",
+        "src/foundation/voice/registration.ts",
+        "src/app/api/tick/route.ts"
+      ],
+      "tests": ["tests/voice/publish.test.ts", "tests/voice/idempotence.test.ts"]
+    },
+    {
+      "id": "FR7.2",
+      "statement": "A failed publish returns the item to the queue with one plain sentence; nothing is dropped.",
+      "satisfiedBy": ["src/foundation/voice/publish.ts"],
+      "tests": ["tests/voice/publish.test.ts"]
+    },
+    {
+      "id": "FR11.1",
+      "statement": "Every platform action writes exactly one activity line against its item.",
+      "satisfiedBy": ["src/foundation/voice/publish.ts", "src/foundation/chronicle/append.ts"],
+      "tests": ["tests/voice/publish.test.ts", "tests/voice/idempotence.test.ts"]
+    },
+    {
+      "id": "FR12.3",
+      "statement": "The publish-moment guardrail runs before the platform call, and a refusal holds the item.",
+      "satisfiedBy": ["src/foundation/voice/publish.ts", "src/foundation/clock/tick.ts"],
+      "tests": ["tests/voice/publish.test.ts"]
+    },
+    {
+      "id": "FR13.1",
+      "statement": "The connection can be paused out of publishing, and resumed only by the owner.",
+      "satisfiedBy": ["src/foundation/voice/connection.ts", "src/app/api/connection/route.ts"],
+      "tests": ["tests/voice/connection.test.ts", "tests/api/connection.test.ts"]
+    }
+  ],
+  "security": [
+    {
+      "id": "S7",
+      "satisfiedBy": ["src/shared/logger.ts", "src/foundation/voice/platform/credentials.ts", "src/foundation/voice/publish.ts"],
+      "tests": ["tests/security/no-secrets.test.ts"]
+    },
+    {
+      "id": "S8",
+      "satisfiedBy": ["src/foundation/voice/platform/credentials.ts", "src/db/schema.ts"],
+      "tests": ["tests/voice/connection.test.ts", "tests/security/no-secrets.test.ts"]
+    },
+    {
+      "id": "S17",
+      "satisfiedBy": ["src/foundation/voice/platform/credentials.ts", "src/shared/env.ts"],
+      "tests": ["tests/voice/connection.test.ts", "tests/security/no-secrets.test.ts"]
+    },
+    {
+      "id": "S18",
+      "satisfiedBy": ["src/foundation/voice/platform/credentials.ts", "src/foundation/voice/connection.ts"],
+      "tests": ["tests/voice/connection.test.ts"]
+    },
+    {
+      "id": "S19",
+      "satisfiedBy": ["src/app/connection/connection-panel.tsx"],
+      "tests": ["tests/e2e/connection.spec.ts"]
+    },
+    {
+      "id": "S20",
+      "satisfiedBy": ["src/foundation/voice/platform/client.ts"],
+      "tests": ["tests/voice/ssrf.test.ts", "tests/security/no-secrets.test.ts"]
+    },
+    {
+      "id": "S22",
+      "satisfiedBy": ["src/foundation/voice/connection.ts", "src/foundation/voice/platform/credentials.ts"],
+      "tests": ["tests/voice/connection.test.ts", "tests/api/connection.test.ts"]
+    },
+    {
+      "id": "S24",
+      "satisfiedBy": ["src/foundation/voice/platform/client.ts"],
+      "tests": ["tests/voice/ssrf.test.ts"]
+    },
+    {
+      "id": "S25",
+      "satisfiedBy": ["src/foundation/voice/platform/client.ts"],
+      "tests": ["tests/voice/ssrf.test.ts"]
+    },
+    {
+      "id": "S27",
+      "satisfiedBy": ["src/foundation/voice/connection.ts", "src/app/api/connection/route.ts"],
+      "tests": ["tests/api/connection.test.ts", "tests/voice/connection.test.ts"]
+    },
+    {
+      "id": "S30",
+      "satisfiedBy": ["src/app/api/connection/route.ts"],
+      "tests": ["tests/api/connection.test.ts"]
+    }
+  ],
+  "contracts": [
+    {
+      "id": "C1",
+      "satisfiedBy": ["src/foundation/voice/publish.ts"],
+      "tests": ["tests/voice/publish.test.ts", "tests/voice/idempotence.test.ts"]
+    },
+    {
+      "id": "C2",
+      "satisfiedBy": ["src/foundation/voice/publish.ts"],
+      "tests": ["tests/voice/idempotence.test.ts", "tests/voice/publish.test.ts"]
+    },
+    {
+      "id": "C6b",
+      "satisfiedBy": ["src/foundation/voice/publish.ts"],
+      "tests": ["tests/voice/publish.test.ts"]
+    },
+    {
+      "id": "C10",
+      "satisfiedBy": ["src/foundation/voice/registration.ts"],
+      "tests": ["tests/api/tick.test.ts", "tests/voice/publish.test.ts"]
+    },
+    {
+      "id": "C12",
+      "satisfiedBy": ["src/foundation/voice/publish.ts", "src/foundation/voice/read.ts"],
+      "tests": ["tests/voice/publish.test.ts", "tests/voice/read.test.ts"]
+    },
+    {
+      "id": "C21",
+      "satisfiedBy": ["src/foundation/voice/read.ts", "src/foundation/facts/write.ts"],
+      "tests": ["tests/voice/read.test.ts"]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC2.1.1",
+      "statement": "With no connection, every screen says to connect and nothing can be published.",
+      "satisfiedBy": [
+        "src/app/layout.tsx",
+        "src/app/connection/page.tsx",
+        "src/foundation/voice/connection.ts",
+        "src/foundation/voice/publish.ts"
+      ],
+      "tests": ["tests/e2e/disconnected.spec.ts", "tests/voice/publish.test.ts", "tests/voice/connection.test.ts"]
+    },
+    {
+      "id": "AC2.2.1",
+      "statement": "The state reads connected, not connected, or needs re-authorisation, as text.",
+      "satisfiedBy": ["src/foundation/voice/connection.ts", "src/app/connection/page.tsx"],
+      "tests": ["tests/voice/connection.test.ts", "tests/e2e/connection.spec.ts"]
+    },
+    {
+      "id": "AC2.2.2",
+      "statement": "When the connection expires, one banner names the problem and offers re-authorisation.",
+      "satisfiedBy": ["src/app/layout.tsx", "src/foundation/voice/connection.ts", "src/app/connection/page.tsx"],
+      "tests": ["tests/voice/connection.test.ts", "tests/e2e/connection.spec.ts"]
+    },
+    {
+      "id": "AC7.1.1",
+      "statement": "On failure the item returns to the queue with the error in plain words.",
+      "satisfiedBy": ["src/foundation/voice/publish.ts", "src/app/queue/queue-board.tsx"],
+      "tests": ["tests/voice/publish.test.ts", "tests/api/queue-actions.test.ts"]
+    },
+    {
+      "id": "AC7.1.2",
+      "statement": "An approved item that fails is never silently dropped.",
+      "satisfiedBy": ["src/foundation/voice/publish.ts", "src/foundation/voice/read.ts"],
+      "tests": ["tests/voice/idempotence.test.ts", "tests/voice/read.test.ts"]
+    },
+    {
+      "id": "AC7.1.3",
+      "statement": "An approved item reaches the platform within five minutes of its time, or the failure is reported.",
+      "satisfiedBy": ["src/foundation/voice/publish.ts", "src/app/queue/queue-board.tsx"],
+      "tests": ["tests/voice/publish.test.ts", "tests/api/queue-actions.test.ts"]
+    },
+    {
+      "id": "AC12.3.1",
+      "statement": "Every item is re-checked immediately before publishing; a failing item is held with a plain reason.",
+      "satisfiedBy": ["src/foundation/voice/publish.ts"],
+      "tests": ["tests/voice/publish.test.ts", "tests/voice/idempotence.test.ts"]
+    },
+    {
+      "id": "AC13.1.1",
+      "statement": "Reads happen at the start of each run and when the dashboard loads.",
+      "satisfiedBy": ["src/foundation/voice/read.ts", "src/foundation/voice/registration.ts"],
+      "tests": ["tests/voice/read.test.ts"]
+    },
+    {
+      "id": "AC13.2.1",
+      "statement": "An approved reply appears under the comment it answers, with the same failure handling as a post.",
+      "satisfiedBy": ["src/foundation/voice/publish.ts", "src/foundation/voice/platform/client.ts"],
+      "tests": ["tests/voice/publish.test.ts"]
+    },
+    {
+      "id": "AC13.2.2",
+      "statement": "Each platform action is logged against the specific item it acted on.",
+      "satisfiedBy": ["src/foundation/voice/publish.ts", "src/foundation/voice/read.ts"],
+      "tests": ["tests/voice/publish.test.ts", "tests/voice/read.test.ts"]
+    },
+    {
+      "id": "AC13.3.1",
+      "statement": "No direct message, follow or like is performed in version one.",
+      "satisfiedBy": ["src/foundation/voice/platform/client.ts", "src/foundation/voice/registration.ts"],
+      "tests": ["tests/voice/platform/client.test.ts", "tests/voice/publish.test.ts"]
+    }
+  ],
+  "upstream_ids": [
+    "AC2.1.1",
+    "AC2.2.1",
+    "AC2.2.2",
+    "AC7.1.1",
+    "AC7.1.2",
+    "AC7.1.3",
+    "AC12.3.1",
+    "AC13.1.1",
+    "AC13.2.1",
+    "AC13.2.2",
+    "AC13.3.1",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR2.4",
+    "BR2.5",
+    "BR2.6",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR4.1",
+    "BR4.2",
+    "BR5.1",
+    "BR5.2",
+    "BR5.3",
+    "NFR1.1",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR4.1",
+    "NFR5.1",
+    "NFR6.1",
+    "NFR7.1"
+  ],
+  "coverage": [
+    { "id": "AC2.1.1", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "AC2.2.1", "status": "OK", "target": "src/foundation/voice/connection.ts" },
+    { "id": "AC2.2.2", "status": "OK", "target": "src/app/layout.tsx" },
+    { "id": "AC7.1.1", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "AC7.1.2", "status": "OK", "target": "src/foundation/voice/read.ts" },
+    { "id": "AC7.1.3", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "AC12.3.1", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "AC13.1.1", "status": "OK", "target": "src/foundation/voice/read.ts" },
+    { "id": "AC13.2.1", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "AC13.2.2", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "AC13.3.1", "status": "OK", "target": "src/foundation/voice/platform/client.ts" },
+    { "id": "BR1.1", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "BR1.2", "status": "OK", "target": "src/foundation/voice/connection.ts" },
+    { "id": "BR1.3", "status": "OK", "target": "src/app/layout.tsx" },
+    { "id": "BR2.1", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "BR2.2", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "BR2.3", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "BR2.4", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "BR2.5", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "BR2.6", "status": "OK", "target": "src/foundation/voice/read.ts" },
+    { "id": "BR3.1", "status": "OK", "target": "src/foundation/voice/read.ts" },
+    { "id": "BR3.2", "status": "OK", "target": "src/foundation/voice/platform/client.ts" },
+    { "id": "BR3.3", "status": "OK", "target": "src/foundation/chronicle/append.ts" },
+    { "id": "BR4.1", "status": "OK", "target": "src/foundation/voice/platform/client.ts" },
+    { "id": "BR4.2", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "BR5.1", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "BR5.2", "status": "OK", "target": "src/foundation/voice/platform/credentials.ts" },
+    { "id": "BR5.3", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "NFR1.1", "status": "OK", "target": "src/foundation/voice/platform/credentials.ts" },
+    { "id": "NFR2.1", "status": "OK", "target": "src/foundation/voice/read.ts" },
+    { "id": "NFR3.1", "status": "OK", "target": "src/foundation/voice/publish.ts" },
+    { "id": "NFR3.2", "status": "OK", "target": "src/foundation/voice/read.ts" },
+    { "id": "NFR3.3", "status": "OK", "target": "src/foundation/voice/registration.ts" },
+    { "id": "NFR4.1", "status": "OK", "target": "src/shared/logger.ts" },
+    { "id": "NFR5.1", "status": "OK", "target": "src/app/connection/page.tsx" },
+    { "id": "NFR6.1", "status": "OK", "target": "src/foundation/voice/platform/client.ts" },
+    { "id": "NFR7.1", "status": "OK", "target": "src/db/schema.ts" }
+  ]
+}

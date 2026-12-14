@@ -26,3 +26,20 @@ aidlc/diagnostics/
 .aidlc/worktree-meta.json
 .aidlc/base-source-listing.tsv
 # END AI-DLC:gitignore
+
+# Build output and local artefacts (added so the repository stays sane)
+node_modules/
+.next/
+coverage/
+test-results/
+tsconfig.tsbuildinfo
+next-env.d.ts
+.image-store/
+.aidlc-scratch/
+.product-store/
+.pglite-data/
+
+# Real secrets live here and must never be committed
+.env
+.env.local
+.env.*.local

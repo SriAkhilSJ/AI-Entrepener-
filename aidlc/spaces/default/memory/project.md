@@ -58,11 +58,25 @@
 <!-- Format: - NEVER [behavior] (affirmed [date]) -->
 <!-- Example: - NEVER throw exceptions across service layer boundaries (affirmed 2026-05-17) -->
 
+- NEVER let the AI post, reply, list or sell anything without an approval. (affirmed 2026-12-09)
+
+- NEVER add paid services, paid hosting or recurring fees to version one. (affirmed 2026-12-09)
+
+- NEVER build beyond one user until version one has earned money. (affirmed 2026-12-09)
+
 ## Mandated
 
 <!-- Populated by practices-discovery affirmation gate. -->
 <!-- Format: - ALWAYS [behavior] (affirmed [date]) -->
 <!-- Example: - ALWAYS use Result<T,E> for fallible operations in service layer (affirmed 2026-05-17) -->
+
+- ALWAYS publish, reply or sell only after the owner approves that item in the review queue. (affirmed 2026-12-09)
+
+- ALWAYS keep `main` as the branch work merges into. (affirmed 2026-12-09)
+
+- ALWAYS run on free hosting in version one; no paid hosting, no app-store build. (affirmed 2026-12-09)
+
+- ALWAYS keep the cost of tooling within the ₹100–500 one-time budget, and prefer free. (affirmed 2026-12-09)
 
 ## Corrections
 

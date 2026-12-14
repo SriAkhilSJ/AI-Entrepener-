@@ -1,0 +1,20 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u2-voice",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6", "NFR7"],
+  "coverage": [
+    { "id": "NFR1", "status": "OK", "target": "security-requirements.md#S17-S20" },
+    { "id": "NFR2", "status": "OK", "target": "performance-requirements.md#RL1-RL4" },
+    { "id": "NFR3", "status": "OK", "target": "performance-requirements.md#PF1-PF9" },
+    { "id": "NFR4", "status": "OK", "target": "performance-requirements.md#O1-O3" },
+    { "id": "NFR5", "status": "OK", "target": "performance-requirements.md#Y1-Y3" },
+    { "id": "NFR6", "status": "OK", "target": "tech-stack-decisions.md, every row marked free" },
+    { "id": "NFR7", "status": "OK", "target": "performance-requirements.md#D1-D3" }
+  ],
+  "reverse": [
+    { "id": "S17-S30", "status": "N/A", "target": "this unit's own security requirements, derived from S1-S16 and from the token's blast radius" },
+    { "id": "TM1-TM4", "status": "N/A", "target": "rate limits are a platform constraint no inception NFR names" },
+    { "id": "CO2-CO4", "status": "N/A", "target": "the budget rule in project.md, applied to image hosting and image rendering" },
+    { "id": "HB3", "status": "N/A", "target": "makes the stop-loss visible when publishing silently stops" }
+  ]
+}

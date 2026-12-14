@@ -1,0 +1,18 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u5-face",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6", "NFR7"],
+  "coverage": [
+    { "id": "NFR1", "status": "OK", "target": "security-requirements.md" },
+    { "id": "NFR2", "status": "OK", "target": "performance-requirements.md" },
+    { "id": "NFR3", "status": "OK", "target": "performance-requirements.md" },
+    { "id": "NFR4", "status": "OK", "target": "performance-requirements.md" },
+    { "id": "NFR5", "status": "OK", "target": "performance-requirements.md" },
+    { "id": "NFR6", "status": "OK", "target": "tech-stack-decisions.md" },
+    { "id": "NFR7", "status": "OK", "target": "performance-requirements.md" }
+  ],
+  "reverse": [
+    { "id": "S51-S54", "status": "N/A", "target": "this unit's own security requirements, from showing everything to one person" },
+    { "id": "PF7", "status": "N/A", "target": "no chart library is a project choice, not an inception NFR" }
+  ]
+}

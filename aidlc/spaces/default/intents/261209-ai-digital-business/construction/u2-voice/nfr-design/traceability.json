@@ -1,0 +1,19 @@
+{
+  "stage": "nfr-design",
+  "unit": "u2-voice",
+  "upstream_ids": ["NFR1.1", "NFR2.1", "NFR3.1", "NFR3.2", "NFR3.3", "NFR4.1", "NFR5.1", "NFR6.1", "NFR7.1"],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "security-design.md#1-the-token-s-journey" },
+    { "id": "NFR2.1", "status": "OK", "target": "performance-design.md#4-cursors-not-scans" },
+    { "id": "NFR3.1", "status": "OK", "target": "performance-design.md#1-the-publish-path-bounded-twice" },
+    { "id": "NFR3.2", "status": "OK", "target": "performance-design.md#3-reads-detached-from-the-page" },
+    { "id": "NFR3.3", "status": "OK", "target": "performance-design.md#2-the-tick-stays-short" },
+    { "id": "NFR4.1", "status": "OK", "target": "security-design.md#2-the-redaction-boundary" },
+    { "id": "NFR5.1", "status": "OK", "target": "logical-components.md#how-it-plugs-into-u1" },
+    { "id": "NFR6.1", "status": "OK", "target": "performance-design.md#5-capacity-arithmetic" },
+    { "id": "NFR7.1", "status": "OK", "target": "performance-design.md#5-capacity-arithmetic" }
+  ],
+  "reverse": [
+    { "id": "S25-SSRF", "status": "N/A", "target": "a control this unit adds beyond the inherited security model" }
+  ]
+}
