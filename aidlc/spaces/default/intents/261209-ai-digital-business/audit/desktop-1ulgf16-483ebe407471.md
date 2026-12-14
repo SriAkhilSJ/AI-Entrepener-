@@ -55381,3 +55381,135 @@
 **Context**: construction > u3-brain > code-generation > code-summary.md
 
 ---
+
+## Unit Started
+**Timestamp**: 2026-12-14T22:30:04Z
+**Event**: UNIT_STARTED
+**Stage**: code-generation
+**Unit**: u3-brain
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Unit Completed
+**Timestamp**: 2026-12-14T22:30:13Z
+**Event**: UNIT_COMPLETED
+**Stage**: code-generation
+**Unit**: u3-brain
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T22:30:52Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u1-foundation
+**Checkpoint**: review-receipt
+**Changed**: drizzle/0001_u1_foundation.sql, playwright.config.ts, src/app/api/projects/[id]/secrets/route.ts, src/foundation/project/repo.ts, src/foundation/secret/store.ts, tests/api/download.test.ts, tests/api/u1-routes.test.ts, tests/db/u1-schema.test.ts, tests/fixtures/u1.ts, tests/ops/status.test.ts (and 3 more)
+**Recorded**: sha256:738c1c0dc9972b613b1ca1c192e0256fa338b92352b458648fb2077c537c3561
+**Current**: sha256:496183a9f6e98028e96790a0b7f4fcc8c7e82a53f1b9ba255957f9ba18234fbe
+**Details**: drizzle/0001_u1_foundation.sql, playwright.config.ts, src/app/api/projects/[id]/secrets/route.ts, src/foundation/project/repo.ts, src/foundation/secret/store.ts, tests/api/download.test.ts, tests/api/u1-routes.test.ts, tests/db/u1-schema.test.ts, tests/fixtures/u1.ts, tests/ops/status.test.ts (and 3 more) changed after the foundation Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T22:30:52Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: functional-design
+**Unit**: u3-brain
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/entities.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/functional-spec.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/rules.md
+**Recorded**: sha256:dab92c1d352b3387698c8bce37a4c2fb6a4ae64a8d9abfdc086f0e84537b3af8
+**Current**: sha256:9a9143c3ad62059e10c4da0e0181d939abf5e1ab66855c4fec8f8b0058d1970e
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/entities.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/functional-spec.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/rules.md changed after the brain Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T22:30:52Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: nfr-requirements
+**Unit**: u3-brain
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/nfr-requirements/reliability-requirements.md
+**Recorded**: sha256:7c981584851fb3f475eefdac17f25bcedcf95a9b6846dc40c3d46a82307e3290
+**Current**: sha256:13a4f2708d18ec941b60717976769367275c91a89a846b6ac27383aba85e3949
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/nfr-requirements/reliability-requirements.md changed after the brain Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T22:30:52Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: nfr-design
+**Unit**: u3-brain
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/nfr-design/reliability-design.md
+**Recorded**: sha256:9661874dac5e6d1c3dfeaab5e8d47703cfcee4a569ee3d23591dc1bd3146dd03
+**Current**: sha256:907696b97ca45c0a4b4849120c4f8ef9ccdbb00c9ba4f74464817a414701bef9
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/nfr-design/reliability-design.md changed after the brain Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T22:30:52Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u3-brain
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/traceability.json, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-summary.md
+**Recorded**: sha256:e22b726b6a2defd666950e5455fcd42205bb2967a51aefa716c966cc4928d5b2
+**Current**: sha256:fed14f86046dc393481170005053154df6a1812f7438817d11ed54847c0ab4ac
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/traceability.json, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-summary.md changed after the brain Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T22:30:52Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u3-brain
+**Checkpoint**: review-receipt
+**Changed**: src/foundation/brain/brainAsk.ts, src/foundation/brain/researchDesk.ts, tests/brain/nfr-verification.test.ts, tests/brain/research.test.ts
+**Recorded**: sha256:e5d630ce04ee1225b050ea49b26773e60a613212342677ee747946b65fb3d0f6
+**Current**: sha256:b93ba1b802e0e0de8ae4564caba86c4c4b36fad574b91e79e76bd63c5cba3f5c
+**Details**: src/foundation/brain/brainAsk.ts, src/foundation/brain/researchDesk.ts, tests/brain/nfr-verification.test.ts, tests/brain/research.test.ts changed after the brain Unit was reviewed; carrying on.
+
+---
+
+## Checkpoint Verification Recorded
+**Timestamp**: 2026-12-14T22:37:44Z
+**Event**: CHECKPOINT_VERIFICATION_RECORDED
+**Unit**: u3-brain
+**Kind**: unit
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Verification Id**: 2b3ba1fd-2347-4400-b72e-1537a6f3fbbe
+**Fingerprint**: sha256:ff044f91338f148c67c348cc4a839226680d113dc159c7eef5519a70b3add086
+**Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Exit Code**: 0
+**Verified**: true
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-14T22:38:19Z
+**Event**: GATE_APPROVED
+**Unit**: u3-brain
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Gate Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Gate Scope**: unit-end
+**Checkpoint**: construction-unit
+**Fingerprint**: sha256:ff044f91338f148c67c348cc4a839226680d113dc159c7eef5519a70b3add086
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+**Run floors**: {"functional-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","nfr-requirements":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","nfr-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","infrastructure-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","code-generation":"STAGE_JUMPED:2026-12-12T12:20:25Z#3"}
+**Verification Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Verification Id**: 2b3ba1fd-2347-4400-b72e-1537a6f3fbbe
+**Approved Evidence**: {"functional-design":["sha256:dab92c1d352b3387698c8bce37a4c2fb6a4ae64a8d9abfdc086f0e84537b3af8",null],"nfr-requirements":["sha256:7c981584851fb3f475eefdac17f25bcedcf95a9b6846dc40c3d46a82307e3290",null],"nfr-design":["sha256:9661874dac5e6d1c3dfeaab5e8d47703cfcee4a569ee3d23591dc1bd3146dd03",null],"infrastructure-design":["sha256:23ac9b73d619a1e72f2e3aca0c17b95a9526d18c54ef1bcef897e0b8ab45e7a6",null],"code-generation":["sha256:e22b726b6a2defd666950e5455fcd42205bb2967a51aefa716c966cc4928d5b2","sha256:e5d630ce04ee1225b050ea49b26773e60a613212342677ee747946b65fb3d0f6"]}
+**Autonomous**: true
+**Review Finding Dispositions**: {"version":1,"dispositions":[{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md","id":"R-09","fingerprint":"sha256:68c914b82ac1ba531d4da5512196b2d00dc4c760b0d25761887374b7824804be","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/code-generation/units/u3-brain/4ded2848e6ff7b5f/2.json","digest":"sha256:207c605a8588c7ee2d81a8a1dd100084ac3151463ba96e0412f0385cf5cda4a7"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md","id":"R-10","fingerprint":"sha256:777f9a5cf37a39b7cda4b5c0147a2181376c96880dbe4706e2f6820a01adabba","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/code-generation/units/u3-brain/4ded2848e6ff7b5f/2.json","digest":"sha256:207c605a8588c7ee2d81a8a1dd100084ac3151463ba96e0412f0385cf5cda4a7"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md","id":"R-11","fingerprint":"sha256:9612819743b5a184da74da8a4b6206ade7c922d61051436fbf1fd18f30e829f5","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/code-generation/units/u3-brain/4ded2848e6ff7b5f/2.json","digest":"sha256:207c605a8588c7ee2d81a8a1dd100084ac3151463ba96e0412f0385cf5cda4a7"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md","id":"R-12","fingerprint":"sha256:b5ae31757782fa49f7683015d0ebc69f11440485bc3e45d4cd049e59fef0ab55","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/code-generation/units/u3-brain/4ded2848e6ff7b5f/2.json","digest":"sha256:207c605a8588c7ee2d81a8a1dd100084ac3151463ba96e0412f0385cf5cda4a7"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md","id":"R-13","fingerprint":"sha256:83b9505300742e375ab096e05a169b8a35b516b0c39b41adfefe989dc9773d22","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/code-generation/units/u3-brain/4ded2848e6ff7b5f/2.json","digest":"sha256:207c605a8588c7ee2d81a8a1dd100084ac3151463ba96e0412f0385cf5cda4a7"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/functional-spec.md","id":"R-03","fingerprint":"sha256:e2386792e1914708498812db22d221d8aab928013289e61d9f941582e69a5a75","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u3-brain/4ded2848e6ff7b5f/2.json","digest":"sha256:747fcfdcd9877f434b467cd19ffe62bde8cd545699767f6620df0712f23ee2cb"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/functional-spec.md","id":"R-09","fingerprint":"sha256:71c69e002416aef2f9cb15f87c0522809adc98bf895d8bcf5f09c823f05a706a","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u3-brain/4ded2848e6ff7b5f/2.json","digest":"sha256:747fcfdcd9877f434b467cd19ffe62bde8cd545699767f6620df0712f23ee2cb"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/functional-spec.md","id":"R-10","fingerprint":"sha256:0e8fb7588050455a1137c54cfd7d9d3c2c12e13038ea3b22498a0c265c1f4127","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u3-brain/4ded2848e6ff7b5f/2.json","digest":"sha256:747fcfdcd9877f434b467cd19ffe62bde8cd545699767f6620df0712f23ee2cb"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/nfr-design/security-design.md","id":"R-01","fingerprint":"sha256:aeea04d83a537fa0f3eed63a950cb40c58130cac61ef589108a1b5bae0c59cb1","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-design/units/u3-brain/4ded2848e6ff7b5f/1.json","digest":"sha256:664382f2ee753a97dfb2f19d6ca9b69fce17d351f11264e6745ee3c32c0d315d"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/nfr-requirements/security-requirements.md","id":"R-01","fingerprint":"sha256:747b5bce41cb8ee5d7cc7d903113fd18e383cbe89033bce49470f8c9c2953b49","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u3-brain/4ded2848e6ff7b5f/1.json","digest":"sha256:987b2ab680cf5020524b3296afe0fde5cd6f79f417b3540f824199d532f9b9ea"}}]}
+
+---
