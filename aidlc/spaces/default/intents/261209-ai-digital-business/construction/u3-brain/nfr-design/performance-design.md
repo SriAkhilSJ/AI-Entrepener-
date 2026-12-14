@@ -1,6 +1,6 @@
 # Performance Design — U3 Brain
 
-Derived from `nfr-requirements/performance-requirements.md`.
+Derived from `nfr-requirements/performance-requirements.md` and `functional-design/functional-spec.md`.
 
 - **One run, ≤ 8 searches (NFR12.4):** ResearchDesk batches the queries per section (problems, demand, competitors, trends, gaps) — one search call per section plus up to three follow-ups for the weakest section, capped at 8; a cap hit ends the run with `Incomplete` rather than looping.
 - **Hashing for duplicate claims:** claims are normalised (lowercase, trimmed) and compared by hash so a repeated search result does not add a second claim or a second source row.
