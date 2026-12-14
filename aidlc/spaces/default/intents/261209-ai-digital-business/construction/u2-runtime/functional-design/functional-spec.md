@@ -90,6 +90,7 @@ stateDiagram-v2
   reserved --> released : provider confirms no charge
   reserved --> expired : window passes
   expired --> settled : late settle books the actual
+  expired --> reserved : renewal re-applies the hold (guards passed, new window)
   released --> settled : provider later confirms a charge (correction)
 ```
 

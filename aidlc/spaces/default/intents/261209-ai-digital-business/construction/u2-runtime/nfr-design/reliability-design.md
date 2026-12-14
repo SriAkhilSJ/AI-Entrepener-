@@ -6,28 +6,41 @@ Derived from `nfr-requirements/reliability-requirements.md`. This is the money a
 
 ```
 transaction:
-  -- 0. refusal guards, before any arithmetic (BR2.7, BR2.8)
+  -- 1. an existing reservation is answered first: an idempotent retry is not new work
+  existing = SELECT * FROM reservation WHERE project_id=:p AND operation_ref=:ref FOR UPDATE
+  if existing is not null:
+      if existing.settled_at is not null or existing.released_at is not null: return existing
+      if now < existing.expires_at: return existing                  -- open and covered
+      -- renewal is new money: the refusal guards apply before it can proceed
+      if exists money_exception(project, resolved_at is null): return MONEY_EXCEPTION_OPEN
+      if exists overage(project, acknowledged_at is null):     return OVERAGE_UNACKNOWLEDGED
+      if existing.expired_at is null:                                -- hold still on the rows
+          UPDATE reservation SET expires_at = :newExpiry WHERE id = existing.id
+          return the updated row
+      -- expired and swept: the hold was returned, so re-check and re-apply
+      rows = UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
+              WHERE cap_row_id IN (existing.drawn_portfolio_row, existing.drawn_project_day)
+                AND spent_minor + reserved_minor + :estimate <= limit_minor
+              RETURNING cap_row_id
+      if rows != 2:
+          ROLLBACK                                    -- never leave one row incremented
+          return CAP_REACHED
+      UPDATE reservation SET expires_at = :newExpiry, expired_at = null WHERE id = existing.id
+      return the updated row
+
+  -- 2. new work: refusal guards, then claim the operationRef BEFORE any cap arithmetic
   if exists money_exception(project, resolved_at is null): return MONEY_EXCEPTION_OPEN
   if exists overage(project, acknowledged_at is null):     return OVERAGE_UNACKNOWLEDGED
 
-  -- 1. claim the operationRef FIRST, so a racing twin can never be told the cap is full
-  INSERT INTO reservation (project_id, operation_ref, expires_at = :newExpiry)
+  INSERT INTO reservation (project_id, operation_ref, expires_at)
        VALUES (:p, :ref, :newExpiry)
        ON CONFLICT (project_id, operation_ref) DO NOTHING
        RETURNING *
   if no row inserted:
-      existing = SELECT * FROM reservation
-                  WHERE project_id=:p AND operation_ref=:ref FOR UPDATE
-      if existing.settled_at is not null or existing.released_at is not null: return existing
-      if now < existing.expires_at: return existing
-      if existing.expired_at is null:                       -- hold still on the rows
-          UPDATE reservation SET expires_at = :newExpiry WHERE id = existing.id
-          return the updated row
-      -- expired and swept: the hold was returned, so re-check and re-apply below,
-      -- on this same row rather than a new one
-      target = existing
+      ROLLBACK
+      return the existing reservation for (:p, :ref)   -- a concurrent claim won
 
-  -- 2. both rows must exist before the conditional update
+  -- 3. both rows must exist before the conditional update
   INSERT INTO cap_state ... ON CONFLICT DO NOTHING       -- portfolio row
   INSERT INTO cap_state ... ON CONFLICT DO NOTHING       -- project-day row
   INSERT INTO cost_estimate (project_id, capability, estimate_minor, ceiling_minor)

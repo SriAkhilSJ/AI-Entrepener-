@@ -23,7 +23,7 @@
 
 ## Step 4 — Ledger tests
 
-- [ ] `tests/ledger/reserve.test.ts` — both rows or neither; portfolio-full-day-room → `CAP_REACHED`; first reserve of a new day; a settled or released operationRef is returned closed and never re-reserved
+- [ ] `tests/ledger/reserve.test.ts` — both rows or neither; portfolio-full-day-room -> CAP_REACHED; first reserve of a new day; a settled or released operationRef is returned closed and never re-reserved; **an existing open or closed reservation is returned unchanged while an exception or overage is open, and a renewal of an expired reservation is refused while an exception or overage is open**
 - [ ] `tests/ledger/settle.test.ts` — a persisted Settlement is returned on replay; never double-book; overage books actual and pauses; hard-limit audit
 - [ ] `tests/ledger/expiry.test.ts` — hold returned once, late settle adds only spend, reserved never negative
 - [ ] `tests/ledger/concurrency.test.ts` — 50 parallel reserves never exceed ₹10/day; two reserves on one operationRef create one row
@@ -42,7 +42,7 @@
 
 ## Step 6 — Provider tests
 
-- [ ] `tests/provider/selection.test.ts` — never a lower score; cold start follows order; override required; a score older than 30 days is treated as unknown and the provider falls back to its configured position
+- [ ] `tests/provider/selection.test.ts` — never a lower score; cold start follows order; override required; **a provider with an old high score (older than 30 days) loses to a lower-scored provider earlier in the configured order, proving the stale score is ignored rather than merely labelled**
 - [ ] `tests/provider/hub.test.ts` — no reservation, no call; every response records provider, model, quality evidence, actual cost and usage; typed failures; no silent downgrade; the key travels only in an Authorization header and never appears in a log
 - [ ] `tests/provider/ssrf.test.ts` — redirect to another host refused
 
@@ -64,8 +64,9 @@
 
 ## Step 10 — Media tests
 
-- [ ] `tests/media/isolation.test.ts` — another project is `NotFound`
+- [ ] `tests/media/isolation.test.ts` — another project is `NotFound`; creating a DeliveryGrant for another project's media is refused before a token exists
 - [ ] `tests/media/delivery.test.ts` — 7 days, 5 downloads, tampered token refused
+- [ ] `tests/media/delivery-concurrency.test.ts` — two concurrent reads at the final download: exactly one receives the file, the count never exceeds max
 
 ## Step 11 — Reconciliation
 

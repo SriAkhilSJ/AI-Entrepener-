@@ -43,7 +43,7 @@ rules:
     category: policy
     applies_to: Reservation
     trigger: repeated reserve, or reserve on an expired window
-    logic: IF a reservation exists for the operationRef AND is open AND still inside its window THEN return it unchanged; IF its window passed but the hold is still on the rows THEN extend expiresAt and return it; IF it expired and the sweep returned the hold THEN re-check both caps, re-apply the hold and extend, or refuse with CAP_REACHED; IF it is settled or released THEN return it closed and never re-reserve that operationRef
+    logic: Look up an existing reservation for (projectId, operationRef) FIRST and return it without running the refusal guards when it is settled, released or open inside its window — an idempotent retry is not new work. IF its window passed, renewal is new money: run the money-exception and overage guards first, then either extend expiresAt (hold still on the rows) or re-check both caps, re-apply the hold, clear expiredAt and extend, or refuse with CAP_REACHED; never renew around an open exception. IF no reservation exists, run the guards and claim the operationRef with INSERT ... ON CONFLICT (project_id, operation_ref) DO NOTHING before any cap arithmetic
     violation: a retry never double-reserves and never dispatches uncovered
     source: FR3.3
 
