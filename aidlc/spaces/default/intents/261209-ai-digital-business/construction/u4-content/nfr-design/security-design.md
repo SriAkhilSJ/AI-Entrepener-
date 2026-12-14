@@ -1,0 +1,11 @@
+# Security Design — U4 Content
+
+Derived from `nfr-requirements/security-requirements.md` and contracts C9/C10.
+
+- **Tenancy (NFR21.1):** every repository function calls `scope(projectId)` and filters by `projectId`; owner lookups join `project.owner_id`; another project's item/approval/authorization returns `NotFound`, never a row. Two-project tests cover plans, items, render jobs, evaluations, review items, approvals and authorizations.
+- **Owner-only surface (NFR21.4):** review routes reuse the shared `guard(request, {write:true})` (owner session + same-origin) and `projectRepo(ownerId).get(projectId)`; no public signup, no anonymous approve; `authorize`/`consume` are internal typed calls and require a valid project scope/approval, not an HTTP public endpoint.
+- **Hash-bound boundary (NFR21.2):** approve and authorize compare exact `version` and `contentHash` with the current item; a hash is never accepted as a prefix or truncated; amount equality is checked for refund/over_cap; action/subject/project mismatches refused `APPROVAL_SCOPE_MISMATCH`; non-Approved refused `APPROVAL_NOT_ACTIVE`; stale refused `APPROVAL_STALE`. The refund hash `sha256("refund:<saleId>:<amountMinor>")` is recomputed before building any refund authorization.
+- **No secret or payload leak (NFR21.3):** provider keys stay in U1 secret store and only ProviderHub gets them; structured logs carry ids, codes, counts and hashes only, never caption text, DM text, preview bodies, media bytes or keys. A planted-key log test covers render, evaluation and review events.
+- **Media scoping (NFR21.5):** ContentItem/RenderJob media ids are validated through U2 MediaStore reads for the same project; a media object from another project is NotFound and refused; no filesystem path escape.
+- **Untrusted text (NFR21.6):** caption/preview text is stored as plain data and escaped at render (`escapeText`); no `dangerouslySetInnerHTML`; an XSS-shaped caption stays a string in preview and API JSON.
+- **No public action (NFR21.7):** U4 modules import no Instagram client, payment client or DM sender; a module-graph scan test asserts U4 only issues Authorization and never calls `publish`, `createCheckout`, `refund` or `sendDm`; publishing/selling/replies belong to U5/U6.
