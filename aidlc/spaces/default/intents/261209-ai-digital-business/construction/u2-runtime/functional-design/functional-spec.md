@@ -118,7 +118,7 @@ erDiagram
   Operation ||--o| OverCapAuthorization : may_use
   MoneyException ||--|| OpsHold : holds
   OpsHold }o--|| CapState : draws_two_rows
-  Overage }o--|| Reservation : measures
+  Reservation ||--o| Overage : may_record
   MediaObject ||--o{ DeliveryGrant : grants
 ```
 

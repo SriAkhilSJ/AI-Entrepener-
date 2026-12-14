@@ -24,12 +24,13 @@
 ## Step 4 — Ledger tests
 
 - [ ] `tests/ledger/reserve.test.ts` — both rows or neither; portfolio-full-day-room -> CAP_REACHED; first reserve of a new day; a settled or released operationRef is returned closed and never re-reserved; **an existing open or closed reservation is returned unchanged while an exception or overage is open, and a renewal of an expired reservation is refused while an exception or overage is open**
-- [ ] `tests/ledger/settle.test.ts` — a persisted Settlement is returned on replay; never double-book; overage books actual and pauses; hard-limit audit; **a new reserve is refused with OVERAGE_UNACKNOWLEDGED while an Overage row is unacknowledged, and acknowledgeOverage clears the refusal and audits OVERAGE_ACKNOWLEDGED**
+- [ ] `tests/ledger/settle.test.ts` — a persisted Settlement is returned on replay; never double-book; overage books actual and pauses; hard-limit audit; **lateSettlement is true when the settle transaction starts at or after expiresAt (swept or not) and false when strictly before, asserted both ways**; a new reserve is refused with OVERAGE_UNACKNOWLEDGED while an Overage row is unacknowledged, and acknowledgeOverage clears the refusal and audits OVERAGE_ACKNOWLEDGED
 - [ ] `tests/ledger/expiry.test.ts` — hold returned once, late settle adds only spend, reserved never negative
 - [ ] `tests/ledger/concurrency.test.ts` — 50 parallel reserves never exceed ₹10/day; two reserves on one operationRef create one row
 - [ ] `tests/ledger/twin-last-room.test.ts` — two simultaneous reserves on one operationRef when only one estimate of room remains: both callers get the SAME reservation, never `CAP_REACHED`, and reserved moves once
 - [ ] `tests/ledger/correction.test.ts` — a released operation later charged books once with `correctsRelease`, no double booking; **a charge confirmed more than 24 hours after release, outside sweep eligibility, still books one Settlement and spends once**
-- [ ] `tests/ledger/hold.test.ts` — an open exception holds the portfolio room; resolving settles and releases it
+- [ ] `tests/ledger/release.test.ts` — a release without proof (no pre-send failure, no provider confirmation) is refused; a second release is idempotent and changes nothing; a release whose usage later proves charged or unreadable becomes a correction or a money exception, never a zero
+- [ ] `tests/ledger/hold.test.ts` — an open exception holds the portfolio room; resolving settles and releases it; an exception opened on an expired-but-not-yet-swept reservation and resolved the next day leaves both original cap rows at their prior values and reserved never negative
 - [ ] `tests/ledger/overcap.test.ts` — single-use authorization bound to one project operation; consumed once; **the matrix: portfolio-only overage (day still fits, day reserve moves exactly once), daily-only overage, both caps exceeded (refused with one authorization), authorization amount exceeded (refused), wrong project or operationRef (refused), unauthorized cap bypass (the other cap is still enforced)**
 - [ ] `tests/ledger/window.test.ts` — the reservation window is capabilityTimeout x (maxAttempts + 1) + 5 min (BR2.10): video T=600s, N=2 gives 600 x 3 + 300 = 2100 s, asserted at both sides of that exact boundary; the expired-and-swept renewal re-checks both caps and re-applies the RECORDED reservedMinor even when the retry passes a different estimate (BR2.5)
 - [ ] `tests/ledger/identity.test.ts` — the same operationRef in two projects is two operations; a settle with the wrong project is refused
@@ -42,7 +43,7 @@
 
 ## Step 6 — Provider tests
 
-- [ ] `tests/provider/selection.test.ts` — never a lower score; cold start follows order; override required; **a provider with an old high score (older than 30 days) loses to a lower-scored provider earlier in the configured order, proving the stale score is ignored rather than merely labelled**
+- [ ] `tests/provider/selection.test.ts` — never a lower score; cold start follows order; override required; **a provider with an old high score (older than 30 days) loses to a lower-scored provider earlier in the configured order, proving the stale score is ignored rather than merely labelled**; **among providers with equal top scores the cheapest that fits the ceiling is chosen**; **when the best provider's estimate exceeds the ceiling the selection returns QUALITY_BELOW_TARGET and never silently picks a lower scorer**
 - [ ] `tests/provider/hub.test.ts` — no reservation, no call; every response records provider, model, quality evidence, actual cost and usage; typed failures; no silent downgrade; the key travels only in an Authorization header and never appears in a log
 - [ ] `tests/provider/ssrf.test.ts` — redirect to another host refused
 
@@ -75,7 +76,7 @@
 ## Step 12 — Reconciliation tests
 
 - [ ] `tests/reconcile/sweep.test.ts` — crashed process settled; unreadable cost opens an exception and blocks reserves; a wrong release is corrected; settling an operation with an open exception closes the exception and releases the OpsHold in the same transaction
-- [ ] `tests/ledger/exception-race.test.ts` — two concurrent settlements of one operation where an exception is open: both return the same Settlement, the exception closes once, the hold releases once, and another project's reserve is refused while the exception is open and admitted after
+- [ ] `tests/ledger/exception-race.test.ts` — two concurrent settlements of one operation where an exception is open: both return the same Settlement, the exception closes once, the hold releases once. Another project's reserve is refused ONLY when the OpsHold leaves insufficient portfolio room; if room remains it succeeds (an exception blocks new work for its own project, it is not a global freeze), and after resolution it succeeds
 - [ ] `tests/ledger/sweep-vs-exception.test.ts` — the expiry sweep and an exception opening race on one reservation: whichever takes the row lock first, after both finish reserved is never negative and the portfolio hold stands until resolution; **repeated or concurrent exception opening for one operation creates one exception and one OpsHold**
 
 ## Step 13 — Routes
@@ -92,7 +93,12 @@ Content, publishing, commerce, learning and every screen. This unit ships the ma
 
 ## Definition of done
 
-`npm run typecheck && npm run lint && npm run test:coverage && npm run build` green; the five money invariants tested; no provider key in any log; a delivery link refuses its sixth download.
+`npm run typecheck && npm run lint && npm run test:coverage && npm run build` green, with the coverage floor, and:
+- the migration and its constraints match all fourteen entities;
+- the money-path tests run against the real transactional database, including concurrent transactions, not mocked repository calls;
+- the over-cap matrix and the exception/sweep races pass;
+- provider keys never appear in logs, and provider, model, quality evidence and usage persist on every call;
+- a delivery link refuses its sixth download and has no provider key in any log.
 
 ## Testing Contract
 

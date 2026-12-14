@@ -52,7 +52,7 @@ rules:
     category: calculation
     applies_to: Reservation, CapState, Settlement, Operation
     trigger: settle
-    logic: IF the provider reported an amount THEN, in one transaction, book the spend against the recorded rows, write an immutable Settlement (actual, overage, lateSettlement, providerRef) and mark the operation settled. IF a Settlement already exists for that reservation THEN return it unchanged and book nothing. IF the reservation was released and the provider now confirms a charge THEN write a Settlement with correctsRelease = true, book the spend, and keep releasedAt as the history of the wrong release
+    logic: IF the provider reported an amount THEN, in one transaction, book the spend against the recorded rows, write an immutable Settlement (actual, overage, providerRef, and lateSettlement = true exactly when the settle transaction starts at or after the reservation's expiresAt, whether or not the sweep has run) and mark the operation settled. IF a Settlement already exists for that reservation THEN return it unchanged and book nothing. IF the reservation was released and the provider now confirms a charge THEN write a Settlement with correctsRelease = true, book the spend, and keep releasedAt as the history of the wrong release
     violation: a charge is never left unrecorded, never recorded twice, and never silently un-corrected
     source: FR8.2
 
