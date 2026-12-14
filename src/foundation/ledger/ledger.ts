@@ -15,7 +15,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 
 import { appendAudit } from '../audit/writer';
-import { scope } from '../db/tenancy';
+import { asProjectId, scope } from '../db/tenancy';
 import type { Db, Tx } from '../db/client';
 import type { Capability, CapScope, OverCapKind } from '../db/u2-schema';
 
@@ -334,18 +334,6 @@ function mapException(row: ExceptionDbRow, hold?: HoldDbRow): MoneyExceptionReco
   };
 }
 
-function mapOverage(row: OverageDbRow): OverageRecord {
-  return {
-    overageId: row.overage_id,
-    projectId: row.project_id,
-    reservationId: row.reservation_id,
-    deltaMinor: row.delta_minor,
-    hardLimitBreached: row.hard_limit_breached,
-    openedAt: asDate(row.opened_at).toISOString(),
-    acknowledgedAt: iso(row.acknowledged_at),
-  };
-}
-
 function mapAuthorization(row: OverCapDbRow): OverCapAuthorization {
   return {
     authorizationId: row.authorization_id,
@@ -421,7 +409,6 @@ function capFailure(
   const projectFails = !projectDay || projectUsed + estimateMinor > projectAllowed;
 
   const choosePortfolio = portfolioFails || !projectFails;
-  const row = choosePortfolio ? portfolio : projectDay;
   const used = choosePortfolio ? portfolioUsed : projectUsed;
   const limit = choosePortfolio ? (portfolio?.limit_minor ?? 0) : (projectDay?.limit_minor ?? 0);
   return new MoneyError('CAP_REACHED', {
@@ -959,7 +946,7 @@ async function runSettle(
     );
     if (overageRows[0]) {
       await appendAudit(handle, {
-        projectId: reservation.project_id,
+        projectId: asProjectId(reservation.project_id),
         actor: 'system',
         action: 'OVERAGE',
         subjectKind: 'reservation',
@@ -976,7 +963,7 @@ async function runSettle(
       });
       if (hardLimitBreached) {
         await appendAudit(handle, {
-          projectId: reservation.project_id,
+          projectId: asProjectId(reservation.project_id),
           actor: 'system',
           action: 'HARD_LIMIT_BREACH',
           subjectKind: 'reservation',

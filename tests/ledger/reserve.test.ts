@@ -49,7 +49,7 @@ async function caps(projectId: string, now: Date = NOW) {
     portfolio: rows.find((row) => row.scope === 'portfolio')!,
     projectDay: rows.find(
       (row) => row.scope === 'project' && row.projectId === projectId && row.day === istDayKey(now),
-    ),
+    )!,
   };
 }
 

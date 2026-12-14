@@ -9,17 +9,17 @@
 
 ## Step 1 — Data model
 
-- [ ] `drizzle/0002_u2_runtime.sql` + schema: `job`, `provider_config`, `quality_evaluation`, `cost_estimate`, `cap_state`, `reservation`, `settlement`, `ops_hold`, `overage`, `operation`, `money_exception`, `media_object`, `delivery_grant`, `over_cap_authorization`
-- [ ] indexes: `job(status, createdAt)`, `operation(state, dispatchedAt)`, `cap_state(scope, projectId, day)`, `media_object(projectId)`
+- [x] `drizzle/0002_u2_runtime.sql` + schema: `job`, `provider_config`, `quality_evaluation`, `cost_estimate`, `cap_state`, `reservation`, `settlement`, `ops_hold`, `overage`, `operation`, `money_exception`, `media_object`, `delivery_grant`, `over_cap_authorization`
+- [x] indexes: `job(status, createdAt)`, `operation(state, dispatchedAt)`, `cap_state(scope, projectId, day)`, `media_object(projectId)`
 
 ## Step 2 — Test runner
 
-- [ ] extend `tests/setup.ts` for the new tables; record the unit command `npx vitest run tests/jobs tests/ledger tests/provider tests/media tests/reconcile`
+- [x] extend `tests/setup.ts` for the new tables; record the unit command `npx vitest run tests/jobs tests/ledger tests/provider tests/media tests/reconcile`
 
 ## Step 3 — Ledger
 
-- [ ] `src/foundation/ledger/ledger.ts` — `reserve` (guards, renewal branches, ON CONFLICT), `settleRecord` (writes the Settlement), `settle`, `release`, `readCaps`, `expire`, `resolveException` (settles and releases the OpsHold), `acknowledgeOverage` (sets `acknowledgedAt`), `setCap`, `authorizeOverCap`
-- [ ] the parenthesised two-row conditional update; the `FOR UPDATE` correction path; `expiredAt` handling; both cap rows upserted first; an open exception places an OpsHold against both caps
+- [x] `src/foundation/ledger/ledger.ts` — `reserve` (guards, renewal branches, ON CONFLICT), `settleRecord` (writes the Settlement), `settle`, `release`, `readCaps`, `expire`, `resolveException` (settles and releases the OpsHold), `acknowledgeOverage` (sets `acknowledgedAt`), `setCap`, `authorizeOverCap`
+- [x] the parenthesised two-row conditional update; the `FOR UPDATE` correction path; `expiredAt` handling; both cap rows upserted first; an open exception places an OpsHold against both caps
 
 ## Step 4 — Ledger tests
 
@@ -27,25 +27,25 @@
 - [x] `tests/ledger/settle.test.ts` — a persisted Settlement is returned on replay; never double-book; overage books actual and pauses; hard-limit audit; **lateSettlement is true when the settle transaction starts at or after expiresAt (swept or not) and false when strictly before, asserted both ways**; a new reserve is refused with OVERAGE_UNACKNOWLEDGED while an Overage row is unacknowledged, and acknowledgeOverage clears the refusal and audits OVERAGE_ACKNOWLEDGED
 - [x] `tests/ledger/expiry.test.ts` — hold returned once, late settle adds only spend, reserved never negative
 - [x] `tests/ledger/concurrency.test.ts` — 50 parallel reserves never exceed ₹10/day; two reserves on one operationRef create one row
-- [ ] `tests/ledger/twin-last-room.test.ts` — two simultaneous reserves on one operationRef when only one estimate of room remains: both callers get the SAME reservation, never `CAP_REACHED`, and reserved moves once
-- [ ] `tests/ledger/correction.test.ts` — a released operation later charged books once with `correctsRelease`, no double booking; **a charge confirmed more than 24 hours after release, outside sweep eligibility, still books one Settlement and spends once**
-- [ ] `tests/ledger/release.test.ts` — a release without proof (no pre-send failure, no provider confirmation) is refused; a second release is idempotent and changes nothing; a release whose usage later proves charged or unreadable becomes a correction or a money exception, never a zero
-- [ ] `tests/ledger/hold.test.ts` — an open exception holds the portfolio room; resolving settles and releases it; an exception opened on an expired-but-not-yet-swept reservation and resolved the next day leaves both original cap rows at their prior values and reserved never negative
-- [ ] `tests/ledger/overcap.test.ts` — single-use authorization bound to one project operation; consumed once; **the matrix: portfolio-only overage (day still fits, day reserve moves exactly once), daily-only overage, both caps exceeded (refused with one authorization), authorization amount exceeded (refused), wrong project or operationRef (refused), unauthorized cap bypass (the other cap is still enforced)**
+- [x] `tests/ledger/twin-last-room.test.ts` — two simultaneous reserves on one operationRef when only one estimate of room remains: both callers get the SAME reservation, never `CAP_REACHED`, and reserved moves once
+- [x] `tests/ledger/correction.test.ts` — a released operation later charged books once with `correctsRelease`, no double booking; **a charge confirmed more than 24 hours after release, outside sweep eligibility, still books one Settlement and spends once**
+- [x] `tests/ledger/release.test.ts` — a release without proof (no pre-send failure, no provider confirmation) is refused; a second release is idempotent and changes nothing; a release whose usage later proves charged or unreadable becomes a correction or a money exception, never a zero
+- [x] `tests/ledger/hold.test.ts` — an open exception holds the portfolio room; resolving settles and releases it; an exception opened on an expired-but-not-yet-swept reservation and resolved the next day leaves both original cap rows at their prior values and reserved never negative
+- [x] `tests/ledger/overcap.test.ts` — single-use authorization bound to one project operation; consumed once; **the matrix: portfolio-only overage (day still fits, day reserve moves exactly once), daily-only overage, both caps exceeded (refused with one authorization), authorization amount exceeded (refused), wrong project or operationRef (refused), unauthorized cap bypass (the other cap is still enforced)**
 - [x] `tests/ledger/window.test.ts` — the reservation window is capabilityTimeout x (maxAttempts + 1) + 5 min (BR2.10): video T=600s, N=2 gives 600 x 3 + 300 = 2100 s, asserted at both sides of that exact boundary; the expired-and-swept renewal re-checks both caps and re-applies the RECORDED reservedMinor even when the retry passes a different estimate (BR2.5)
-- [ ] `tests/ledger/identity.test.ts` — the same operationRef in two projects is two operations; a settle with the wrong project is refused
+- [x] `tests/ledger/identity.test.ts` — the same operationRef in two projects is two operations; a settle with the wrong project is refused
 
 ## Step 5 — Provider hub
 
-- [ ] `src/foundation/provider/selection.ts` — ordered walk, equal-or-higher score, cost tie-break, cold start
-- [ ] `src/foundation/provider/hub.ts` — reserve → hard limit → operation row → dispatch → settle/release
-- [ ] `src/foundation/provider/clients/*.ts` — one typed client per provider, host allowlist, capability timeout
+- [x] `src/foundation/provider/selection.ts` — ordered walk, equal-or-higher score, cost tie-break, cold start
+- [x] `src/foundation/provider/hub.ts` — reserve → hard limit → operation row → dispatch → settle/release
+- [x] `src/foundation/provider/clients/*.ts` — one typed client per provider, host allowlist, capability timeout
 
 ## Step 6 — Provider tests
 
-- [ ] `tests/provider/selection.test.ts` — never a lower score; cold start follows order; override required; **a provider with an old high score (older than 30 days) loses to a lower-scored provider earlier in the configured order, proving the stale score is ignored rather than merely labelled**; **among providers with equal top scores the cheapest that fits the ceiling is chosen**; **when the best provider's estimate exceeds the ceiling the selection returns QUALITY_BELOW_TARGET and never silently picks a lower scorer**
-- [ ] `tests/provider/hub.test.ts` — no reservation, no call; every response records provider, model, quality evidence, actual cost and usage; typed failures; no silent downgrade; the key travels only in an Authorization header and never appears in a log
-- [ ] `tests/provider/ssrf.test.ts` — redirect to another host refused
+- [x] `tests/provider/selection.test.ts` — never a lower score; cold start follows order; override required; **a provider with an old high score (older than 30 days) loses to a lower-scored provider earlier in the configured order, proving the stale score is ignored rather than merely labelled**; **among providers with equal top scores the cheapest that fits the ceiling is chosen**; **when the best provider's estimate exceeds the ceiling the selection returns QUALITY_BELOW_TARGET and never silently picks a lower scorer**
+- [x] `tests/provider/hub.test.ts` — no reservation, no call; every response records provider, model, quality evidence, actual cost and usage; typed failures; no silent downgrade; the key travels only in an Authorization header and never appears in a log
+- [x] `tests/provider/ssrf.test.ts` — redirect to another host refused
 
 ## Step 7 — Jobs
 

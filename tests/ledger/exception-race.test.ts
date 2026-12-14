@@ -1,4 +1,3 @@
-import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { closeTestDb, openTestDb } from '../setup';
@@ -42,7 +41,7 @@ async function caps(projectId: string) {
     portfolio: rows.find((row) => row.scope === 'portfolio')!,
     projectDay: rows.find(
       (row) => row.scope === 'project' && row.projectId === projectId && row.day === istDayKey(NOW),
-    ),
+    )!,
   };
 }
 
