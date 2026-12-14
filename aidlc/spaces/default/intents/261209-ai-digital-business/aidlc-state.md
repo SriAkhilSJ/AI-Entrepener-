@@ -173,6 +173,12 @@
 
 
 
+- **Active Unit**: u4-content
+
+- **Unit Stage**: nfr-requirements
+
+- **Unit State**: in-progress
+
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
 
@@ -233,7 +239,7 @@
 - **Current Stage**: functional-design
 - **Next Stage**: nfr-requirements
 - **Status**: Running
-- **Last Updated**: 2026-12-14T22:46:29Z
+- **Last Updated**: 2026-12-14T22:49:03Z
 
 - **Construction Autonomy Mode**: autonomous
 
