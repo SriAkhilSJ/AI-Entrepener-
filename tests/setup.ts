@@ -63,11 +63,28 @@ export async function openTestDb(): Promise<Db> {
   return db;
 }
 
-/** Truncate, then seed. Every test starts from the same place. */
+/**
+ * The u2-runtime unit command (recorded by plan Step 2):
+ *   npx vitest run tests/jobs tests/ledger tests/provider tests/media tests/reconcile
+ *
+ * Truncate, then seed. Every test starts from the same place.
+ */
 export async function freshDb(db: Db, now: Date = NOW): Promise<SeedResult> {
   await reset(db);
+  await clearU2Tables(db);
   seedResult = await seed(db, now);
   return seedResult;
+}
+
+/** Empties the fourteen u2-runtime tables. Test fixtures only. */
+export async function clearU2Tables(db: Db): Promise<void> {
+  await db.execute(
+    sql`TRUNCATE TABLE
+      delivery_grant, media_object, over_cap_authorization, operation, overage,
+      ops_hold, money_exception, settlement, reservation, cap_state,
+      cost_estimate, quality_evaluation, provider_config, job
+      RESTART IDENTITY CASCADE`,
+  );
 }
 
 /** The ids the seed created, for tests that only need "an item like the seed's". */

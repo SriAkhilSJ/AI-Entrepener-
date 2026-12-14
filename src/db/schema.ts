@@ -27,6 +27,23 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { Claim, Link, Listing, PlanChange } from '../shared/schemas';
+import {
+  capStates,
+  costEstimates,
+  deliveryGrants,
+  jobs,
+  mediaObjects,
+  moneyExceptions,
+  operations,
+  opsHolds,
+  overCapAuthorizations,
+  overages,
+  providerConfigs,
+  qualityEvaluations,
+  reservations,
+  settlements,
+  u2Schema,
+} from '../foundation/db/u2-schema';
 
 export const queueKind = pgEnum('queue_kind', ['post', 'reply', 'listing', 'link', 'plan_change']);
 
@@ -908,6 +925,24 @@ export const schema = {
   clickOuts,
   refunds,
   shopOrphans,
+  ...u2Schema,
+};
+
+export {
+  capStates,
+  costEstimates,
+  deliveryGrants,
+  jobs,
+  mediaObjects,
+  moneyExceptions,
+  operations,
+  opsHolds,
+  overCapAuthorizations,
+  overages,
+  providerConfigs,
+  qualityEvaluations,
+  reservations,
+  settlements,
 };
 
 export type QueueItemRow = typeof queueItems.$inferSelect;
