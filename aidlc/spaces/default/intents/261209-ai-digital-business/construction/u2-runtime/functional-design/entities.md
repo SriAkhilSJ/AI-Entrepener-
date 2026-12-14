@@ -75,10 +75,12 @@ entities:
       - {name: drawnPortfolioRow, type: string, required: true}
       - {name: drawnProjectDay, type: string, required: true}
       - {name: expiresAt, type: timestamp, required: true}
+      - {name: expiredAt, type: timestamp, required: false}
       - {name: settledAt, type: timestamp, required: false}
       - {name: releasedAt, type: timestamp, required: false}
     constraints:
       - "expiry, settle and release adjust exactly the two rows named in drawnPortfolioRow and drawnProjectDay"
+      - "expiredAt is set once by the sweep; a later settle adds spend only and never returns the hold again"
       - "settledAt and releasedAt are mutually exclusive and set once"
 
   - name: OverCapAuthorization
