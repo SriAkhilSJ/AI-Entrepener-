@@ -29,7 +29,9 @@
 - [ ] `tests/ledger/concurrency.test.ts` — 50 parallel reserves never exceed ₹10/day; two reserves on one operationRef create one row
 - [ ] `tests/ledger/correction.test.ts` — a released operation later charged books once with `correctsRelease`, no double booking
 - [ ] `tests/ledger/hold.test.ts` — an open exception holds the portfolio room; resolving settles and releases it
-- [ ] `tests/ledger/overcap.test.ts` — single-use authorization bound to one operationRef
+- [ ] `tests/ledger/overcap.test.ts` — single-use authorization bound to one operationRef; consumed once
+- [ ] `tests/ledger/window.test.ts` — the reservation window is timeout × attempts + 5 min (BR2.10); the expired-and-swept renewal branch re-checks both caps (BR2.5)
+- [ ] `tests/ledger/identity.test.ts` — the same operationRef in two projects is two operations; a settle with the wrong project is refused
 
 ## Step 5 — Provider hub
 
@@ -51,6 +53,7 @@
 ## Step 8 — Job tests
 
 - [ ] `tests/jobs/claim.test.ts` — one worker per job; expired lease returns it
+- [ ] `tests/jobs/status.test.ts` — status is readable within 60 s of enqueue (BR2.1)
 - [ ] `tests/jobs/retry.test.ts` — three attempts max; no retry on a permanent error
 
 ## Step 9 — Media

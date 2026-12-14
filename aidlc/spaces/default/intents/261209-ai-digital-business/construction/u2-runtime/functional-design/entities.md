@@ -76,8 +76,9 @@ entities:
     description: The atomic claim against both caps before a provider call.
     attributes:
       - {name: reservationId, type: identifier, required: true, unique: true}
+      - {name: estimateId, type: identifier, required: true}
       - {name: projectId, type: identifier, required: true}
-      - {name: operationRef, type: string, required: true, unique: true}
+      - {name: operationRef, type: string, required: true}
       - {name: reservedMinor, type: integer, required: true, min: 0}
       - {name: drawnPortfolioRow, type: identifier, required: true}
       - {name: drawnProjectDay, type: identifier, required: true}
@@ -86,6 +87,7 @@ entities:
       - {name: settledAt, type: timestamp, required: false}
       - {name: releasedAt, type: timestamp, required: false}
     constraints:
+      - "unique on (projectId, operationRef): the same reference in two projects is two different operations"
       - "expiry, settle and release adjust exactly the two rows named in drawnPortfolioRow and drawnProjectDay"
       - "expiredAt is set once by the sweep; a later settle adds spend only and never returns the hold again"
       - "an open reservation may close as settled or released; a released reservation may later close as settled when the provider confirms a charge (a correction), which sets settledAt and leaves releasedAt as the history of the wrong release"
@@ -95,7 +97,7 @@ entities:
     attributes:
       - {name: settlementId, type: identifier, required: true, unique: true}
       - {name: reservationId, type: identifier, required: true, unique: true}
-      - {name: operationRef, type: string, required: true, unique: true}
+      - {name: operationRef, type: string, required: true}
       - {name: projectId, type: identifier, required: true}
       - {name: actualMinor, type: integer, required: true, min: 0}
       - {name: overageMinor, type: integer, required: true, min: 0, default: 0}
@@ -105,7 +107,7 @@ entities:
       - {name: providerRef, type: string, required: true}
       - {name: settledAt, type: timestamp, required: true}
     constraints:
-      - "unique on reservationId and on operationRef: one settlement per reservation"
+      - "unique on reservationId; also unique on (projectId, operationRef)"
       - "written in the same transaction as the cap update; never updated"
       - "a replay reads this row and returns it; it never recomputes or re-books"
 
@@ -156,7 +158,8 @@ entities:
   - name: Operation
     description: A dispatched provider call that has not settled yet.
     attributes:
-      - {name: operationRef, type: string, required: true, unique: true}
+      - {name: operationRef, type: string, required: true}
+      - {name: jobId, type: identifier, required: false}
       - {name: projectId, type: identifier, required: true}
       - {name: provider, type: string, required: true}
       - {name: state, type: enum, required: true, values: [dispatched, settled, released, exception]}

@@ -10,41 +10,57 @@ transaction:
   if exists money_exception(project, resolved_at is null): return MONEY_EXCEPTION_OPEN
   if exists overage(project, acknowledged_at is null):     return OVERAGE_UNACKNOWLEDGED
 
-  -- 1. an existing reservation, under the row lock (BR2.5, BR2.15)
-  existing = SELECT * FROM reservation WHERE operation_ref=:ref FOR UPDATE
-  if existing is not null:
+  -- 1. claim the operationRef FIRST, so a racing twin can never be told the cap is full
+  INSERT INTO reservation (project_id, operation_ref, expires_at = :newExpiry)
+       VALUES (:p, :ref, :newExpiry)
+       ON CONFLICT (project_id, operation_ref) DO NOTHING
+       RETURNING *
+  if no row inserted:
+      existing = SELECT * FROM reservation
+                  WHERE project_id=:p AND operation_ref=:ref FOR UPDATE
       if existing.settled_at is not null or existing.released_at is not null: return existing
-      if now < existing.expires_at: return existing                  -- open and covered
-      if existing.expired_at is null:                                -- window passed, hold not yet swept
+      if now < existing.expires_at: return existing
+      if existing.expired_at is null:                       -- hold still on the rows
           UPDATE reservation SET expires_at = :newExpiry WHERE id = existing.id
-          return the updated row                                     -- the hold is still on the rows
-      -- expired and swept: the hold was returned, so re-check and re-apply
-      rows = UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
-              WHERE cap_row_id IN (existing.drawn_portfolio_row, existing.drawn_project_day)
-                AND spent_minor + reserved_minor + :estimate <= limit_minor
-              RETURNING cap_row_id
-      if rows != 2:
-          ROLLBACK                                    -- never leave one row incremented
-          return CAP_REACHED
-      UPDATE reservation SET expires_at = :newExpiry, expired_at = null WHERE id = existing.id
-      return the updated row
+          return the updated row
+      -- expired and swept: the hold was returned, so re-check and re-apply below,
+      -- on this same row rather than a new one
+      target = existing
 
   -- 2. both rows must exist before the conditional update
   INSERT INTO cap_state ... ON CONFLICT DO NOTHING       -- portfolio row
   INSERT INTO cap_state ... ON CONFLICT DO NOTHING       -- project-day row
+  INSERT INTO cost_estimate (project_id, capability, estimate_minor, ceiling_minor)
+       VALUES (:p, :capability, :estimate, :ceiling) RETURNING estimate_id
 
   -- 3. one conditional update per row, returning the ids the reservation stores
   rows = UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
           WHERE ((scope='portfolio') OR (scope='project' AND project_id=:p AND day=:today))
             AND spent_minor + reserved_minor + :estimate <= limit_minor
           RETURNING cap_row_id, scope
-  if rows != 2: ROLLBACK → CAP_REACHED
-  INSERT reservation(... drawn_portfolio_row = portfolio cap_row_id,
-                        drawn_project_day = project cap_row_id ...)
-       ON CONFLICT (operation_ref) DO NOTHING RETURNING *
-  if no row inserted: ROLLBACK and return the existing reservation
+
+  if rows != 2:
+      -- 3a. the owner's one-operation over-cap authorization is the only other way
+      auth = SELECT * FROM over_cap_authorization
+              WHERE project_id=:p AND operation_ref=:ref AND consumed_at IS NULL
+              FOR UPDATE
+      if auth is null:
+          ROLLBACK                                        -- never leave one row incremented
+          return CAP_REACHED
+      UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
+       WHERE cap_row_id IN (portfolio row, project-day row)
+       RETURNING cap_row_id
+      UPDATE over_cap_authorization SET consumed_at = now() WHERE id = auth.id
+      audit OVER_CAP_AUTHORIZED
+
+  UPDATE reservation SET drawn_portfolio_row = ..., drawn_project_day = ...,
+                         estimate_id = :estimateId,
+                         expires_at = :newExpiry, expired_at = null
+   WHERE project_id=:p AND operation_ref=:ref
   COMMIT
 ```
+
+The reservation is claimed before any money moves, which is what makes a racing twin return the same reservation instead of `CAP_REACHED`. The over-cap authorization is the only path past a full cap, it is consumed in the same transaction, and it cannot be reused.
 
 The parentheses are load-bearing: SQL binds `AND` tighter than `OR`, so without them the cap test would apply only to the project-day row and the portfolio cap would never be enforced. A test where the portfolio cap is reached while the day still has room must return `CAP_REACHED`.
 
@@ -56,10 +72,10 @@ The two upserts are why the first reserve of a new project-day works: no row exi
 
 ```
 transaction:
-  r = SELECT * FROM reservation WHERE operation_ref=:ref FOR UPDATE
+  r = SELECT * FROM reservation WHERE project_id=:p AND operation_ref=:ref FOR UPDATE
   if r is null: return UnknownOperation
 
-  s = SELECT * FROM settlement WHERE reservation_id = r.id
+  s = SELECT * FROM settlement WHERE project_id=:p AND operation_ref=:ref
   if s is not null: return s                -- re-checked while holding the lock
 
   if r.released_at IS NOT NULL: correctsRelease = true
@@ -84,12 +100,14 @@ The settlement existence check happens **after** the reservation is locked, so a
 
 A release is a statement that no charge happened; it is not infallible. When the provider later confirms one, the correction path books the actual and records `correctsRelease` in the Settlement, leaving `releasedAt` as the history. The `FOR UPDATE` on the reservation serialises a correction against a concurrent settle, and the Settlement's unique keys make a second booking impossible.
 
+**The correction does not depend on the sweep.** `settle` is callable at any time for any reservation that has no Settlement — including a provider callback or a reconciliation run months later. The 24-hour revisit window is how often reconciliation *looks*; it is not the only door a charge can come through. A charge is never lost because the window closed.
+
 ## Open exceptions and the portfolio (NFR4.3)
 
 An unreadable cost is not project-local: the ₹500 lifetime cap is shared. The arithmetic, exactly:
 
 1. The exception records an `OpsHold` carrying the **same two row anchors** as the reservation and `heldMinor` = the reserved amount (or the estimate when the hold already expired).
-2. **Reservation still open and inside its window:** its own hold on those rows already reserves the money; the OpsHold reclassifies it and adds nothing to `reserved_minor`.
+2. **Reservation still holding its own hold** — open, or expired but not yet swept, which includes the window between the reservation's expiry and the exception's eligibility; the sweep now skips reservations with an open exception, so this state persists: the OpsHold reclassifies it and adds nothing to `reserved_minor`.
 3. **Reservation expired and swept** (or **released**): its hold was returned, so the OpsHold re-applies the full `heldMinor` to those same two rows — `reserved_minor = reserved_minor + heldMinor` — which is what actually reduces the room other projects can use.
 4. `resolveException(exceptionId, actual, note)` runs **one transaction** that:
    - calls the settle path for that reservation, which writes the Settlement, books `actual` to `spent_minor`, releases the reservation's own hold if it is still held, marks the operation settled and the reservation closed;
@@ -106,8 +124,10 @@ A test opens an exception on day D, resolves it on D+1, and asserts both the por
 
 ## Expiry (NFR4.5)
 
-- The sweep sets `expired_at` on open reservations past `expires_at` and returns `reserved_minor` to `drawn_portfolio_row` and `drawn_project_day` **once**, guarded by `WHERE expired_at IS NULL AND settled_at IS NULL`.
-- A later settle on that reservation sees `expired_at` set, adds only the actual, and never returns the hold a second time. `reserved_minor` never goes below zero, and `sum(spent)` still equals the settled actuals.
+- The sweep sets `expired_at` only on reservations where `expired_at IS NULL AND settled_at IS NULL AND released_at IS NULL` **and no open money exception references them**, and returns `reserved_minor` to `drawn_portfolio_row` and `drawn_project_day` **once**.
+- A released reservation's hold was already returned at release; the `released_at IS NULL` guard is what stops the sweep subtracting it a second time and pushing `reserved` below zero.
+- A reservation carrying an open exception is skipped: its hold is the conservative reserve against an unknown charge, so the sweep must not hand that room back while the charge is still unknown.
+- A later settle on an expired reservation sees `expired_at` set, adds only the actual, and never returns the hold a second time. `reserved_minor` never goes below zero, and the portfolio spend still equals the settled actuals.
 
 ## Crash (NFR4.7) and outage (NFR4.8)
 

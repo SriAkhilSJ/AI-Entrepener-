@@ -73,6 +73,8 @@ stateDiagram-v2
   running --> timed_out : timeout
   running --> queued : retryable, attempts left
   queued --> cancelled : owner cancels
+  running --> queued : lease expired
+  running --> cancelled : owner cancels
   failed --> [*]
   succeeded --> [*]
   timed_out --> [*]
@@ -110,7 +112,7 @@ stateDiagram-v2
 erDiagram
   Job ||--o{ Operation : performs
   Operation ||--o| Reservation : holds
-  Reservation ||--|| Settlement : records
+  Reservation ||--o| Settlement : records
   Reservation }o--|| CapState : draws_two_rows
   Operation ||--o| OverCapAuthorization : may_use
   MoneyException ||--|| OpsHold : holds
@@ -137,6 +139,7 @@ erDiagram
 | BR2.12 | quality first, no silent downgrade |
 | BR2.13 | provider recorded every time |
 | BR2.14 | media project-scoped, links expire |
+| BR2.15 | one reservation per project/operationRef, even under a race |
 
 ## Edge cases
 
