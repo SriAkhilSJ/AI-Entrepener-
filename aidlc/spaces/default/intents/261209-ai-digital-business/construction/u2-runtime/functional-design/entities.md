@@ -113,10 +113,28 @@ entities:
       - {name: exceptionId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
       - {name: heldMinor, type: integer, required: true, min: 0}
+      - {name: drawnPortfolioRow, type: string, required: true}
+      - {name: drawnProjectDay, type: string, required: true}
       - {name: openedAt, type: timestamp, required: true}
       - {name: releasedAt, type: timestamp, required: false}
     constraints:
-      - "heldMinor is the reservation amount, or the estimate when the reservation already expired; it is returned only when the exception is resolved"
+      - "opening an exception adds heldMinor to reserved_minor on drawnPortfolioRow and drawnProjectDay only for the part the reservation no longer holds: if the reservation is still open its own hold already covers it, and if it expired the hold is re-applied to the same two rows"
+      - "the hold carries the reservation's two row anchors, so resolving on a later day returns the money to the day that spent it, never to today"
+      - "resolve subtracts heldMinor from those two rows and adds the actual to spent in one transaction; a hold is never released on assumption"
+
+  - name: Overage
+    description: The record of a settlement above its reservation, and the owner's acknowledgement of it.
+    attributes:
+      - {name: overageId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: reservationId, type: identifier, required: true, unique: true}
+      - {name: deltaMinor, type: integer, required: true, min: 0}
+      - {name: hardLimitBreached, type: boolean, required: true, default: false}
+      - {name: openedAt, type: timestamp, required: true}
+      - {name: acknowledgedAt, type: timestamp, required: false}
+    constraints:
+      - "one row per reservation"
+      - "reserve refuses with OVERAGE_UNACKNOWLEDGED while any row for the project has acknowledgedAt null"
 
   - name: OverCapAuthorization
     description: The owner's permission for exactly one named operation beyond a cap.

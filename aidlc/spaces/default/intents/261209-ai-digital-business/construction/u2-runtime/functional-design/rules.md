@@ -61,7 +61,7 @@ rules:
     category: policy
     applies_to: CapState, Project
     trigger: settle with actual > reserved
-    logic: IF actual > reserved THEN write OVERAGE (and HARD_LIMIT_BREACH above 1.5x), pause billable operations and autonomous runs, and return OVERAGE_UNACKNOWLEDGED on the next reserve until the owner acknowledges
+    logic: IF actual > reserved THEN write an Overage row (delta, hardLimitBreached) and audit OVERAGE (and HARD_LIMIT_BREACH above 1.5x), pause billable operations and autonomous runs, and return OVERAGE_UNACKNOWLEDGED on the next reserve while any Overage row for the project has acknowledgedAt null. The owner's acknowledgement sets acknowledgedAt and audits OVERAGE_ACKNOWLEDGED, which is the only thing that clears the refusal
     violation: no new reservation is issued while an overage is unacknowledged
     source: FR8.2
 

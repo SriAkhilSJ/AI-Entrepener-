@@ -88,6 +88,7 @@ stateDiagram-v2
   reserved --> released : provider confirms no charge
   reserved --> expired : window passes
   expired --> settled : late settle books the actual
+  released --> settled : provider later confirms a charge (correction)
 ```
 
 ### Operation
@@ -98,6 +99,8 @@ stateDiagram-v2
   dispatched --> settled : usage read
   dispatched --> released : provider confirms no charge
   dispatched --> exception : usage unreadable
+  released --> settled : provider later confirms a charge
+  released --> exception : released, then usage unreadable
   exception --> settled : owner resolves with the actual
 ```
 
@@ -106,9 +109,13 @@ stateDiagram-v2
 ```mermaid
 erDiagram
   Job ||--o{ Operation : performs
-  Operation ||--|| Reservation : holds
-  Reservation }o--|| CapState : draws_from
-  Operation ||--o| MoneyException : may_open
+  Operation ||--o| Reservation : holds
+  Reservation ||--|| Settlement : records
+  Reservation }o--|| CapState : draws_two_rows
+  Operation ||--o| OverCapAuthorization : may_use
+  MoneyException ||--|| OpsHold : holds
+  OpsHold }o--|| CapState : draws_two_rows
+  Overage }o--|| Reservation : measures
   MediaObject ||--o{ DeliveryGrant : grants
 ```
 
