@@ -59,6 +59,7 @@ entities:
   - name: CapState
     description: The portfolio lifetime total and the per-project daily totals.
     attributes:
+      - {name: capRowId, type: identifier, required: true, unique: true}
       - {name: scope, type: enum, required: true, values: [portfolio, project]}
       - {name: projectId, type: identifier, required: false}
       - {name: day, type: string, required: false}
@@ -67,6 +68,8 @@ entities:
       - {name: reservedMinor, type: integer, required: true, default: 0}
     constraints:
       - "one portfolio row; one row per (projectId, day)"
+      - "day is the Indian calendar day, derived as YYYY-MM-DD of `now` in Asia/Kolkata (UTC+05:30); the daily cap resets at 00:00 IST"
+      - "a reservation stores capRowId of both rows, so settle, expiry and hold always address the row that was drawn"
       - "spentMinor is only ever increased by a settlement, never by an estimate"
 
   - name: Reservation
@@ -76,8 +79,8 @@ entities:
       - {name: projectId, type: identifier, required: true}
       - {name: operationRef, type: string, required: true, unique: true}
       - {name: reservedMinor, type: integer, required: true, min: 0}
-      - {name: drawnPortfolioRow, type: string, required: true}
-      - {name: drawnProjectDay, type: string, required: true}
+      - {name: drawnPortfolioRow, type: identifier, required: true}
+      - {name: drawnProjectDay, type: identifier, required: true}
       - {name: expiresAt, type: timestamp, required: true}
       - {name: expiredAt, type: timestamp, required: false}
       - {name: settledAt, type: timestamp, required: false}
@@ -113,8 +116,8 @@ entities:
       - {name: exceptionId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
       - {name: heldMinor, type: integer, required: true, min: 0}
-      - {name: drawnPortfolioRow, type: string, required: true}
-      - {name: drawnProjectDay, type: string, required: true}
+      - {name: drawnPortfolioRow, type: identifier, required: true}
+      - {name: drawnProjectDay, type: identifier, required: true}
       - {name: openedAt, type: timestamp, required: true}
       - {name: releasedAt, type: timestamp, required: false}
     constraints:

@@ -6,19 +6,39 @@ Derived from `nfr-requirements/reliability-requirements.md`. This is the money a
 
 ```
 transaction:
-  existing = SELECT * FROM reservation WHERE operation_ref=:ref FOR UPDATE
-  if existing: return it                                 -- BR2.5, before any cap arithmetic
+  -- 0. refusal guards, before any arithmetic (BR2.7, BR2.8)
+  if exists money_exception(project, resolved_at is null): return MONEY_EXCEPTION_OPEN
+  if exists overage(project, acknowledged_at is null):     return OVERAGE_UNACKNOWLEDGED
 
-  -- both rows must exist before the conditional update
+  -- 1. an existing reservation, under the row lock (BR2.5, BR2.15)
+  existing = SELECT * FROM reservation WHERE operation_ref=:ref FOR UPDATE
+  if existing is not null:
+      if existing.settled_at is not null or existing.released_at is not null: return existing
+      if now < existing.expires_at: return existing                  -- open and covered
+      if existing.expired_at is null:                                -- window passed, hold not yet swept
+          UPDATE reservation SET expires_at = :newExpiry WHERE id = existing.id
+          return the updated row                                     -- the hold is still on the rows
+      -- expired and swept: the hold was returned, so re-check and re-apply
+      rows = UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
+              WHERE cap_row_id IN (existing.drawn_portfolio_row, existing.drawn_project_day)
+                AND spent_minor + reserved_minor + :estimate <= limit_minor
+              RETURNING cap_row_id
+      if rows != 2: return CAP_REACHED
+      UPDATE reservation SET expires_at = :newExpiry, expired_at = null WHERE id = existing.id
+      return the updated row
+
+  -- 2. both rows must exist before the conditional update
   INSERT INTO cap_state ... ON CONFLICT DO NOTHING       -- portfolio row
   INSERT INTO cap_state ... ON CONFLICT DO NOTHING       -- project-day row
 
+  -- 3. one conditional update per row, returning the ids the reservation stores
   rows = UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
           WHERE ((scope='portfolio') OR (scope='project' AND project_id=:p AND day=:today))
             AND spent_minor + reserved_minor + :estimate <= limit_minor
-          RETURNING scope
+          RETURNING cap_row_id, scope
   if rows != 2: ROLLBACK → CAP_REACHED
-  INSERT reservation(... drawn_portfolio_row, drawn_project_day ...)
+  INSERT reservation(... drawn_portfolio_row = portfolio cap_row_id,
+                        drawn_project_day = project cap_row_id ...)
        ON CONFLICT (operation_ref) DO NOTHING RETURNING *
   if no row inserted: ROLLBACK and return the existing reservation
   COMMIT
@@ -27,6 +47,8 @@ transaction:
 The parentheses are load-bearing: SQL binds `AND` tighter than `OR`, so without them the cap test would apply only to the project-day row and the portfolio cap would never be enforced. A test where the portfolio cap is reached while the day still has room must return `CAP_REACHED`.
 
 The two upserts are why the first reserve of a new project-day works: no row exists yet, so the update would otherwise match nothing and be misread as a full cap.
+
+`today` is the Asia/Kolkata calendar date at the instant the transaction starts (UTC+05:30). The row the reserve draws is stored by `capRowId`, and every later settle, expiry and hold addresses the row by that id, so a midnight boundary can never move a charge to another day.
 
 ## The settle algorithm (NFR4.2, NFR4.3)
 
@@ -65,10 +87,13 @@ A release is a statement that no charge happened; it is not infallible. When the
 An unreadable cost is not project-local: the ₹500 lifetime cap is shared. The arithmetic, exactly:
 
 1. The exception records an `OpsHold` carrying the **same two row anchors** as the reservation and `heldMinor` = the reserved amount (or the estimate when the hold already expired).
-2. **If the reservation is still open**, its own hold on those rows already reserves the money; the OpsHold adds nothing, and is marked as reclassification (`heldMinor` recorded, reserved unchanged).
-3. **If the reservation expired**, its hold was returned, so the OpsHold re-applies `heldMinor` to those same two rows — `reserved_minor = reserved_minor + heldMinor` — which is what actually reduces the room other projects can use.
-4. `resolveException(exceptionId, actual, note)` books the actual to `spent_minor` on those rows, subtracts `heldMinor` from `reserved_minor` (the part still held), and closes the exception — on whichever day the two rows belong to, never on today.
-5. A hold is never released on assumption; only a settlement closes it.
+2. **Reservation still open and inside its window:** its own hold on those rows already reserves the money; the OpsHold reclassifies it and adds nothing to `reserved_minor`.
+3. **Reservation expired and swept** (or **released**): its hold was returned, so the OpsHold re-applies the full `heldMinor` to those same two rows — `reserved_minor = reserved_minor + heldMinor` — which is what actually reduces the room other projects can use.
+4. `resolveException(exceptionId, actual, note)` runs **one transaction** that:
+   - calls the settle path for that reservation, which writes the Settlement, books `actual` to `spent_minor`, releases the reservation's own hold if it is still held, marks the operation settled and the reservation closed;
+   - then releases only the part the OpsHold actually re-applied: `reserved_minor = reserved_minor - heldMinor` when step 3 applied, and nothing when step 2 reclassified. It never subtracts the same rupees twice.
+   On whichever day the two rows belong to, never on today.
+5. A hold is never released on assumption; only that settlement closes it, and the Settlement is the record of what was actually booked.
 
 A test opens an exception on day D, resolves it on D+1, and asserts both the portfolio row and **the D row** return to their prior values while `spent` equals the actual.
 
