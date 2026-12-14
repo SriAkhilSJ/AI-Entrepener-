@@ -23,7 +23,9 @@ transaction:
               WHERE cap_row_id IN (existing.drawn_portfolio_row, existing.drawn_project_day)
                 AND spent_minor + reserved_minor + :estimate <= limit_minor
               RETURNING cap_row_id
-      if rows != 2: return CAP_REACHED
+      if rows != 2:
+          ROLLBACK                                    -- never leave one row incremented
+          return CAP_REACHED
       UPDATE reservation SET expires_at = :newExpiry, expired_at = null WHERE id = existing.id
       return the updated row
 

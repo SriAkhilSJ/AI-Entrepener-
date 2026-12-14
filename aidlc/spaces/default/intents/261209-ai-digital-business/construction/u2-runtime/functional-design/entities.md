@@ -208,4 +208,4 @@ entities:
 
 ## Summary
 
-Eleven records. The money chain is `Job → Operation → Reservation → CapState`, with `MoneyException` as the only lawful way out when a dispatched call's cost cannot be read. `MediaObject` and `DeliveryGrant` keep stored files inside their project, and `ProviderConfig`/`QualityEvaluation` make provider choice a recorded decision rather than an implicit default.
+Fourteen records. The money chain is `Job → Operation → Reservation → CapState`, with `Settlement` as the immutable proof of what was booked, `Overage` as the pause the owner must acknowledge, and `OpsHold` as the portfolio-wide hold that an unknown charge creates. `MoneyException` is the only lawful way out when a dispatched call's cost cannot be read. `MediaObject` and `DeliveryGrant` keep stored files inside their project, and `ProviderConfig`/`QualityEvaluation` make provider choice a recorded decision rather than an implicit default.

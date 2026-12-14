@@ -9,7 +9,7 @@ Derived from `nfr-requirements/performance-requirements.md`, `scalability-requir
 ## NFR3.2/3.3 — reserve and settle
 
 - Reserve is **one statement pair inside one transaction**: `UPDATE cap_state SET reserved = reserved + $ WHERE … AND spent + reserved + $ <= limit RETURNING …` on the portfolio row and the project-day row. A zero-row return means `CAP_REACHED`; the transaction rolls back.
-- Settle is one update on the reservation (`WHERE settled_at IS NULL RETURNING`), then two cap updates keyed by the recorded rows. A second settle matches zero rows and returns the stored result — no second booking.
+- Settle takes `SELECT … FOR UPDATE` on the reservation, returns an existing `Settlement` if there is one, then updates the two cap rows by `capRowId` and inserts the `Settlement` in the same transaction. A second settle returns the stored record — no second booking.
 - Both stay ≤ 100 ms because they touch at most three rows by primary key.
 
 ## NFR3.4 — Reconciliation

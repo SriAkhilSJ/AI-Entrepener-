@@ -9,7 +9,7 @@
 
 ## Step 1 — Data model
 
-- [ ] `drizzle/0002_u2_runtime.sql` + schema: `job`, `provider_config`, `quality_evaluation`, `cost_estimate`, `cap_state`, `reservation`, `settlement`, `ops_hold`, `operation`, `money_exception`, `media_object`, `delivery_grant`, `over_cap_authorization`
+- [ ] `drizzle/0002_u2_runtime.sql` + schema: `job`, `provider_config`, `quality_evaluation`, `cost_estimate`, `cap_state`, `reservation`, `settlement`, `ops_hold`, `overage`, `operation`, `money_exception`, `media_object`, `delivery_grant`, `over_cap_authorization`
 - [ ] indexes: `job(status, createdAt)`, `operation(state, dispatchedAt)`, `cap_state(scope, projectId, day)`, `media_object(projectId)`
 
 ## Step 2 — Test runner
@@ -18,7 +18,7 @@
 
 ## Step 3 — Ledger
 
-- [ ] `src/foundation/ledger/ledger.ts` — `reserve` (ON CONFLICT idempotent), `settleRecord` (writes the Settlement), `settle`, `release`, `readCaps`, `expire`, `resolveException` (settles and releases the OpsHold), `setCap`, `authorizeOverCap`
+- [ ] `src/foundation/ledger/ledger.ts` — `reserve` (guards, renewal branches, ON CONFLICT), `settleRecord` (writes the Settlement), `settle`, `release`, `readCaps`, `expire`, `resolveException` (settles and releases the OpsHold), `acknowledgeOverage` (sets `acknowledgedAt`), `setCap`, `authorizeOverCap`
 - [ ] the parenthesised two-row conditional update; the `FOR UPDATE` correction path; `expiredAt` handling; both cap rows upserted first; an open exception places an OpsHold against both caps
 
 ## Step 4 — Ledger tests
