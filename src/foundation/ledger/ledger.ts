@@ -81,6 +81,8 @@ export class MoneyError extends Error {
 
 export type LedgerOptions = { now?: () => Date };
 
+export type ReservationState = 'open' | 'settled' | 'released';
+
 export type Reservation = {
   reservationId: string;
   projectId: string;
@@ -90,6 +92,7 @@ export type Reservation = {
   expiredAt: string | null;
   settledAt: string | null;
   releasedAt: string | null;
+  state: ReservationState;
   drawnPortfolioRow: string | null;
   drawnProjectDay: string | null;
   estimateId: string | null;
@@ -272,6 +275,11 @@ async function queryRows<T>(handle: Handle, statement: SQL): Promise<T[]> {
 }
 
 function mapReservation(row: ReservationDbRow): Reservation {
+  const settledAt = iso(row.settled_at);
+  const releasedAt = iso(row.released_at);
+  // A settled-after-release correction is settled first: it has a Settlement.
+  const state: ReservationState =
+    settledAt !== null ? 'settled' : releasedAt !== null ? 'released' : 'open';
   return {
     reservationId: row.reservation_id,
     projectId: row.project_id,
@@ -279,8 +287,9 @@ function mapReservation(row: ReservationDbRow): Reservation {
     reservedMinor: row.reserved_minor ?? 0,
     expiresAt: asDate(row.expires_at).toISOString(),
     expiredAt: iso(row.expired_at),
-    settledAt: iso(row.settled_at),
-    releasedAt: iso(row.released_at),
+    settledAt,
+    releasedAt,
+    state,
     drawnPortfolioRow: row.drawn_portfolio_row,
     drawnProjectDay: row.drawn_project_day,
     estimateId: row.estimate_id,
@@ -1055,10 +1064,26 @@ export async function resolveException(
     const at = now();
     const exceptions = await queryRows<ExceptionDbRow>(
       handle,
-      sql`SELECT * FROM money_exception WHERE exception_id = ${exceptionId} FOR UPDATE`,
+      sql`SELECT * FROM money_exception WHERE exception_id = ${exceptionId}`,
     );
     const exception = exceptions[0];
     if (!exception) throw new MoneyError('UNKNOWN_EXCEPTION');
+
+    // Lock order matches runSettle (settle): the reservation row first, then
+    // the open money_exception row. Taking the same two rows in the same order
+    // stops a concurrent resolveException and settle from deadlocking.
+    await queryRows<ReservationDbRow>(
+      handle,
+      sql`SELECT * FROM reservation
+          WHERE project_id = ${exception.project_id}
+            AND operation_ref = ${exception.operation_ref}
+          FOR UPDATE`,
+    );
+    await queryRows<ExceptionDbRow>(
+      handle,
+      sql`SELECT * FROM money_exception WHERE exception_id = ${exceptionId} FOR UPDATE`,
+    );
+
     return runSettle(
       handle,
       { projectId: exception.project_id, operationRef: exception.operation_ref },
@@ -1114,6 +1139,22 @@ export async function release(
     }
     if (reservation.settled_at !== null) {
       throw new MoneyError('ALREADY_SETTLED', { projectId: reservation.project_id });
+    }
+    // A reservation with an open money exception holds its OpsHold until settle
+    // resolves it; release must not return the hold underneath the exception.
+    const openExceptions = await queryRows<{ exception_id: string }>(
+      handle,
+      sql`SELECT exception_id FROM money_exception
+          WHERE project_id = ${reservation.project_id}
+            AND operation_ref = ${reservation.operation_ref}
+            AND resolved_at IS NULL
+          LIMIT 1`,
+    );
+    if (openExceptions[0]) {
+      throw new MoneyError('MONEY_EXCEPTION_OPEN', {
+        projectId: reservation.project_id,
+        exceptionId: openExceptions[0].exception_id,
+      });
     }
     if (reservation.released_at !== null) {
       // A second release is idempotent and changes nothing.

@@ -7,12 +7,18 @@
  * to another provider.
  */
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import { logger as sharedLogger, type Logger } from '../../shared/logger';
 import type { Db } from '../db/client';
 import { projects } from '../db/schema';
-import { operations, type Capability } from '../db/u2-schema';
+import {
+  moneyExceptions,
+  operations,
+  overages,
+  settlements,
+  type Capability,
+} from '../db/u2-schema';
 import { scope } from '../db/tenancy';
 import {
   openException,
@@ -260,6 +266,123 @@ export function createProviderHub(options: ProviderHubOptions): ProviderHub {
       });
     }
 
+    // A closed reservation is never dispatched: a settled replay returns the
+    // persisted Settlement, and a released reservation is refused.
+    if (reservation.state === 'settled') {
+      const [existingSettlement] = await db
+        .select()
+        .from(settlements)
+        .where(eq(settlements.reservationId, reservation.reservationId))
+        .limit(1);
+      if (!existingSettlement) {
+        throw new ProviderError({
+          code: 'PROVIDER_REJECTED',
+          message: 'Settled reservation has no persisted settlement.',
+          retryable: false,
+          provider: selection.provider,
+          capability,
+        });
+      }
+      const [operation] = await db
+        .select()
+        .from(operations)
+        .where(
+          and(eq(operations.projectId, projectId), eq(operations.operationRef, operationRef)),
+        )
+        .limit(1);
+      const storedEvidence = operation?.qualityEvidence as Partial<QualityEvidence> | null | undefined;
+      const qualityEvidence: QualityEvidence =
+        storedEvidence &&
+        typeof storedEvidence.score === 'number' &&
+        typeof storedEvidence.basis === 'string' &&
+        typeof storedEvidence.evaluatedAt === 'string'
+          ? {
+              score: storedEvidence.score,
+              basis: storedEvidence.basis,
+              evaluatedAt: storedEvidence.evaluatedAt,
+            }
+          : selection.qualityEvidence;
+      const replayUsage: ProviderUsage =
+        operation?.usage !== null && typeof operation?.usage === 'object'
+          ? (operation.usage as ProviderUsage)
+          : {};
+      const replayProvider = operation?.provider ?? selection.provider;
+      const replayModel = operation?.model ?? selection.model;
+      log.info('provider.call.replay', {
+        projectId,
+        capability,
+        provider: replayProvider,
+        model: replayModel,
+        actualMinor: existingSettlement.actualMinor,
+        overageMinor: existingSettlement.overageMinor,
+        outcome: 'settled',
+      });
+      return {
+        reservationId: reservation.reservationId,
+        provider: replayProvider,
+        model: replayModel,
+        qualityEvidence,
+        costActualMinor: existingSettlement.actualMinor,
+        overageMinor: existingSettlement.overageMinor,
+        hardLimitBreached: existingSettlement.hardLimitBreached,
+        usage: replayUsage,
+        output: null,
+      };
+    }
+    if (reservation.state === 'released') {
+      throw new ProviderError({
+        code: 'RESERVATION_CLOSED',
+        message: 'The reservation for this operation was already released.',
+        retryable: false,
+        provider: selection.provider,
+        capability,
+      });
+    }
+    if (at.getTime() >= new Date(reservation.expiresAt).getTime()) {
+      throw new ProviderError({
+        code: 'RESERVATION_CLOSED',
+        message: 'The reservation window has closed.',
+        retryable: false,
+        provider: selection.provider,
+        capability,
+      });
+    }
+
+    // An open money exception or unacknowledged overage blocks dispatch even
+    // when an open reservation already exists (the ledger returns it unchanged).
+    const [openExceptionRow] = await db
+      .select({ exceptionId: moneyExceptions.exceptionId })
+      .from(moneyExceptions)
+      .where(
+        and(eq(moneyExceptions.projectId, projectId), isNull(moneyExceptions.resolvedAt)),
+      )
+      .orderBy(moneyExceptions.openedAt, moneyExceptions.exceptionId)
+      .limit(1);
+    if (openExceptionRow) {
+      throw new ProviderError({
+        code: 'MONEY_EXCEPTION_OPEN',
+        message: 'An open money exception blocks provider calls for this project.',
+        retryable: false,
+        provider: selection.provider,
+        capability,
+      });
+    }
+    const [unacknowledgedOverage] = await db
+      .select({ overageId: overages.overageId })
+      .from(overages)
+      .where(and(eq(overages.projectId, projectId), isNull(overages.acknowledgedAt)))
+      .orderBy(overages.openedAt, overages.overageId)
+      .limit(1);
+    if (unacknowledgedOverage) {
+      throw new ProviderError({
+        code: 'OVERAGE_UNACKNOWLEDGED',
+        message: 'An unacknowledged overage blocks new provider calls for this project.',
+        retryable: false,
+        provider: selection.provider,
+        capability,
+      });
+    }
+
     const client =
       options.clients?.[selection.provider] ??
       clientForConfigEntry(selection.config, {
@@ -371,7 +494,7 @@ export function createProviderHub(options: ProviderHubOptions): ProviderHub {
         // Every retry reuses the same operationRef and reservation; renew its window if needed.
         try {
           const retryAt = nowFn();
-          await reserve(
+          const renewed = await reserve(
             db,
             projectId,
             reserveMinor,
@@ -379,6 +502,19 @@ export function createProviderHub(options: ProviderHubOptions): ProviderHub {
             reservationExpiresAt(capability, retryAt),
             { capability, ceilingMinor: costCeilingMinor, now: nowFn },
           );
+          if (
+            renewed.state !== 'open' ||
+            retryAt.getTime() >= new Date(renewed.expiresAt).getTime()
+          ) {
+            lastError = new ProviderError({
+              code: 'RESERVATION_CLOSED',
+              message: 'The reservation closed before a retry could be dispatched.',
+              retryable: false,
+              provider: selection.provider,
+              capability,
+            });
+            break;
+          }
         } catch (renewError) {
           lastError =
             renewError instanceof ProviderError
@@ -399,6 +535,9 @@ export function createProviderHub(options: ProviderHubOptions): ProviderHub {
           provider: selection.provider,
         });
 
+      if (error.code === 'RESERVATION_CLOSED') {
+        throw error;
+      }
       if (error.preSend === true) {
         await release(
           db,

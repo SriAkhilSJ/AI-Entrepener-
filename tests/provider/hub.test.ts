@@ -4,7 +4,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { closeTestDb, openTestDb } from '../setup';
 import type { Db } from '../../src/db/client';
 import { createLogger } from '../../src/shared/logger';
-import { MoneyError, readCaps, setCap } from '../../src/foundation/ledger/ledger';
+import {
+  MoneyError,
+  readCaps,
+  reserve,
+  setCap,
+  settle,
+} from '../../src/foundation/ledger/ledger';
 import { createProviderHub } from '../../src/foundation/provider/hub';
 import { createHttpProviderClient } from '../../src/foundation/provider/clients/http';
 import { ProviderError, type ProviderCallRequest, type ProviderCallContext, type ProviderClient } from '../../src/foundation/provider/types';
@@ -455,5 +461,206 @@ describe('ProviderHub', () => {
     const [operation] = await db.select().from(operations);
     expect(operation?.state).toBe('exception');
     expect(await db.select().from(moneyExceptions)).toHaveLength(1);
+  });
+
+  it('returns the existing settlement on a repeated operationRef after settlement with no provider call', async () => {
+    await prepareProvider();
+    const client = stubClient('stub-p1', () => ({
+      provider: 'stub-p1',
+      model: 'stub-model-1',
+      output: { text: 'first response' },
+      costActualMinor: 110,
+      usage: { inputTokens: 10, outputTokens: 5 },
+      providerRef: 'ref-hub-replay',
+    }));
+    const hub = createProviderHub({
+      db,
+      now: () => NOW,
+      clients: { 'stub-p1': client },
+      logger: createLogger(() => undefined),
+    });
+    const request = {
+      projectId: PROJECT_A,
+      capability: 'reasoning' as const,
+      operationRef: 'hub-replay-settled',
+      qualityTarget: 'best' as const,
+      costCeilingMinor: 1_000,
+      input: { prompt: 'hello' },
+    };
+
+    const first = await hub.complete(request);
+    const replay = await hub.complete(request);
+
+    expect(client.calls).toHaveLength(1);
+    expect(replay.reservationId).toBe(first.reservationId);
+    expect(replay.provider).toBe('stub-p1');
+    expect(replay.model).toBe('stub-model-1');
+    expect(replay.costActualMinor).toBe(110);
+    expect(replay.overageMinor).toBe(first.overageMinor);
+    expect(replay.hardLimitBreached).toBe(first.hardLimitBreached);
+    expect(replay.qualityEvidence.score).toBe(0.92);
+    expect(replay.usage).toMatchObject({ inputTokens: 10, outputTokens: 5 });
+
+    expect(await db.select().from(settlements)).toHaveLength(1);
+    const caps = await readCaps(db, PROJECT_A, { now: () => NOW });
+    expect(caps.portfolio.spentMinor).toBe(110);
+    expect(caps.portfolio.reservedMinor).toBe(0);
+  });
+
+  it('refuses a repeated operationRef after release with RESERVATION_CLOSED and never rewrites the operation', async () => {
+    await prepareProvider();
+    const client = stubClient('stub-p1', () => {
+      throw new ProviderError({
+        code: 'PROVIDER_UNAVAILABLE',
+        retryable: false,
+        provider: 'stub-p1',
+        preSend: true,
+        message: 'connection refused before bytes were sent',
+      });
+    });
+    const hub = createProviderHub({
+      db,
+      now: () => NOW,
+      clients: { 'stub-p1': client },
+      logger: createLogger(() => undefined),
+    });
+    const request = {
+      projectId: PROJECT_A,
+      capability: 'reasoning' as const,
+      operationRef: 'hub-replay-released',
+      qualityTarget: 'best' as const,
+      costCeilingMinor: 1_000,
+      input: { prompt: 'hello' },
+    };
+
+    await expect(hub.complete(request)).rejects.toMatchObject({ code: 'PROVIDER_UNAVAILABLE' });
+    expect(client.calls).toHaveLength(1);
+    const [operationAfterRelease] = await db.select().from(operations);
+    expect(operationAfterRelease?.state).toBe('released');
+    const [reservationAfterRelease] = await db.select().from(reservations);
+    expect(reservationAfterRelease?.releasedAt).not.toBeNull();
+
+    let thrown: unknown;
+    try {
+      await hub.complete(request);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(ProviderError);
+    expect((thrown as ProviderError).code).toBe('RESERVATION_CLOSED');
+    expect(client.calls).toHaveLength(1);
+    const [operationAfterReplay] = await db.select().from(operations);
+    expect(operationAfterReplay?.state).toBe('released');
+    expect(await db.select().from(settlements)).toHaveLength(0);
+  });
+
+  it('refuses a retry while a money exception is open and makes no second provider call', async () => {
+    await prepareProvider();
+    const client = stubClient('stub-p1', () => {
+      throw new Error('boom after request was sent');
+    });
+    const hub = createProviderHub({
+      db,
+      now: () => NOW,
+      clients: { 'stub-p1': client },
+      logger: createLogger(() => undefined),
+    });
+    const request = {
+      projectId: PROJECT_A,
+      capability: 'reasoning' as const,
+      operationRef: 'hub-retry-open-exception',
+      qualityTarget: 'best' as const,
+      costCeilingMinor: 1_000,
+      input: { prompt: 'hello' },
+    };
+
+    await expect(hub.complete(request)).rejects.toMatchObject({ code: 'PROVIDER_UNAVAILABLE' });
+    expect(client.calls).toHaveLength(1);
+    expect(await db.select().from(moneyExceptions)).toHaveLength(1);
+
+    let thrown: unknown;
+    try {
+      await hub.complete(request);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(ProviderError);
+    expect((thrown as ProviderError).code).toBe('MONEY_EXCEPTION_OPEN');
+    expect(client.calls).toHaveLength(1);
+    expect(await db.select().from(moneyExceptions)).toHaveLength(1);
+  });
+
+  it('refuses dispatch while an unacknowledged overage holds the project', async () => {
+    await prepareProvider();
+    const client = stubClient('stub-p1', () => ({
+      output: { text: 'never' },
+      costActualMinor: 50,
+    }));
+    const hub = createProviderHub({
+      db,
+      now: () => NOW,
+      clients: { 'stub-p1': client },
+      logger: createLogger(() => undefined),
+    });
+    const expiresAt = new Date(NOW.getTime() + 10 * 60_000);
+    const open = await reserve(db, PROJECT_A, 100, 'hub-overage-open', expiresAt, {
+      now: () => NOW,
+    });
+    const source = await reserve(db, PROJECT_A, 100, 'hub-overage-source', expiresAt, {
+      now: () => NOW,
+    });
+    await settle(db, source.reservationId, 150, 'ref-overage-source', { now: () => NOW });
+    expect(open.reservedMinor).toBe(100);
+
+    let thrown: unknown;
+    try {
+      await hub.complete({
+        projectId: PROJECT_A,
+        capability: 'reasoning',
+        operationRef: 'hub-overage-open',
+        qualityTarget: 'best',
+        costCeilingMinor: 1_000,
+        input: { prompt: 'hello' },
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(ProviderError);
+    expect((thrown as ProviderError).code).toBe('OVERAGE_UNACKNOWLEDGED');
+    expect(client.calls).toHaveLength(0);
+  });
+
+  it('never writes the provider key into a log line', async () => {
+    await prepareProvider();
+    const client = stubClient('stub-p1', () => ({
+      output: { text: 'ok' },
+      costActualMinor: 100,
+    }));
+    const lines: unknown[] = [];
+    const logger = createLogger((line) => lines.push(line));
+    const hub = createProviderHub({
+      db,
+      now: () => NOW,
+      clients: { 'stub-p1': client },
+      logger,
+    });
+
+    await hub.complete({
+      projectId: PROJECT_A,
+      capability: 'reasoning',
+      operationRef: 'hub-key-log-lines',
+      qualityTarget: 'best',
+      costCeilingMinor: 1_000,
+      input: { prompt: 'hello' },
+    });
+
+    expect(client.contexts[0]?.apiKey).toBe(KEY);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(JSON.stringify(line)).not.toContain(KEY);
+    }
   });
 });
