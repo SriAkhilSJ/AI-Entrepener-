@@ -33,10 +33,12 @@ Stories implemented here: **US2.1** (money and caps on the portfolio), **US5.1**
 
 ### W4 — Unreadable cost and reconciliation
 
-1. A reconciliation pass finds `Operation` rows still `dispatched` after their window plus 10 minutes, **and** any released in the last 24 hours.
-2. It reads the provider usage record: present → settle; provider confirms no charge → it stays released; unreadable → open `MoneyException` (BR2.8).
-3. A released operation that turns out to have been charged is re-opened and settled — the release was wrong, and the books follow the provider, not the earlier assumption.
-4. An open exception blocks new reservations for the project until `resolveMoneyException(exceptionId, actualMinor, note)`.
+**One eligibility rule:** an operation is revisable when `now > dispatchedAt + capabilityTimeout × (maxAttempts + 1) + 10 minutes`, or when it is `released` and less than 24 hours old. That same constant is used by the sweep, the reliability design and the tests — a call still inside its own window is never closed early.
+
+1. The sweep takes `dispatched` operations past that rule, and released ones inside the 24-hour window.
+2. It reads the provider usage record: present → settle (a correction if the operation was released); provider confirms no charge → it stays released; unreadable → open `MoneyException`, place an `OpsHold` against both caps, and block new reservations for the project (BR2.8).
+3. A released operation that turns out to have been charged is re-opened and settled with `correctsRelease = true` — the release was wrong, and the books follow the provider, not the earlier assumption.
+4. An open exception blocks new reservations for the project until `resolveMoneyException(exceptionId, actualMinor, note)`, which settles the actual and releases the hold.
 
 ### W5 — Cap reached
 
@@ -132,7 +134,9 @@ erDiagram
 ## Edge cases
 
 - Two concurrent reserves that together exceed the cap: the second gets `CAP_REACHED`; the first keeps its reservation.
-- A settle that arrives after a release: the release is refused because the operation is already closed; the settle books the actual.
-- A provider that returns no usage: the operation becomes a money exception, never a zero.
+- Two concurrent reserves for **one** `operationRef`: one inserts, the other reads the same row (BR2.15).
+- A settle after a release: it is a **correction**, not a refusal — a Settlement with `correctsRelease = true` is written, the spend is booked, and the release history stays (BR2.6).
+- A provider that returns no usage: the operation becomes a money exception with an OpsHold, never a zero.
 - A video call retrying twice: each retry reuses the same `operationRef` and the same reservation window.
-- A delivery link at exactly 5 downloads: the sixth read is refused and says so.
+- A delivery link at exactly 5 downloads: the sixth read is refused and says so; the conditional increment is the lock.
+- A quality score older than 30 days: treated as unknown, so the provider falls back to its configured position.

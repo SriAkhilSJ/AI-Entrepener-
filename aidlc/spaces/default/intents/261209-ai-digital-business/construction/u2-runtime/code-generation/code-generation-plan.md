@@ -1,0 +1,155 @@
+# Code Generation Plan — u2-runtime
+
+## Summary
+
+- Builds: the job runner, the provider hub with quality-first selection, the Ledger (reserve, settle, release, expiry, over-cap), the **Settlement and OpsHold records** that make replay and portfolio protection explicit, the reconciliation sweep, project-scoped media storage and delivery links.
+- Touches: `src/foundation/{jobs,ledger,provider,media,reconcile}`, `src/app/api/jobs`, `tests/{jobs,ledger,provider,media,reconcile}`, `drizzle/0002_u2_runtime.sql`.
+- Tests: about 80 — the reserve/settle/expiry/release/correction algorithms, concurrent reserve idempotency, overage, money exceptions and the portfolio hold, provider selection and score staleness, job leasing and retries, media isolation and the atomic download limit.
+- **No screens, no content, no publishing.** Those belong to U4–U8.
+
+## Step 1 — Data model
+
+- [ ] `drizzle/0002_u2_runtime.sql` + schema: `job`, `provider_config`, `quality_evaluation`, `cost_estimate`, `cap_state`, `reservation`, `settlement`, `ops_hold`, `operation`, `money_exception`, `media_object`, `delivery_grant`, `over_cap_authorization`
+- [ ] indexes: `job(status, createdAt)`, `operation(state, dispatchedAt)`, `cap_state(scope, projectId, day)`, `media_object(projectId)`
+
+## Step 2 — Test runner
+
+- [ ] extend `tests/setup.ts` for the new tables; record the unit command `npx vitest run tests/jobs tests/ledger tests/provider tests/media tests/reconcile`
+
+## Step 3 — Ledger
+
+- [ ] `src/foundation/ledger/ledger.ts` — `reserve` (ON CONFLICT idempotent), `settleRecord` (writes the Settlement), `settle`, `release`, `readCaps`, `expire`, `resolveException` (settles and releases the OpsHold), `setCap`, `authorizeOverCap`
+- [ ] the parenthesised two-row conditional update; the `FOR UPDATE` correction path; `expiredAt` handling; both cap rows upserted first; an open exception places an OpsHold against both caps
+
+## Step 4 — Ledger tests
+
+- [ ] `tests/ledger/reserve.test.ts` — both rows or neither; portfolio-full-day-room → `CAP_REACHED`; first reserve of a new day
+- [ ] `tests/ledger/settle.test.ts` — a persisted Settlement is returned on replay; never double-book; overage books actual and pauses; hard-limit audit
+- [ ] `tests/ledger/expiry.test.ts` — hold returned once, late settle adds only spend, reserved never negative
+- [ ] `tests/ledger/concurrency.test.ts` — 50 parallel reserves never exceed ₹10/day; two reserves on one operationRef create one row
+- [ ] `tests/ledger/correction.test.ts` — a released operation later charged books once with `correctsRelease`, no double booking
+- [ ] `tests/ledger/hold.test.ts` — an open exception holds the portfolio room; resolving settles and releases it
+- [ ] `tests/ledger/overcap.test.ts` — single-use authorization bound to one operationRef
+
+## Step 5 — Provider hub
+
+- [ ] `src/foundation/provider/selection.ts` — ordered walk, equal-or-higher score, cost tie-break, cold start
+- [ ] `src/foundation/provider/hub.ts` — reserve → hard limit → operation row → dispatch → settle/release
+- [ ] `src/foundation/provider/clients/*.ts` — one typed client per provider, host allowlist, capability timeout
+
+## Step 6 — Provider tests
+
+- [ ] `tests/provider/selection.test.ts` — never a lower score; cold start; override required
+- [ ] `tests/provider/hub.test.ts` — no reservation, no call; actual recorded; typed failures; no silent downgrade
+- [ ] `tests/provider/ssrf.test.ts` — redirect to another host refused
+
+## Step 7 — Jobs
+
+- [ ] `src/foundation/jobs/runner.ts` — claim with `SKIP LOCKED`, lease, attempt, retry with jitter, timeout
+- [ ] `src/foundation/jobs/store.ts` — enqueue, status, list
+
+## Step 8 — Job tests
+
+- [ ] `tests/jobs/claim.test.ts` — one worker per job; expired lease returns it
+- [ ] `tests/jobs/retry.test.ts` — three attempts max; no retry on a permanent error
+
+## Step 9 — Media
+
+- [ ] `src/foundation/media/store.ts` — put, get, delete, delivery link with HMAC and count
+- [ ] `src/foundation/media/storage.ts` — the storage adapter behind an interface
+
+## Step 10 — Media tests
+
+- [ ] `tests/media/isolation.test.ts` — another project is `NotFound`
+- [ ] `tests/media/delivery.test.ts` — 7 days, 5 downloads, tampered token refused
+
+## Step 11 — Reconciliation
+
+- [ ] `src/foundation/reconcile/sweep.ts` — dispatched older than window, plus released in the last 24 h; settle, keep released, or open an exception
+
+## Step 12 — Reconciliation tests
+
+- [ ] `tests/reconcile/sweep.test.ts` — crashed process settled; unreadable cost opens an exception and blocks reserves; a wrong release is corrected
+
+## Step 13 — Routes
+
+- [ ] `src/app/api/jobs/route.ts` — enqueue and read status, owner and project scoped
+
+## Step 14 — Docs and traceability
+
+- [ ] `code-summary.md`, `traceability.json`, README section for `ops` cost lines
+
+## Deliberately left out
+
+Content, publishing, commerce, learning and every screen. This unit ships the machine that spends money safely and stores files; nothing public.
+
+## Definition of done
+
+`npm run typecheck && npm run lint && npm run test:coverage && npm run build` green; the five money invariants tested; no provider key in any log; a delivery link refuses its sixth download.
+
+## Testing Contract
+
+```json
+{
+  "version": 1,
+  "methodology": "test-after",
+  "source": "team",
+  "ordering": "Implement each part, then write and run its tests for the important paths before the change is merged.",
+  "scope": "mvp",
+  "test_strategy": "standard",
+  "project_type": "brownfield",
+  "applicable_notes": [
+    {
+      "layer": "org",
+      "text": "We treat tests as a first-class deliverable in every Bolt. The specific\nmethodology (TDD, BDD, ATDD, or classic test-after) is affirmed at\npractices-discovery and recorded in `team.md` under this heading with explicit\n`Methodology` and `Ordering` fields; Code Generation resolves those fields\nindependently from coverage, tooling, and scope notes.\n\nWhen no posture has been affirmed, our default per scope is:\n- **Methodology**: test-after\n- **Ordering**: implement each applicable testable layer, then write and run\n  that layer's tests.\n- `mvp`, `enterprise`, `feature`, `infra` add an 80% line-coverage\n  floor and CI execution before merge.\n- `bugfix`, `security-patch` add a targeted regression for the specific\n  bug/vulnerability and require the existing suite to remain green.\n- `express` uses the Minimal strategy: requirement-driven unit tests (one per\n  requirement, with a happy-path floor per component); existing tests remain\n  green.\n- `poc`, `refactor`, `workshop`, `classic` add no extra new-test floor and require the\n  existing suite to remain green.\n\nThe active `Test Strategy` still applies in every scope and determines test\nvolume/types. Scope floors are additive; they never reduce or replace the\nselected strategy.\n\nBuild and Test verifies defined coverage floors and affirmed quality targets;\nthey may not be weakened to make a step pass.\n\nAffirm a stricter posture in `team.md` if the team commits to one."
+    },
+    {
+      "layer": "team",
+      "text": "- **Methodology**: test-after\n- **Ordering**: Implement each part, then write and run its tests for the important paths before the change is merged.\n- Priority: the approval boundary, the publish step and the money path. Decorative screens do not need tests in version one.\n- Existing tests must stay green when a change lands.\n- Live external calls are never made in tests: the model, Instagram and payment clients all have a stub seam."
+    }
+  ],
+  "obligations": {
+    "strategy": "standard",
+    "strategy_volume": [
+      "Five to eight tests per component.",
+      "Unit tests plus integration tests for key boundaries.",
+      "Add E2E, performance, or security tests when requirements demand them."
+    ],
+    "scope_floor": [
+      "Meet an 80% line-coverage floor.",
+      "Run the selected tests in CI before merge."
+    ],
+    "combination_rule": "Apply every selected-strategy obligation and every scope-floor obligation; neither replaces the other, and a targeted scope regression may add the narrowest necessary test type beyond the strategy default."
+  },
+  "plan_profile": {
+    "methodology": "test-after",
+    "runner_step": "Verify the existing test runner/configuration and record the exact unit-scoped command.",
+    "runner_ready_before_first_test": true,
+    "testable_layers": [
+      "Data model / database behavior",
+      "Repository / data access",
+      "Business logic",
+      "API / endpoint",
+      "Frontend behavior"
+    ],
+    "steps": [
+      "Project structure and production configuration skeleton.",
+      "Verify the existing test runner/configuration and record the exact unit-scoped command.",
+      "Data model / database behavior - implement.",
+      "Data model / database behavior - write and run its tests after implementation.",
+      "Repository / data access - implement.",
+      "Repository / data access - write and run its tests after implementation.",
+      "Business logic - implement.",
+      "Business logic - write and run its tests after implementation.",
+      "API / endpoint - implement.",
+      "API / endpoint - write and run its tests after implementation.",
+      "Frontend behavior - implement.",
+      "Frontend behavior - write and run its tests after implementation.",
+      "Environment/build configuration.",
+      "Documentation and traceability."
+    ]
+  },
+  "input_sha256": "sha256:c3562b9501a0ec83d0f01f726c8042b49ee27c47d4334c88fa02ea1be028b99d",
+  "contract_sha256": "sha256:419b2b9517eb0590962e075ba7f5ff5dc70de099f4c34f5615d4724d84efb709"
+}
+```

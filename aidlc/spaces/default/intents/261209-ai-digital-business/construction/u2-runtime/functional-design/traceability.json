@@ -52,6 +52,7 @@
     {"id": "BR2.8", "status": "OK", "target": "FR8.2 booking clause"},
     {"id": "BR2.9", "status": "OK", "target": "FR3.3 expiry clause"},
     {"id": "BR2.10", "status": "OK", "target": "FR3.3 window clause"},
-    {"id": "BR2.13", "status": "OK", "target": "FR3.6 provider record clause"}
+    {"id": "BR2.13", "status": "OK", "target": "FR3.6 provider record clause"},
+    {"id": "BR2.15", "status": "OK", "target": "FR3.3 concurrent idempotency clause, stated separately so the race is testable"}
   ]
 }

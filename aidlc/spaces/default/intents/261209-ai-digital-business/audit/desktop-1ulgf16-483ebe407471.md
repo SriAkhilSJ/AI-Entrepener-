@@ -49266,3 +49266,568 @@
 **Review File Digest**: .aidlc-engine/reviews/domain-design/stage/f9f73b9b84710000/1.531317322daafaaa3e11b57629284232.review.md=dd44ce0c23a99a3f6c7ef67d200001a527bdb7b8369cd4acfe78c0e96352cfb6; .aidlc-engine/reviews/domain-design/stage/f9f73b9b84710000/1.b4888e120564fa7bf1f13b4307381801.review.md=3b08f4af0a7fa317bde3b70cf9f43a496a00c1926d809242b5f31ca0eab710fb; .aidlc-engine/reviews/domain-design/stage/a55b97ecc7f1b338/1.b141fcd629d89ab1ca3df4ee617619ea.review.md=8e335e5aa5f8ad2ac3982c85d7d6e4be92c195b0468bc96072d51ce924712088; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.4f1ad31a12a575754c60f4829f30ee88.review.md=d0e15c35dd89c5ed0c2228b9a33cdd6c64116fa34f8abcb4fe60c3533ceaca09; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.147ffed3b030504ea273b81768f8581d.review.md=0efb41ce4523efc0f782898759f607da764cdef464982fb0739d54e2072fb3da; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.1b8ef60fd69305901e723e3eff1fee1e.review.md=5ea22a9b1ec1deb7bfa3c13c7109461849d8910c64b32cbd67fbd8ed094fa63e; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.06d40962ffbd2ac7841044e32db6db93.review.md=bcf36759a149a77fca63042449642e32de8c41aaeb16d3d2e4b466ce5325e371; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.cecfb8bb9dced389df741e9f96d97ce0.review.md=ea9da02bb5055e0983765526bc30786f870fb075203b5407d3d8daa67a1b2e97; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.41ce3b24035e0447d847e24131c4c767.review.md=0e19cc69fea6d208270c4657f12f3b2734a35f0923acb02b191276504f4dda6e; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.ae416edf276f64f0fefd83a80e57dcbf.review.md=f7454dbe643e2d7c9a5e3c515023d1422143a6a2ac7ab3daf44ee94b4ac144e9; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.c74b7f270662e1976a4d7bbde40cb3df.review.md=420ea2af049ffaa53968f83ad416e0aaeaf04daa73901ae30dea687959367d68; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.7648a319979f1c56cfda51ce9a779044.review.md=9cbeb9c4b39e9d7434326d52fa18d3cd8d7b375199e39b7d3efc1ec599f69886; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.ee57c04f44479eb99dd3a8da4c61cc19.review.md=f269ade44c1c1610ccd304e872f3ab0ac606e5ae20fc690c7fb4dc25d2aa1e64; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.976da74028ccd72439d3f8f3a90c03da.review.md=d691046956b5ef7e9d193d9633a91678d4f3fe3704fb1ec3a648138633c062cc; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.86e99fd990b0cee5431fb5dd8de65fd1.review.md=216b3bd7826030dd0152b610b73b4ee5c0d3178dd6a4abba4c4bc04e5673b512; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.27e33e1519f852507812d8e1297abbd9.review.md=34afe656fff937d089832a3547202afa9dd926890603f7a7e36a5bc43b6f4747; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.2563d38259b61bc276b977b49595af9d.review.md=9d287af8f13bb4d5b6c2eaba5ef4b44eb9e22c27acbe85ddbbdf5a06729b6709; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.7a71ea5c2430bfad54176d35d5605eee.review.md=3ebf96460def16094085ee9cc9cfebedd77c5f4a0e6a39247e0ea9235c2cd32c; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.906bf37e11038ea973516b3c94baa1da.review.md=08b4b9622d99350d20cc6bbe3b14805c5951aed8abb68b30a769ab6dca0a46f8; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.43ca6fe5cd4877405251d989b507007e.review.md=14fe0d22b0886924d65092b23d3a7a7946776575a3c6f407ffad8c485e182f78; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.89772872071809ac662bcf73f26fd94c.review.md=7b1e8496ca7d49ce98005d6a3ae9db7100ae0d07a9b42db75e5651dbb0a3c4f6; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.242f5a03bce6085e5d1f1478ab5a363b.review.md=5c4e4c2677ee80b99698dd421ce4b6366e3ac65f9dc37510a095872ee71121b6; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.c26fe3d6aeb1c9843a21172fb5fce868.review.md=6d83a31d96e41993c473b71047514e578e80702c4e72712cea35917de11a5bd9; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.acc7659e55ee9622e0ecb70b16974985.review.md=4855d98d1d098d7766b549b7be3d19a6ca4e371fbec8bae0b973d112c67126c1; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.f3b64a5d2f8519efedf1ce54d2c48266.review.md=182a81b9a7ae18bc0bc1fc3e338efb436b182bb12558881d825f7db48b7a6085; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.524e4bc55576f02a68c71fd2d6e916fe.review.md=6df44c73c74c72d9355afb18d217ce0db4891c565e35780241b532af5f36c6bc; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.beb5b0ff1cfece3f3cfbf92169ac6e55.review.md=fb72c7c4f470b09edb86da4499f8f9efe3a3a80d625b0eb7b2fa8059de25b6bd; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.56a760385abf25b74cb6de51abbe551b.review.md=d7544d7b0c5d740140142400a77d4abe68f30d9bb136f07ab11f426a50dffc46; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.a140c4ece509d026c629321bc1ed9ec4.review.md=d8117814fec8ccce1e29294f20c5c5b6d06b75103171766bf8215f95cd282725; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.bd00061c3ad263966e916dee76ee98bc.review.md=f747c4d1c0d8a431df358931274459b7000e7ad10108655e110e1b273130b643; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.eaaf0cd661873f41d2b2230642157613.review.md=0c24bcdedcb0fcd7ca38007380759f20147a9db3a38474db33cec4649d2df338; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.a37ff99bca39f82c63b4524398619735.review.md=93c00c2a75f769f17558dff05172c0052890599985d57183e129aa4d984bf7ad; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.e1c8e5feb37c1fae4ab59cfc52c4447c.review.md=1c5b6fc583a069877d10a72d3800841bb99d69d1a59b50240a57fcd34c074e73; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.4f9ff29cfa62151db6fc560506522482.review.md=d2221138bca13be555a0c229d5c9e17f90ccb4e957a1f58c531cfadc35afac93; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.2d830dfb840c40092803717bf581728f.review.md=2afad43207552d53b116a7c57c88144b3cb614dff43aa64a606b7b2358d582a9; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.0a0987d3105049c892e2182962217d5a.review.md=22d7ba27bfb1701cb0779ba6f7e916c71b805987b03ec3489f4a28d2d3095ed7; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.1ded94267ae233c5c7c7bc5bd97fecf0.review.md=8be893e6ee57a4fc0f63c619e2dc89c8c2c6c6561779c643585d92126a704137; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.f4334b3f3e131489272528cc53f125a1.review.md=33d279913ec119fdf3d5a91c2ee527d9e8dc37a2b2769c452eb1f9db9de458f0; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.676650b5b1c11ef945ca44b57b886569.review.md=d2ab3895aeceb1f46dc71d2c8cf6ff673739a335b54ff130314380ddb3ca6b8d; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.ba19a4304d25809a99a8305d8f776eab.review.md=5fa6e2f139e7ed294aa37f9d2c52e734f0fa8019ca08d6c0ad3899ac02eb71c5; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.4d57fd5c625b9db98aff20a5814dfe80.review.md=338fef0a1bfa0971f2e2aad9fd84137269d22e051a074ba56bbc3fea0e78367d; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.326c720625adec9ddbbfb36e8b59c87b.review.md=f7bd9bc5bbd22904d52e098c7ba681ea48f19ebfd161e51f7c60cc607bdf51ba; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.65552292250046938ce3d40f602f68d2.review.md=b2c7ee72b9e72c9f5aa1f61fe1e93b3a833ff2c78127b95292cf6138f255a05d; .aidlc-engine/reviews/nfr-design/units/u1-foundation/316a21dcdcfda885/1.f5f3e442fafd765f4e31765f4d09416f.review.md=6e6ffe94590e3115d886cb37353f424577919d553488add6169168ca27b39167; .aidlc-engine/reviews/nfr-design/units/u1-foundation/316a21dcdcfda885/1.eb17ea04fd0229d4d31f468940dfadde.review.md=7351c05ed84d35567b41800898117b605342c1bf0e5c7c9bef2b08d1519f81fc; .aidlc-engine/reviews/code-generation/units/u3-mind/316a21dcdcfda885/1.b79dfe2e0f5eb4d492655594ac989beb.review.md=45fdfc8bd3731e44fc3ed614c18c2a98f867112ecc43dca77e3ecb44a8531658; .aidlc-engine/reviews/functional-design/units/u4-shop/316a21dcdcfda885/1.afea5d01ce00da7aade6854454b65d6d.review.md=6fba11bdacdfcf2f988a3e28407c4a087e4b5871464b3867410737016e9d441d; .aidlc-engine/reviews/code-generation/units/u4-shop/316a21dcdcfda885/1.44954abe8f08b23d1f8832fbdab1f64d.review.md=d33a55b6f71b0ede04f56e04197e4c53745d36e549d9c71f30b8772ad623ba45; .aidlc-engine/reviews/code-generation/units/u4-shop/316a21dcdcfda885/1.87c261b31b814e6303e3094e90a5a8f9.review.md=d978ceb843d3304c801d2b559905e5e0d7aeb3d7066ff0de8798163dcc56538e; .aidlc-engine/reviews/code-generation/units/u5-face/316a21dcdcfda885/1.3d17cd175c85abff458160e93ecfc1a9.review.md=24e6b3f9f48bb2cf9ed947d8cef997b2dd80d3d55012bdd1bd9ccdd041009a03; .aidlc-engine/reviews/units-generation/stage/cba1bd0a29fff7b8/2.2fb7391679801308097a5c6fa3047da9.review.md=c5cdc8af9f5e810e31bbf853636d5f26eb1f69e13f23cc90997e11da660efae3; .aidlc-engine/reviews/infrastructure-design/units/u2-runtime/4ded2848e6ff7b5f/1.3e6dfc5be283de90fd07802c556fb25b.review.md=absent
 
 ---
+
+## Artifact Created
+**Timestamp**: 2026-12-14T11:57:20Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/reviews/infrastructure-design/units/u2-runtime/4ded2848e6ff7b5f/1.3e6dfc5be283de90fd07802c556fb25b.review.md
+**Context**: .aidlc-engine > reviews > infrastructure-design > units > u2-runtime > 4ded2848e6ff7b5f > 1.3e6dfc5be283de90fd07802c556fb25b.review.md
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T11:58:26Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: infrastructure-design
+**Unit**: u2-runtime
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/reviews/infrastructure-design/units/u2-runtime/4ded2848e6ff7b5f/1.3e6dfc5be283de90fd07802c556fb25b.review.md
+**Recorded**: absent
+**Current**: 28ae31407d88f0b9669c2df7e1b2644c7a9b3860b8d832a589b80bb0bc0326c2
+**Details**: The review file for Infrastructure Design (u2-runtime) was edited after the reviewer finished.
+
+---
+
+## Review Completed
+**Timestamp**: 2026-12-14T11:58:26Z
+**Event**: REVIEW_COMPLETED
+**Stage**: infrastructure-design
+**Reviewer**: aidlc-architecture-reviewer-agent
+**Unit**: u2-runtime
+**Iteration**: 1
+**Verdict**: READY
+**Review Edited After Reviewer**: yes
+**Review Verdict Dictated**: yes
+**Request Fingerprint**: sha256:5c511c53e364063d27fdbfdaedcda7ce48a009dacdd4aa64bf58b5747ce427de
+**Artifact Fingerprint**: sha256:5c511c53e364063d27fdbfdaedcda7ce48a009dacdd4aa64bf58b5747ce427de
+**Request Id**: review:3e6dfc5be283de90fd07802c556fb25b
+**Review Record**: .aidlc-engine/reviews/infrastructure-design/units/u2-runtime/4ded2848e6ff7b5f/1.json
+**Review Record Digest**: sha256:953a6d84a59de55df55d6b545ce1a30e17762df4e28728543a57ab63b41639a7
+
+---
+
+## Unit Started
+**Timestamp**: 2026-12-14T11:58:45Z
+**Event**: UNIT_STARTED
+**Stage**: infrastructure-design
+**Unit**: u2-runtime
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Unit Completed
+**Timestamp**: 2026-12-14T11:59:00Z
+**Event**: UNIT_COMPLETED
+**Stage**: infrastructure-design
+**Unit**: u2-runtime
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-14T12:00:02Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/code-generation-plan.md
+**Context**: construction > u2-runtime > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-14T12:00:22Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/unit-test-instructions.md
+**Context**: construction > u2-runtime > code-generation > unit-test-instructions.md
+
+---
+
+## Question Asked
+**Timestamp**: 2026-12-14T12:00:47Z
+**Event**: QUESTION_ASKED
+**Question Id**: 1eeedf42
+**Question Type**: plan-approval
+**Question Chat**: ses_da46e606affe6a11VzqR7xxyRZ
+**Question Shows**: sha256:8c9886194273e8041abdfb45b43ae9c3063ecbccfe3d2258632ff5f61a4efea2
+**Stage**: code-generation
+**Unit**: u2-runtime
+**Ask Id**: 776036f29dbd86870bbe41fcb873fd06
+**Options**: ["Approve Plan","Request Changes","I'll edit the files"]
+**Question Text SHA-256**: 5b0488d3436b563d01934ccb4b281a7ed1729406eb6a051451a545e10e8faeca
+**Questions File**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/code-generation-questions.md
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-14T12:43:51Z
+**Event**: HUMAN_TURN
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Origin**: person
+**Source**: typed
+**Message Id**: 5cd9f4f7
+**Open Questions**: cb386885, 1eeedf42
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/code-generation-questions.md","entries":{"Plan Approval":"a647c7a17afa534f"}}
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-14T12:44:18Z
+**Event**: QUESTION_ANSWERED
+**Stage**: code-generation
+**Details**: Request Changes
+**Checkpoint**: plan-approval
+**Plan Target**: unit:u2-runtime
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Asked By**: engine
+**User Input**: settlement replay has no persisted result; release-correction contradicts the reservation state model; an open money exception must hold the shared portfolio cap; reconciliation needs one age rule; reserve idempotency SQL, the sum(spent) invariant, media delivery ownership and atomic download limit, quality-score staleness, and header-only credentials must be specified; reviewers must actually re-check every open finding; publish the U2 plan on the branch; correct the Vercel cron facts and the Hobby non-commercial caveat.
+**Person Reply**: Worked for 4m 59s\n\nI found the repository and the `u2-runtime` branch. I would not approve the U2 code plan yet. The current review files still contain unresolved findings marked “New” or “Not re-checked”, despite both second-pass verdicts saying `READY`.\n\nThe most serious issue is that the design’s settle path still cannot reliably return the first settlement result on replay, and the released-operation correction path conflicts with the reservation state model. I’m checking the exact branch state and related implementation-plan evidence before giving you the final decision.\n\n### My decision: 2\. Request Changes — hold U2 code-generation approval.\n\nI inspected the actual `u2-runtime` branch, its commit history, functional design, NFR design, infrastructure files and both second-pass review reports.\n\nThe architecture is heading in the right direction. The atomic two-cap reservation, expiry-once logic and full actual-cost booking are important improvements. But the published design still has unresolved money-accounting and state-machine problems.\n\n### 1\. Critical: settlement replay has no defined stored result\n\nIn [`reliability-design.md`](https://github.com/SriAkhilSJ/AI-Entrepener-/blob/u2-runtime/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/reliability-design.md?utm_source=chatgpt.com), the settlement algorithm updates `settled_at`, then says:\n\n```sql\nif r is null: return the stored settlement\n```\n\nBut the reservation update does not persist `actualMinor` or the complete settlement result. The entity model also does not define a dedicated settlement record.\n\nThis creates three different cases that currently collapse into one:\n\n* Already settled: return the original result.\n\n* Released: reject or follow an explicitly defined correction process.\n\n* Unknown `operationRef`: return an error.\n\nRequired: persist the actual amount, provider reference and settlement outcome atomically. Alternatively, create an immutable Settlement record keyed by reservation ID. Make replay return that exact record.\n\n### 2\. Major: the released-operation correction path contradicts itself\n\nThe functional specification says reconciliation can reopen a released operation if the provider later confirms a charge.\n\nHowever:\n\n* The reservation entity says `settledAt` and `releasedAt` are mutually exclusive and set once.\n\n* The state machine treats release as terminal.\n\n* An edge-case statement says a settle after release is refused because the operation is closed.\n\nThese cannot all be true. See the [functional specification](https://github.com/SriAkhilSJ/AI-Entrepener-/blob/u2-runtime/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md?utm_source=chatgpt.com) and [entities](https://github.com/SriAkhilSJ/AI-Entrepener-/blob/u2-runtime/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/entities.md?utm_source=chatgpt.com).\n\nRequired: define one auditable correction model, including how the original release is preserved, how the actual charge is recorded, and how concurrent settlement/reconciliation is prevented from double-booking.\n\n### 3\. Major: unresolved money exceptions can affect the whole portfolio\n\nThe design blocks new reservations for the affected project when a `MoneyException` is open.\n\nBut the ₹500 lifetime cap is shared across all projects. An unknown provider charge can therefore affect the portfolio even when the other projects are healthy.\n\nRequired: keep a conservative hold against the portfolio cap for unresolved exposure, or pause portfolio-wide reservations until the amount is resolved. Define the amount held and how it is released or settled.\n\n### 4\. Major: reconciliation needs one consistent age rule\n\nThe functional specification uses the capability window plus ten minutes. The NFR reliability and scalability designs do not consistently define that threshold or the exact handling of the reservation during reconciliation.\n\nThe current reviewer also left this issue unresolved.\n\nRequired: define one eligibility rule using the capability timeout, permitted retry window and grace period. Test that:\n\n* A still-running provider call is not closed prematurely.\n\n* A crashed call is reconciled.\n\n* A released operation is revisited.\n\n* An unreadable usage record becomes an exception, never an assumed zero.\n\n### 5\. Other unresolved design requirements\n\n| Area                | What still needs to be specified                                                                                                                                                 |\n| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n| Reserve idempotency | The same operationRef must not increment the reservation twice, including concurrent requests. Define the SQL conflict/replay path.                                              |\n| Money invariant     | sum(spent) currently sums both portfolio and project-day rows, double-counting each settlement. Check portfolio spend against settled actuals, and project/day spend separately. |\n| Media delivery      | Verify project ownership when creating a delivery grant; enforce the download limit through an atomic conditional update.                                                        |\n| Provider quality    | Define qualityTarget, cold-start behavior and a maximum age for quality scores. Stale scores must not silently determine provider selection.                                     |\n| Credential security | Explicitly require provider credentials to travel in headers, never URLs or query strings; test transport exceptions and stack traces for leaks.                                 |\n\nThese are visible in the [functional second review](https://github.com/SriAkhilSJ/AI-Entrepener-/blob/u2-runtime/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/reviews/review-02.md?utm_source=chatgpt.com) and [NFR second review](https://github.com/SriAkhilSJ/AI-Entrepener-/blob/u2-runtime/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/reviews/review-02.md?utm_source=chatgpt.com).\n\n### 6\. The reviewer verdicts need reconciliation\n\nBoth second-pass files say `READY`, but their findings tables still contain unresolved `New` entries and explicit `Not re-checked` notes.\n\nThat includes settlement replay, reconciliation bounds, reserve idempotency and several functional requirements.\n\nA READY label should mean the findings were actually checked and resolved—not simply that the main algorithm looks better. Require a genuine follow-up pass over every remaining finding.\n\n### GitHub verification\n\nRepository\n\nFound\n\n[SriAkhilSJ/AI-Entrepener-](https://github.com/SriAkhilSJ/AI-Entrepener-?utm_source=chatgpt.com)\n\n| GitHub check              | Observed result               |\n| ------------------------- | ----------------------------- |\n| u1-foundation             | Exists                        |\n| u2-runtime                | Exists                        |\n| U2 history                | Two commits ahead of U1       |\n| U2 implementation changes | None in the compared commits  |\n| U2 code-generation plan   | Not present on the branch     |\n| Pull requests             | None found                    |\n| U2 Actions runs           | None found                    |\n| U2 commit status          | Pending; zero reported checks |\n\nThe branch currently contains design and planning documents, not the U2 implementation. I could not independently verify the claimed 70-test code plan because the U2 code-generation plan is not in the published tree. The [U2 branch](https://github.com/SriAkhilSJ/AI-Entrepener-/tree/u2-runtime?utm_source=chatgpt.com) and [commit history](https://github.com/SriAkhilSJ/AI-E
+**Message Id**: 5cd9f4f7
+**Unit**: u2-runtime
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:44:29Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:44:30Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/entities.md
+**Context**: construction > u2-runtime > functional-design > entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:44:44Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:44:46Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/entities.md
+**Context**: construction > u2-runtime > functional-design > entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:44:53Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:44:55Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/entities.md
+**Context**: construction > u2-runtime > functional-design > entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:45:04Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:45:06Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/entities.md
+**Context**: construction > u2-runtime > functional-design > entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:45:14Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:45:16Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/rules.md
+**Context**: construction > u2-runtime > functional-design > rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:45:24Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:45:26Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/rules.md
+**Context**: construction > u2-runtime > functional-design > rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:45:34Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:45:36Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/rules.md
+**Context**: construction > u2-runtime > functional-design > rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:46:06Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:46:07Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/rules.md
+**Context**: construction > u2-runtime > functional-design > rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:46:15Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:46:17Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/rules.md
+**Context**: construction > u2-runtime > functional-design > rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:46:26Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:46:27Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/rules.md
+**Context**: construction > u2-runtime > functional-design > rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:46:37Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:46:38Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md
+**Context**: construction > u2-runtime > functional-design > functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:46:46Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:46:48Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md
+**Context**: construction > u2-runtime > functional-design > functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:46:58Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\nfr-design\reliability-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:46:59Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/reliability-design.md
+**Context**: construction > u2-runtime > nfr-design > reliability-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:47:08Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\nfr-design\reliability-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:47:09Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/reliability-design.md
+**Context**: construction > u2-runtime > nfr-design > reliability-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:47:18Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\nfr-design\reliability-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:47:19Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/reliability-design.md
+**Context**: construction > u2-runtime > nfr-design > reliability-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:47:27Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\nfr-design\security-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:47:29Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/security-design.md
+**Context**: construction > u2-runtime > nfr-design > security-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:47:37Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: infrastructure-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\infrastructure-design\infrastructure-specification.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:47:39Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/infrastructure-design/infrastructure-specification.md
+**Context**: construction > u2-runtime > infrastructure-design > infrastructure-specification.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:47:47Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\nfr-design\security-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:47:48Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/security-design.md
+**Context**: construction > u2-runtime > nfr-design > security-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:48:00Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/code-generation-plan.md
+**Context**: construction > u2-runtime > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:48:10Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/code-generation-plan.md
+**Context**: construction > u2-runtime > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:48:23Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/code-generation-plan.md
+**Context**: construction > u2-runtime > code-generation > code-generation-plan.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T12:48:32Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u2-runtime\functional-design\traceability.json
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T12:48:34Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/traceability.json
+**Context**: construction > u2-runtime > functional-design > traceability.json
+
+---

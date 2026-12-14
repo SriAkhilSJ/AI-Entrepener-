@@ -42,6 +42,10 @@ entities:
       - {name: score, type: number, required: true, min: 0, max: 1}
       - {name: basis, type: string, required: true}
       - {name: evaluatedAt, type: timestamp, required: true}
+      - {name: expiresAt, type: timestamp, required: true}
+    constraints:
+      - "a score older than 30 days is stale: treated as unknown, so selection falls back to the configured order (cold-start behaviour), never to a stale winner"
+      - "basis names the sampled tasks and who judged them (owner or independent evaluator)"
 
   - name: CostEstimate
     description: The pre-call estimate that becomes the reservation.
@@ -81,7 +85,38 @@ entities:
     constraints:
       - "expiry, settle and release adjust exactly the two rows named in drawnPortfolioRow and drawnProjectDay"
       - "expiredAt is set once by the sweep; a later settle adds spend only and never returns the hold again"
-      - "settledAt and releasedAt are mutually exclusive and set once"
+      - "an open reservation may close as settled or released; a released reservation may later close as settled when the provider confirms a charge (a correction), which sets settledAt and leaves releasedAt as the history of the wrong release"
+
+  - name: Settlement
+    description: The immutable record of one settle. The source of truth for what a call cost.
+    attributes:
+      - {name: settlementId, type: identifier, required: true, unique: true}
+      - {name: reservationId, type: identifier, required: true, unique: true}
+      - {name: operationRef, type: string, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: actualMinor, type: integer, required: true, min: 0}
+      - {name: overageMinor, type: integer, required: true, min: 0, default: 0}
+      - {name: hardLimitBreached, type: boolean, required: true, default: false}
+      - {name: lateSettlement, type: boolean, required: true, default: false}
+      - {name: correctsRelease, type: boolean, required: true, default: false}
+      - {name: providerRef, type: string, required: true}
+      - {name: settledAt, type: timestamp, required: true}
+    constraints:
+      - "unique on reservationId and on operationRef: one settlement per reservation"
+      - "written in the same transaction as the cap update; never updated"
+      - "a replay reads this row and returns it; it never recomputes or re-books"
+
+  - name: OpsHold
+    description: The conservative amount held against both caps while a money exception is open.
+    attributes:
+      - {name: holdId, type: identifier, required: true, unique: true}
+      - {name: exceptionId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: heldMinor, type: integer, required: true, min: 0}
+      - {name: openedAt, type: timestamp, required: true}
+      - {name: releasedAt, type: timestamp, required: false}
+    constraints:
+      - "heldMinor is the reservation amount, or the estimate when the reservation already expired; it is returned only when the exception is resolved"
 
   - name: OverCapAuthorization
     description: The owner's permission for exactly one named operation beyond a cap.
@@ -116,7 +151,7 @@ entities:
       - {name: resolvedAt, type: timestamp, required: false}
       - {name: ownerNote, type: string, required: false}
     constraints:
-      - "an open exception blocks new reservations for its project"
+      - "an open exception blocks new reservations for its project and places an OpsHold against the portfolio cap too"
       - "it is never closed by assuming zero cost"
 
   - name: MediaObject
@@ -145,6 +180,9 @@ entities:
       - {name: expiresAt, type: timestamp, required: true}
       - {name: maxDownloads, type: integer, required: true, min: 1}
       - {name: downloads, type: integer, required: true, default: 0}
+    constraints:
+      - "created only after requireOwnedProject confirms the media belongs to the session's project"
+      - "the download count increments with `UPDATE … SET downloads = downloads + 1 WHERE id = $ AND downloads < max_downloads AND expires_at > now() RETURNING …`; a zero-row update is the refusal, so two concurrent readers cannot both take the last download"
 ```
 
 ## Summary

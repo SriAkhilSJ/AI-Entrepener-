@@ -22,6 +22,11 @@ transaction:
           RETURNING scope
   if rows != 2: ROLLBACK → CAP_REACHED
   INSERT reservation(... drawn_portfolio_row, drawn_project_day ...)
+       ON CONFLICT (operation_ref) DO NOTHING
+       RETURNING *
+  if no row inserted:                                   -- a concurrent reserve won the race
+      ROLLBACK (the cap updates in this transaction are undone)
+      return the existing reservation for :ref
   COMMIT
 ```
 
@@ -33,23 +38,34 @@ The two upserts are why the first reserve of a new project-day works: no row exi
 
 ```
 transaction:
-  r = UPDATE reservation SET settled_at=now()
-        WHERE operation_ref=:ref AND settled_at IS NULL AND released_at IS NULL
-        RETURNING *
-  if r is null: return the stored settlement (idempotent replay)
-  if r.expired_at IS NULL:
-      UPDATE cap_state SET reserved_minor = reserved_minor - r.reserved_minor,
-                           spent_minor    = spent_minor + :actual
+  if a Settlement exists for :ref: return it            -- replay, however it arrives
+
+  r = SELECT * FROM reservation WHERE operation_ref=:ref FOR UPDATE
+  if r is null: return UnknownOperation
+
+  if r.released_at IS NOT NULL:                          -- correction of a wrong release
+      correctsRelease = true
+  if r.expired_at IS NULL AND r.released_at IS NULL:
+      UPDATE cap_state SET reserved_minor = reserved_minor - r.reserved_minor
        WHERE id IN (r.drawn_portfolio_row, r.drawn_project_day)
-  else:
-      -- expiry already returned the hold; only the spend is new
-      UPDATE cap_state SET spent_minor = spent_minor + :actual
-       WHERE id IN (r.drawn_portfolio_row, r.drawn_project_day)
-  if :actual > r.reserved_minor: audit OVERAGE; if > 1.5x: audit HARD_LIMIT_BREACH; pause project
+  UPDATE cap_state SET spent_minor = spent_minor + :actual
+   WHERE id IN (r.drawn_portfolio_row, r.drawn_project_day)
+  INSERT settlement(reservation_id, operation_ref, actual, overage, late, corrects_release, provider_ref)
+  UPDATE reservation SET settled_at=now()
+  UPDATE operation  SET state='settled'
+  if :actual > r.reserved_minor: audit OVERAGE; if > 1.5x: HARD_LIMIT_BREACH; pause project
   COMMIT
 ```
 
-A second settle cannot book; it returns the first result. `reserved_minor` never goes below zero, because the subtraction happens only while the hold is still on the row.
+The Settlement row is written in the same transaction as the cap update, so a replay — by the hub, a retry, or reconciliation — returns exactly what was booked the first time. There is no recomputation.
+
+## Released, settled, corrected
+
+A release is a statement that no charge happened; it is not infallible. When the provider later confirms one, the correction path books the actual and records `correctsRelease` in the Settlement, leaving `releasedAt` as the history. The `FOR UPDATE` on the reservation serialises a correction against a concurrent settle, and the Settlement's unique keys make a second booking impossible.
+
+## Open exceptions and the portfolio (NFR4.3)
+
+An unreadable cost is not project-local: the ₹500 lifetime cap is shared. An open exception therefore places an `OpsHold` equal to the reservation (or the estimate when the hold already expired) against **both** the project and the portfolio caps, so no other project can spend money that may already be gone. Resolving the exception settles the actual and releases the hold; the hold is never released on assumption.
 
 ## Release and exceptions (NFR4.3)
 
@@ -68,10 +84,16 @@ A second settle cannot book; it returns the first result. `reserved_minor` never
 
 ## Invariants the tests assert
 
-1. `sum(spent) == sum(settled actuals)` after any sequence.
-2. A reservation can be settled at most once.
+1. **Portfolio spend** equals the sum of settled actuals (`sum(spent) on the portfolio row == sum(settlement.actual)`); project-day spend equals the sum of that day's settled actuals. The two are never added together — the portfolio row already includes every project.
+2. A reservation has at most one Settlement.
 3. An open reservation's amount is never counted as spent.
 4. Two racing reserves never exceed either cap.
 5. Every dispatched operation ends settled, released-with-proof, or exception.
-6. **Portfolio cap with day room left:** a reserve that would cross the ₹500 lifetime limit while the ₹10 day still has room returns `CAP_REACHED` — the parenthesised predicate is what makes this true.
-7. **Expiry then late settle:** the hold is returned once, `reserved_minor` never goes below zero, and `sum(spent)` equals the settled actuals.
+6. **Portfolio cap with day room left:** a reserve that would cross the ₹500 lifetime limit while the ₹10 day still has room returns `CAP_REACHED`.
+7. **Expiry then late settle:** the hold is returned once, `reserved_minor` never goes below zero, and the portfolio spend still equals the settled actuals.
+8. **Open exception:** an OpsHold reduces the portfolio's available room, so a healthy project cannot spend the possibly-gone money.
+9. **Correction:** a released operation later charged produces one Settlement with `correctsRelease`, and no double booking.
+
+## Reconciliation eligibility (one constant)
+
+`revisableAt = dispatchedAt + capabilityTimeout × (maxAttempts + 1) + 10 minutes`. The sweep, the reliability tests and the scalability batch all use this expression; a call inside its window is never closed early. Released operations are revisited for 24 hours.

@@ -48,12 +48,12 @@ rules:
     source: FR3.3
 
   - id: BR2.6
-    statement: Settlement always books the actual charge, exactly once.
+    statement: Settlement always books the actual charge, exactly once, and is recorded.
     category: calculation
-    applies_to: Reservation, CapState, Operation
+    applies_to: Reservation, CapState, Settlement, Operation
     trigger: settle
-    logic: IF the provider reported an amount AND the operation is still open THEN book it in full, increase spent, decrease reserved; never truncate or refuse; return overageMinor and hardLimitBreached. IF the operation is already settled THEN return the first result unchanged and book nothing, so a retried settle cannot double-book
-    violation: a charge is never left unrecorded, and never recorded twice
+    logic: IF the provider reported an amount THEN, in one transaction, book the spend against the recorded rows, write an immutable Settlement (actual, overage, lateSettlement, providerRef) and mark the operation settled. IF a Settlement already exists for that reservation THEN return it unchanged and book nothing. IF the reservation was released and the provider now confirms a charge THEN write a Settlement with correctsRelease = true, book the spend, and keep releasedAt as the history of the wrong release
+    violation: a charge is never left unrecorded, never recorded twice, and never silently un-corrected
     source: FR8.2
 
   - id: BR2.7
@@ -70,7 +70,7 @@ rules:
     category: policy
     applies_to: Operation, MoneyException
     trigger: a failed call, or reconciliation
-    logic: IF the HTTP connection never opened (a definitive pre-send failure) OR the provider confirms no charge THEN release, idempotently on operationRef — a second release changes nothing; IF a usage record exists THEN settle it; ELSE open MONEY_EXCEPTION and block new reservations for the project until the owner resolves it. Reconciliation revisits operations that are `dispatched`, and any released in the last 24 hours, so a premature release is corrected
+    logic: IF the HTTP connection never opened (a definitive pre-send failure) OR the provider confirms no charge THEN release, idempotently on operationRef — a second release changes nothing; IF a usage record exists THEN settle it; ELSE open MONEY_EXCEPTION, place an OpsHold for the reserved (or estimated) amount against **both** the project and the portfolio caps, and block new reservations for the project until the owner resolves it. A released operation that later proves charged is corrected through BR2.6's correction path. Reconciliation revisits operations that are `dispatched`, and any released in the last 24 hours, so a premature release is corrected
     violation: releasing without proof is refused
     source: FR8.2
 
@@ -106,7 +106,7 @@ rules:
     category: policy
     applies_to: ProviderConfig, QualityEvaluation
     trigger: provider selection
-    logic: IF a cheaper provider's measured score is equal or higher THEN it may be used; ELSE select the highest score in the configured order; a downgrade requires a quality_override approval
+    logic: IF qualityTarget is best THEN consider the full configured order; IF good THEN the first provider whose score is at least 0.7. A score older than 30 days is stale and treated as unknown, so that provider falls back to its configured position rather than winning on an old number. Among providers whose score equals the best available, take the cheapest that fits the ceiling; IF the best exceeds the ceiling THEN return QUALITY_BELOW_TARGET rather than choosing a lower scorer; a downgrade requires a quality_override approval
     violation: the hub returns QUALITY_OVERRIDE_REQUIRED rather than degrading
     source: FR3.5
 
@@ -127,6 +127,15 @@ rules:
     logic: IF a media read names another project THEN NotFound; a delivery link expires after 7 days or 5 downloads
     violation: no cross-project read and no unbounded link
     source: FR7.5
+
+  - id: BR2.15
+    statement: Two concurrent reserves for one operationRef create one reservation.
+    category: constraint
+    applies_to: Reservation
+    trigger: concurrent reserve on the same operationRef
+    logic: INSERT the reservation with ON CONFLICT (operation_ref) DO NOTHING, then SELECT ... FOR UPDATE the row and decide from it; only the inserting transaction increases the caps, the other returns the existing row
+    violation: the cap totals never move twice for one operation
+    source: FR3.3
 ```
 
 ## Summary
@@ -147,3 +156,4 @@ rules:
 | BR2.12 | Quality first; no silent downgrade | FR3.5 |
 | BR2.13 | Provider recorded every time | FR3.6 |
 | BR2.14 | Media is project-scoped; links expire | FR7.5 |
+| BR2.15 | One reservation per operationRef, even under a race | FR3.3 |
