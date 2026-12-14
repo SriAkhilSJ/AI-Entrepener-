@@ -1,0 +1,29 @@
+{
+  "stage": "functional-design",
+  "unit": "u3-brain",
+  "upstream_ids": [
+    "AC1.1.1", "AC1.1.2", "AC1.1.3", "AC1.1.4", "AC1.1.5",
+    "AC4.1.1", "AC4.1.2", "AC4.1.3", "AC4.1.4",
+    "AC6.1.1", "AC6.1.2", "AC6.1.3", "AC6.1.4"
+  ],
+  "coverage": [
+    {"id": "AC1.1.1", "status": "OK", "target": "BR3.1"},
+    {"id": "AC1.1.2", "status": "N/A", "target": "reading the connected account's posts is built in u5-instagram"},
+    {"id": "AC1.1.3", "status": "N/A", "target": "the business model fields are built in u1-foundation and shown by u8-console"},
+    {"id": "AC1.1.4", "status": "OK", "target": "BR3.9"},
+    {"id": "AC1.1.5", "status": "N/A", "target": "business-model history is kept in u1-foundation"},
+    {"id": "AC4.1.1", "status": "OK", "target": "BR3.6"},
+    {"id": "AC4.1.2", "status": "OK", "target": "BR3.6"},
+    {"id": "AC4.1.3", "status": "OK", "target": "BR3.6"},
+    {"id": "AC4.1.4", "status": "OK", "target": "BR3.8"},
+    {"id": "AC6.1.1", "status": "OK", "target": "BR3.2"},
+    {"id": "AC6.1.2", "status": "OK", "target": "BR3.1"},
+    {"id": "AC6.1.3", "status": "OK", "target": "BR3.3"},
+    {"id": "AC6.1.4", "status": "OK", "target": "BR3.5"}
+  ],
+  "reverse": [
+    {"id": "BR3.4", "status": "OK", "target": "FR4.4 search provider interface clause"},
+    {"id": "BR3.7", "status": "OK", "target": "FR2.4 not-measured clause"},
+    {"id": "BR3.10", "status": "OK", "target": "FR2.2 expected-before-actual clause"}
+  ]
+}
