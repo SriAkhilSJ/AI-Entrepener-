@@ -54216,3 +54216,355 @@
 **Context**: construction > u3-brain > code-generation > unit-test-instructions.md
 
 ---
+
+## Question Asked
+**Timestamp**: 2026-12-14T21:05:53Z
+**Event**: QUESTION_ASKED
+**Question Id**: 2838785b
+**Question Type**: plan-approval
+**Question Chat**: ses_da46e606affe6a11VzqR7xxyRZ
+**Question Shows**: sha256:62278e2bc6eb8167c0220fcb2d6c472646533aded83cd753a2bea532090d61a9
+**Stage**: code-generation
+**Unit**: u3-brain
+**Ask Id**: 056dab251555c9b4f438e90157212e0f
+**Options**: ["Approve Plan","Request Changes","I'll edit the files"]
+**Question Text SHA-256**: b13e88bbfe3321ac94822c9fe81892d5177ea331e3271706a02a3ab50c6b1a28
+**Questions File**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-questions.md
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-14T21:08:42Z
+**Event**: HUMAN_TURN
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Origin**: person
+**Source**: typed
+**Message Id**: cd5347f3
+**Open Questions**: cb386885, 2838785b
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-questions.md","entries":{"Plan Approval":"0671745007f6f9ec"}}
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-14T21:10:17Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Guard**: plan-approval-guard
+**Reason**: plan-approval
+**Tool**: Bash
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Stage**: code-generation
+**Unit**: (missing marker)
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-14T21:12:17Z
+**Event**: QUESTION_ANSWERED
+**Stage**: code-generation
+**Details**: Request Changes
+**Checkpoint**: plan-approval
+**Plan Target**: unit:u3-brain
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Asked By**: engine
+**User Input**: define what the report-level provider and model pair represents or preserve all contributing providers and models instead of overwriting with the last provider. Define missingSections and failureReason in entities.md and align the migration and repository contract. Add tests for a multi-provider research run and for an incomplete report persisting its missing sections and reason. Everything else stays as planned. No architecture changes and no scope expansion.
+**Person Reply**: Worked for 23s\n\nI inspected the actual `7642255` commit and the U3 code-generation plan, functional specification, entity definitions, business rules and infrastructure specification.\n\nMy decision: Request Changes — one focused correction before approval.\n\nThe scope is disciplined: U3 uses U2's ProviderHub, keeps niche changes as proposals, and leaves publishing, commerce and screens to later units. The test plan also covers the important grounding, injection, isolation and budget boundaries.\n\nThe issue is research-report persistence and provenance:\n\n* `ResearchReport` has a single `provider` and `model`, but one research run can make up to eight separate search calls. The individual `Source` records already store provider/model. Define what the report-level pair represents, or change it to preserve all contributing providers/models. Don't silently overwrite it with whichever provider ran last.\n\n* The functional spec requires an `Incomplete` report to identify missing sections and explain the failure. The code plan includes `missing_sections`, but `entities.md` does not define that field or a failure-reason field. Align the entity definition, migration and repository contract.\n\nAdd tests for a multi-provider research run and for an incomplete report persisting its missing sections and reason.\n\nEverything else can stay as planned. No architecture changes and no scope expansion.\n\n[Inspect U3 code-generation plan](https://github.com/SriAkhilSJ/AI-Entrepener-/commit/7642255f728ab83a9bdb16c9c3590a9a189d4448?utm_source=chatgpt.com).
+**Message Id**: cd5347f3
+**Unit**: u3-brain
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:12Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\functional-design\entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:12Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\functional-design\entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:12Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\functional-design\entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:13Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/entities.md
+**Context**: construction > u3-brain > functional-design > entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:13Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/entities.md
+**Context**: construction > u3-brain > functional-design > entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:13Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/entities.md
+**Context**: construction > u3-brain > functional-design > entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:29Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\functional-design\functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:29Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\functional-design\rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:29Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\functional-design\functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:29Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\functional-design\functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:29Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\functional-design\rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/functional-spec.md
+**Context**: construction > u3-brain > functional-design > functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/rules.md
+**Context**: construction > u3-brain > functional-design > rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/functional-spec.md
+**Context**: construction > u3-brain > functional-design > functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/rules.md
+**Context**: construction > u3-brain > functional-design > rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/functional-spec.md
+**Context**: construction > u3-brain > functional-design > functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:42Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: nfr-requirements
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\nfr-requirements\reliability-requirements.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:42Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\nfr-design\reliability-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-14T21:13:42Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u3-brain\nfr-design\reliability-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:44Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/nfr-requirements/reliability-requirements.md
+**Context**: construction > u3-brain > nfr-requirements > reliability-requirements.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:44Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/nfr-design/reliability-design.md
+**Context**: construction > u3-brain > nfr-design > reliability-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:13:44Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/nfr-design/reliability-design.md
+**Context**: construction > u3-brain > nfr-design > reliability-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:14:14Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md
+**Context**: construction > u3-brain > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:14:14Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/unit-test-instructions.md
+**Context**: construction > u3-brain > code-generation > unit-test-instructions.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:14:14Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md
+**Context**: construction > u3-brain > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:14:14Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md
+**Context**: construction > u3-brain > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:14:15Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md
+**Context**: construction > u3-brain > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-14T21:14:15Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/code-generation/code-generation-plan.md
+**Context**: construction > u3-brain > code-generation > code-generation-plan.md
+
+---

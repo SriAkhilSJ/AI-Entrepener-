@@ -16,7 +16,7 @@ rules:
     category: constraint
     applies_to: ResearchReport
     trigger: a research run for a niche
-    logic: IF any of the five sections is empty THEN the report is marked incomplete and the run reports what was missing rather than filling it
+    logic: IF any of the five sections is empty or the run stops early with a section unfilled THEN the report is marked Incomplete with missingSections listing every empty section and a non-empty failureReason explaining why the run could not complete (for example empty sections after the search plan, search budget exhausted, or provider unavailable); the run reports what was missing rather than filling it; a Complete or StrategyReady report has missingSections [] and failureReason null
     violation: an incomplete report is never used for a strategy
     source: FR4.1
 
@@ -34,7 +34,7 @@ rules:
     category: policy
     applies_to: ResearchDesk, Brain
     trigger: a research query, strategy generation or answer generation
-    logic: IF a call is needed THEN call ProviderHub.complete with capability search or reasoning and an operationRef; the hub owns provider selection, the reservation and any ordered fallback; if the configured next provider scores lower it is used only under a quality_override; the provider and model the hub returns are stored on the Source, the report and the DecisionRecord
+    logic: IF a call is needed THEN call ProviderHub.complete with capability search or reasoning and an operationRef; the hub owns provider selection, the reservation and any ordered fallback; if the configured next provider scores lower it is used only under a quality_override; the provider and model the hub returns are stored on each Source for the call that fetched it and on the DecisionRecord; on the ResearchReport, provider and model are the pair from the first successful search call, set once and never overwritten, and contributors records every distinct provider and model pair the run used with its search count in first-use order
     violation: no search or model call bypasses the hub, and no unrecorded provider answers
     source: FR4.4
 

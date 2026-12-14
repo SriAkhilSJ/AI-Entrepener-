@@ -4,13 +4,14 @@
 
 - Builds: sourced research (five sections, unsourced claims dropped), strategy with alternatives, the C8 creative brief, the Brain's answer path with a deterministic grounding check, and the DecisionRecord with one shaped proposed change.
 - Touches: `src/foundation/brain/{researchDesk,searchPlan,sourceGuard,strategyMaker,brainAsk,grounding,decisionStore,brainRepo}`, `src/app/api/brain`, `drizzle/0008_u3_brain.sql`, `tests/brain`.
-- Tests: about 55 — grounding (numbers, sources, ranges, hypothesis labels, refusal), untrusted-source injection, SSRF no-fetch, not-measured and failure paths, search budget, incomplete research, one-proposal constraint, no niche write path, provider evidence.
+- Tests: about 58 — grounding (numbers, sources, ranges, hypothesis labels, refusal), untrusted-source injection, SSRF no-fetch, not-measured and failure paths, search budget, incomplete research with persisted missing sections and reason, multi-provider provenance, one-proposal constraint, no niche write path, provider evidence.
 - **No screens, no publishing, no money code.** Every search/model call goes through U2's `ProviderHub.complete`; metrics only through `MetricsPort`.
 
 ## Step 1 — Data model
 
-- [ ] `drizzle/0008_u3_brain.sql`: research_report (with status, provider, model, missing_sections), opportunity, affiliate_candidate (nullable terms + missing_notes), source (report_id, claim_key, provider, model), strategy (report_id, offer jsonb, alternatives jsonb, sources jsonb), creative_brief, decision_record (state, strategy_id, provider, model, proposed_change jsonb); indexes (project_id, created_at desc), (project_id, report_id)
+- [ ] `drizzle/0008_u3_brain.sql`: research_report (status; provider and model nullable, set together only from the first successful search call; contributors jsonb not null default '[]'; missing_sections jsonb not null default '[]'; failure_reason text nullable; CHECK constraints that an Incomplete report has at least one missing_sections entry and a non-empty failure_reason, that a Running, Complete or StrategyReady report has missing_sections [] and failure_reason null, and that missing_sections holds only problems, demand, competitors, trends, gaps), opportunity, affiliate_candidate (nullable terms + missing_notes), source (report_id, claim_key, provider, model), strategy (report_id, offer jsonb, alternatives jsonb, sources jsonb), creative_brief, decision_record (state, strategy_id, provider, model, proposed_change jsonb); indexes (project_id, created_at desc), (project_id, report_id)
 - [ ] schema + `clearBrainTables` in tests/setup.ts
+- [ ] Repository contract in `src/foundation/brain/brainRepo.ts`: `createReport` inserts Running with provider/model null, contributors [], missingSections [], failureReason null; `recordSearchCall` upserts the call's provider/model into contributors in first-use order incrementing searches and sets provider/model only from the first successful call, refusing any later overwrite; `finishReport` writes Complete or Incomplete and refuses an Incomplete report with empty missingSections or a blank failureReason; reads return contributors, missingSections and failureReason verbatim; no setter exists for provider/model after the first successful call
 
 ## Step 2 — Test runner
 
@@ -29,11 +30,11 @@
 ## Step 5 — Research desk
 
 - [ ] `src/foundation/brain/searchPlan.ts` — five section queries plus at most three follow-ups, total cap 8
-- [ ] `src/foundation/brain/researchDesk.ts` — hub-only search calls with operationRef; builds claims; drops unsourced claims and counts them; Incomplete when a section is empty; stores provider and model on report and sources; reread failure marks `reverified: false`
+- [ ] `src/foundation/brain/researchDesk.ts` — hub-only search calls with operationRef; creates the Running report through brainRepo before the first search; builds claims; drops unsourced claims and counts them; records each call's provider and model on that call's Sources and in report.contributors (count per pair, first-use order); sets report.provider and report.model once from the first successful call and never overwrites them; on completion sets Complete with missingSections [] and failureReason null, or Incomplete when any of the five sections is empty or the budget stops the run, with missingSections listing every empty section and a non-empty failureReason (empty sections after the plan, search budget exhausted, provider unavailable); a run where every search fails ends Incomplete with all five sections missing and the provider failure as reason; reread failure marks `reverified: false`
 
 ## Step 6 — Research tests
 
-- [ ] `tests/brain/research.test.ts` — unsourced claim dropped and audited; empty section gives Incomplete and no strategy; ≤ 8 search calls enforced
+- [ ] `tests/brain/research.test.ts` — unsourced claim dropped and audited; ≤ 8 search calls enforced; multi-provider run (hub stub answers some calls with pair A and later calls with pair B) asserts report.contributors lists both pairs with exact search counts in first-use order, report.provider/model stay pair A and are not overwritten, each Source carries its own call's pair, and reading the report back returns both contributors; incomplete provenance asserts an Incomplete report persists missingSections naming exactly the empty sections and a non-empty failureReason (also when the budget ends the run and when every search fails), reading it back returns both, strategy creation from it is refused, and a Complete report has missingSections [] and failureReason null
 - [ ] `tests/brain/isolation.test.ts` — another project's report is NotFound
 
 ## Step 7 — Strategy and brief
@@ -75,3 +76,71 @@ Content production (U4), publishing (U5), commerce (U6), learning loop (U7) and 
 - [ ] `npx vitest run tests/brain tests/api/u3-brain.test.ts` green on the real transactional database
 - [ ] `npm run typecheck` and `npx eslint` clean on new files
 - [ ] no search or model call outside ProviderHub; no direct table read outside U3's tables; provider/model stored on report, sources and decision
+- [ ] research provenance is preserved: report-level provider/model are the first successful pair and never overwritten, contributors lists every distinct pair with its search count, and an Incomplete report persists missingSections and failureReason
+
+## Testing Contract
+
+```json
+{
+  "version": 1,
+  "methodology": "test-after",
+  "source": "team",
+  "ordering": "Implement each part, then write and run its tests for the important paths before the change is merged.",
+  "scope": "mvp",
+  "test_strategy": "standard",
+  "project_type": "brownfield",
+  "applicable_notes": [
+    {
+      "layer": "org",
+      "text": "We treat tests as a first-class deliverable in every Bolt. The specific\nmethodology (TDD, BDD, ATDD, or classic test-after) is affirmed at\npractices-discovery and recorded in `team.md` under this heading with explicit\n`Methodology` and `Ordering` fields; Code Generation resolves those fields\nindependently from coverage, tooling, and scope notes.\n\nWhen no posture has been affirmed, our default per scope is:\n- **Methodology**: test-after\n- **Ordering**: implement each applicable testable layer, then write and run\n  that layer's tests.\n- `mvp`, `enterprise`, `feature`, `infra` add an 80% line-coverage\n  floor and CI execution before merge.\n- `bugfix`, `security-patch` add a targeted regression for the specific\n  bug/vulnerability and require the existing suite to remain green.\n- `express` uses the Minimal strategy: requirement-driven unit tests (one per\n  requirement, with a happy-path floor per component); existing tests remain\n  green.\n- `poc`, `refactor`, `workshop`, `classic` add no extra new-test floor and require the\n  existing suite to remain green.\n\nThe active `Test Strategy` still applies in every scope and determines test\nvolume/types. Scope floors are additive; they never reduce or replace the\nselected strategy.\n\nBuild and Test verifies defined coverage floors and affirmed quality targets;\nthey may not be weakened to make a step pass.\n\nAffirm a stricter posture in `team.md` if the team commits to one."
+    },
+    {
+      "layer": "team",
+      "text": "- **Methodology**: test-after\n- **Ordering**: Implement each part, then write and run its tests for the important paths before the change is merged.\n- Priority: the approval boundary, the publish step and the money path. Decorative screens do not need tests in version one.\n- Existing tests must stay green when a change lands.\n- Live external calls are never made in tests: the model, Instagram and payment clients all have a stub seam."
+    }
+  ],
+  "obligations": {
+    "strategy": "standard",
+    "strategy_volume": [
+      "Five to eight tests per component.",
+      "Unit tests plus integration tests for key boundaries.",
+      "Add E2E, performance, or security tests when requirements demand them."
+    ],
+    "scope_floor": [
+      "Meet an 80% line-coverage floor.",
+      "Run the selected tests in CI before merge."
+    ],
+    "combination_rule": "Apply every selected-strategy obligation and every scope-floor obligation; neither replaces the other, and a targeted scope regression may add the narrowest necessary test type beyond the strategy default."
+  },
+  "plan_profile": {
+    "methodology": "test-after",
+    "runner_step": "Verify the existing test runner/configuration and record the exact unit-scoped command.",
+    "runner_ready_before_first_test": true,
+    "testable_layers": [
+      "Data model / database behavior",
+      "Repository / data access",
+      "Business logic",
+      "API / endpoint",
+      "Frontend behavior"
+    ],
+    "steps": [
+      "Project structure and production configuration skeleton.",
+      "Verify the existing test runner/configuration and record the exact unit-scoped command.",
+      "Data model / database behavior - implement.",
+      "Data model / database behavior - write and run its tests after implementation.",
+      "Repository / data access - implement.",
+      "Repository / data access - write and run its tests after implementation.",
+      "Business logic - implement.",
+      "Business logic - write and run its tests after implementation.",
+      "API / endpoint - implement.",
+      "API / endpoint - write and run its tests after implementation.",
+      "Frontend behavior - implement.",
+      "Frontend behavior - write and run its tests after implementation.",
+      "Environment/build configuration.",
+      "Documentation and traceability."
+    ]
+  },
+  "input_sha256": "sha256:c3562b9501a0ec83d0f01f726c8042b49ee27c47d4334c88fa02ea1be028b99d",
+  "contract_sha256": "sha256:419b2b9517eb0590962e075ba7f5ff5dc70de099f4c34f5615d4724d84efb709"
+}
+```

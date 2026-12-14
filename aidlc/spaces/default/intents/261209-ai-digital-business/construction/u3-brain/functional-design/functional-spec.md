@@ -8,12 +8,12 @@ Stories implemented here: **US1.1** (the initial research and challenge of a nic
 
 ### W1 — Research a niche
 
-1. A run creates a `ResearchReport` in `Running` and asks ResearchDesk for a niche.
-2. Every search is a `ProviderHub.complete` call with capability `search` and an `operationRef`; the hub selects the provider (configured order, quality rule), reserves and settles. The provider and model it returns are stored on the report and on each `Source` (BR3.4).
+1. A run creates a `ResearchReport` in `Running` with `provider` and `model` null, `contributors` empty, `missingSections` empty and `failureReason` null, and asks ResearchDesk for a niche.
+2. Every search is a `ProviderHub.complete` call with capability `search` and an `operationRef`; the hub selects the provider (configured order, quality rule), reserves and settles. The provider and model it returns are stored on each `Source` for the call that fetched it. On the report, `provider` and `model` are the pair from the first successful search call, set once and never overwritten; `contributors` records every distinct provider and model pair the hub returned during the run with the number of search calls it served, in first-use order (BR3.4).
 3. Research builds the five sections (problems, demand, competitors, trends, gaps); any claim without a source is dropped (BR3.1).
 4. Affiliate candidates are collected with commission, payout terms, cookie window and source; an unknown term is null with a note (BR3.3).
-5. If a section is empty the report moves to `Incomplete` and names what was missing (BR3.2); otherwise `Complete`.
-6. The report is stored and returned.
+5. If a section is empty, or the search budget ends the run before all five sections have sourced claims, the report moves to `Incomplete` with `missingSections` naming every empty section and a non-empty `failureReason` explaining why the run could not complete (BR3.2); otherwise `Complete` with `missingSections` empty and `failureReason` null. A run where every search fails ends `Incomplete` with all five sections missing and the provider failure as the reason; a report is never left `Running` after the run ends.
+6. The report is stored and returned; no report-level provider or model is overwritten by a later search call.
 
 ### W2 — Write the strategy and the brief
 
@@ -45,7 +45,7 @@ Stories implemented here: **US1.1** (the initial research and challenge of a nic
 stateDiagram-v2
   [*] --> Running
   Running --> Complete : all five sections with sources
-  Running --> Incomplete : a section is empty
+  Running --> Incomplete : a section is empty or the run stops early - missingSections and failureReason set
   Complete --> StrategyReady : strategy written
   Incomplete --> [*] : terminal - a new run starts a new report
 ```
@@ -92,7 +92,8 @@ erDiagram
 
 ## Edge cases
 
-- Research returns nothing for a niche: the report is incomplete and the Brain says so; no strategy is written.
+- Research returns nothing for a niche, or stops before all five sections are filled: the report is incomplete, `missingSections` names every empty section, `failureReason` explains why, the Brain says so, and no strategy is written.
+- A research run uses more than one provider or model: each `Source` keeps its own pair, `contributors` lists every pair with its search count, and the report-level `provider` and `model` remain the first successful pair rather than the last one.
 - A source URL is unreachable at reread: the claim keeps its `accessedAt` and is marked as not re-verified, never silently dropped.
 - The owner asks about a project with no metrics: "not measured yet", with the missing-first-step hint.
 - A DecisionRecord with two proposed changes: refused.

@@ -7,23 +7,31 @@ Sources: `inception/units-generation/unit-of-work.md` (U3 Brain), `inception/req
 ```yaml
 entities:
   - name: ResearchReport
-    description: One research run for a niche, with every claim sourced and the answering provider recorded.
+    description: One research run for a niche, with every claim sourced and every provider and model that answered the run recorded.
     attributes:
       - {name: reportId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
       - {name: niche, type: string, required: true}
       - {name: status, type: enum, required: true, values: [Running, Complete, Incomplete, StrategyReady]}
-      - {name: provider, type: string, required: true}
-      - {name: model, type: string, required: true}
+      - {name: provider, type: string, required: false}
+      - {name: model, type: string, required: false}
+      - {name: contributors, type: array, required: true, shape: "{provider: string, model: string, searches: integer}"}
       - {name: problems, type: array, required: true}
       - {name: demand, type: array, required: true}
       - {name: competitors, type: array, required: true}
       - {name: trends, type: array, required: true}
       - {name: gaps, type: array, required: true}
+      - {name: missingSections, type: array, required: true, shape: "problems|demand|competitors|trends|gaps"}
+      - {name: failureReason, type: string, required: false}
       - {name: createdAt, type: timestamp, required: true}
     constraints:
       - "every claim carries a Source with url, title and accessedAt; a claim without one is refused"
-      - "provider is the provider the hub actually selected and recorded for the search; a lower-quality provider is used only with a quality_override"
+      - "provider and model are the pair the hub returned for the first successful search call of the run; they are set once and never overwritten by a later call; both are null while the report is Running before any call succeeds"
+      - "contributors lists every distinct provider and model pair the hub returned during the run as {provider, model, searches} in first-use order, with the number of search calls that pair served; a pair used by any Source appears here, and no pair is dropped when the hub falls back to a different provider"
+      - "each Source carries the provider and model of the call that fetched it"
+      - "missingSections names every one of the five sections that is empty; it is empty only when all five sections have sourced claims"
+      - "an Incomplete report has at least one missingSections entry and a non-empty failureReason explaining why the run could not complete (for example empty sections after the search plan, search budget exhausted, or provider unavailable); a Running, Complete or StrategyReady report has missingSections [] and failureReason null"
+      - "a lower-quality provider is used only with a quality_override"
 
   - name: Opportunity
     description: An assessed opening the research found.
@@ -64,6 +72,9 @@ entities:
       - {name: provider, type: string, required: true}
       - {name: model, type: string, required: true}
       - {name: excerpt, type: string, required: false}
+    constraints:
+      - "provider and model are the pair the hub returned for the search call that fetched this source"
+      - "a source's provider and model appear in its report's contributors"
 
   - name: Strategy
     description: The chosen direction with at least two alternatives considered, from a complete report.
@@ -124,4 +135,4 @@ entities:
 
 ## Summary
 
-Seven records. `ResearchReport`, `Opportunity`, `AffiliateCandidate` and `Source` make the research auditable, including which provider answered; `Strategy` and `CreativeBrief` follow the C8 shapes exactly; `DecisionRecord` is the brain's ledger of what was decided and why, with one proposed change field shaped so U7 can turn it into a `PlanChange` without guessing.
+Seven records. `ResearchReport`, `Opportunity`, `AffiliateCandidate` and `Source` make the research auditable, including every provider and model that answered the run and, for an incomplete report, the missing sections and the failure reason; `Strategy` and `CreativeBrief` follow the C8 shapes exactly; `DecisionRecord` is the brain's ledger of what was decided and why, with one proposed change field shaped so U7 can turn it into a `PlanChange` without guessing.
