@@ -51810,3 +51810,83 @@
 **Context**: construction > u2-runtime > code-generation > code-generation-plan.md
 
 ---
+
+## Human Turn
+**Timestamp**: 2026-12-14T19:00:58Z
+**Event**: HUMAN_TURN
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Origin**: person
+**Source**: typed
+**Message Id**: 55f200d9
+**Open Questions**: cb386885, 18a1a8c0
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/code-generation-questions.md","entries":{"Plan Approval":"8c90fa0009279df7"}}
+
+---
+
+## Plan Approval Recorded
+**Timestamp**: 2026-12-14T19:01:08Z
+**Event**: PLAN_APPROVAL_RECORDED
+**Stage**: code-generation
+**Details**: Approve Plan
+**Checkpoint**: plan-approval
+**Plan Target**: unit:u2-runtime
+**Intent**: 01a25bb1-f5f5-786d-9333-95d5072ac6d4
+**Directive Epoch**: sha256:60d73493a88f8287e33039fd2daf0a63e6d4483b78dc2f9552224b9b9d954ecb
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+**Approval Fingerprint**: sha256:v3:6b5d4f91540fff125eb51c9db0e8b6eee91d6de38f571bdafbeee22942f97a14
+**Questions File**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/code-generation-questions.md
+**Questions SHA-256**: 06c6a99f286a3e89c45951b0a82e060fbd1511c007ef3de2cc649b9030e4d2fc
+**Prompt SHA-256**: 13c26e2969a99629fe3894d81c887f18178eb785d3b83bc743742c6332ff007b
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Asked By**: engine
+**Person Reply**: Worked for 13s\n\nI inspected `5cd46ff` directly. The Iteration 3 review is now genuinely recorded, and it identifies a useful distinction: the six fixes you listed address the six findings, but they do not automatically close every gap in the overall U2 plan.\n\nThe reviewer’s report records R-11 through R-16 as fixed in the next commit, but it also records additional coverage gaps. I would not treat the engine’s “receipt stands” message as equivalent to a fresh independent approval of `5cd46ff`.\n\n### Decision: Request Changes — narrowly scoped\n\nI would not approve the plan quite yet. The six fixes are reflected in the current design, including the corrected 2,100-second window, recorded-hold renewal, explicit cap-row IDs, persisted provider evidence fields, idempotent exception opening, and overage acknowledgement coverage.\n\nThere are, however, four remaining issues worth resolving before implementation.\n\n| Priority | Issue                                         | Required correction                                                                                                                                    |\n| -------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |\n| Major    | Expired-but-not-yet-swept exception lifecycle | Add a named test that opens an exception in this state, resolves it on the next day, and verifies both original cap rows return to their prior values. |\n| Major    | Release safety                                | Add named tests for refusing an unproven release, idempotent second release, and an unreadable-usage release becoming a money exception.               |\n| Major    | Provider quality selection                    | Add assertions for the cheapest provider among equal top scores, and QUALITY_BELOW_TARGET when the best provider exceeds the cost ceiling.             |\n| Minor    | ER diagram cardinality                        | The Overage entity has a unique reservationId, but the diagram still models many Overage records per Reservation. Correct the relationship.            |\n\nTwo further details should be made explicit:\n\n* Define exactly when `lateSettlement` is true, and assert both true and false cases.\n\n* Clarify the exception-race test: another project's reservation should fail only when the portfolio OpsHold leaves insufficient room. An exception must not globally block unrelated projects if sufficient portfolio capacity remains.\n\n### What I would approve after those corrections\n\nApprove the U2 code-generation plan, with these implementation gates:\n\n* Migrations and constraints match all fourteen entities.\n\n* The money-path tests run against a real transactional database, including concurrent transactions—not just mocked repository calls.\n\n* The over-cap matrix and exception/sweep races pass.\n\n* Provider keys never appear in logs, and provider/model/quality evidence/usage persist.\n\n* `npm run typecheck`, `npm run lint`, `npm run test:coverage`, and `npm run build` pass, with the required coverage floor.\n\nImportant: these are design and test-plan findings. I have not run the implementation or its tests; I reviewed the committed design artifacts.\n\n[Review `5cd46ff`](https://github.com/SriAkhilSJ/AI-Entrepener-/commit/5cd46ffa5fe867f2c1086aaaf253ba55df48745b?utm_source=chatgpt.com)\n\nMy recommendation: make this one final, focused plan correction, then build U2. Don't reopen the entire architecture or keep cycling the same review.\nWorked for 34s\n\nMy recommendation: Approve Plan — with one important boundary.\n\nI checked the actual `f6f1885` commit, not just the change summary. The final plan now explicitly covers all four remaining findings:\n\n* Expired-but-unswept exception opening and next-day resolution.\n\n* Release only with proof, idempotent repeat release, and correction/exception for later evidence.\n\n* Cheapest provider among equal top-quality scores, with `QUALITY_BELOW_TARGET` instead of a silent downgrade.\n\n* Correct one-to-one Reservation–Overage cardinality.\n\nThe `lateSettlement` definition and the non-global-freeze behavior are also written into the rules and test plan. The earlier Iteration 3 NOT-READY report is against the previous design state; it is not a verdict on this commit.\n\nI also traced the money lifecycle in the reliability algorithm:\n\n* An exception opened after expiry but before the sweep reclassifies the reservation's existing hold; it does not add the same amount twice.\n\n* If the sweep wins first, the exception reapplies the hold to the original portfolio and project-day rows.\n\n* Resolution books the actual charge and releases only the hold that was actually reapplied.\n\n* The sweep and exception opening serialize on the reservation lock.\n\nThat closes the main accounting concern from the previous review.\n\nSelect `Approve Plan`. This authorizes building U2; it does not mean U2 is production-ready. Keep the Definition of Done as a hard gate: real transactional-database concurrency tests, all money-path and over-cap tests, migration/entity consistency, persisted provider evidence, no keys in logs, and green `typecheck`, `lint`, `test:coverage` and `build`.\n\nI have reviewed the design and plan at `f6f18852c7b73511228d3fb5e8b10a8015c7884e`; I have not run the implementation or its tests. [Review commit f6f1885](https://github.com/SriAkhilSJ/AI-Entrepener-/commit/f6f18852c7b73511228d3fb5e8b10a8015c7884e?utm_source=chatgpt.com).
+**Message Id**: 55f200d9
+**Unit**: u2-runtime
+**Git Name**: SriAkhilSJ
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-14T19:01:38Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-developer-agent
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-14T19:01:42Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-developer-agent
+**Agent ID**: call_00_nd94oh7cdzrs1apu1qq8k7kj
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-14T19:02:32Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-developer-agent
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-14T19:02:34Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-developer-agent
+**Agent ID**: call_00_NcthFPKALRjExZmeTEry6763
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-14T19:03:57Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-developer-agent
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-14T19:04:00Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-developer-agent
+**Agent ID**: call_00_uu524c5ntenl4stdjv68y3dx
+
+---
