@@ -28,6 +28,7 @@ import type { ModelResponse, ProviderHub } from '../provider/hub';
 import { ProviderError } from '../provider/types';
 import type { Logger } from '../../shared/logger';
 import {
+  BrainError,
   createReport,
   finishReport,
   recordSearchCall,
@@ -256,11 +257,21 @@ async function recoverStaleReports(
     });
     const missingSections: ResearchSection[] =
       emptySections.length > 0 ? [...emptySections] : [...RESEARCH_SECTIONS];
-    await finishReport(db, projectId, row.reportId, {
-      status: 'Incomplete',
-      missingSections,
-      failureReason: 'Stale Running report recovered after more than one hour without finishing.',
-    });
+    try {
+      await finishReport(db, projectId, row.reportId, {
+        status: 'Incomplete',
+        missingSections,
+        failureReason: 'Stale Running report recovered after more than one hour without finishing.',
+      });
+    } catch (error) {
+      if (
+        error instanceof BrainError &&
+        (error.code === 'INVALID_STATUS' || error.code === 'NOT_FOUND')
+      ) {
+        continue;
+      }
+      throw error;
+    }
   }
 }
 

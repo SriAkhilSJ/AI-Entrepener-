@@ -22,7 +22,7 @@ Database-enforced invariants:
 - `research_report.provider` / `model` are both null or both non-blank, set once from the first successful search call; a later change or clear is refused by the BEFORE UPDATE trigger and by `setReportProvider`.
 - `incomplete` requires at least one `missing_sections` entry and a non-blank `failure_reason`; any non-Incomplete status requires `missing_sections = []` and `failure_reason IS NULL`; `missing_sections` only accepts the five section names.
 - `strategy` requires at least two alternatives with trade-offs and at least one source, offer in C8 shape; `strategy.report_id` and `creative_brief.strategy_id` are unique.
-- `decision_record` refuses a changed `expected` and a second/replaced/cleared `proposedChange`; `Decided` requires non-blank `actual` and `evaluation`; a proposed change shape must have the exact scope/niche invariant.
+- `decision_record` refuses a changed `expected` and a second/replaced/cleared `proposedChange`; a proposed change shape must have the exact scope/niche invariant. The non-blank `actual`/`evaluation` requirement for `Decided` is enforced by `decisionStore.recordDecisionOutcome` (repository-enforced, not a database check).
 
 ### Repository and pure guards
 
@@ -50,14 +50,14 @@ Database-enforced invariants:
 | File | Tests | Covers |
 |---|---|---|
 | `tests/brain/schema.test.ts` | 12 | tables, columns, indexes, incomplete/complete constraints, provider/model immutability trigger, strategy/brief/decision guards |
-| `tests/brain/grounding.test.ts` | 11 | measured numbers, sourced facts, estimate ranges, unlabelled hypotheses, refusal, not-measured/unavailable paths |
+| `tests/brain/grounding.test.ts` | 12 | measured numbers, sourced facts, estimate ranges, estimate assumptions, unlabelled hypotheses, refusal, not-measured/unavailable paths |
 | `tests/brain/injection.test.ts` | 7 | stripInstructions, SSRF URLs (localhost, metadata, private), escaping |
 | `tests/brain/research.test.ts` | 12 | unsourced drop + audit, search plan/budget, incomplete persistence (empty/budget/all-failed), multi-provider contributors + immutable pair, reread reverified false, sanitized source and affiliate terms, missing/malformed accessedAt drop, stale Running recovery, repeated-claim dedup, candidate/opportunity directive stripping |
 | `tests/brain/isolation.test.ts` | 1 | another project's report/strategy/source is NOT_FOUND |
 | `tests/brain/strategy.test.ts` | 5 | incomplete refused, <2 alternatives refused, brief names strategyId, C8 shape, fetched-sources-only |
 | `tests/brain/ask.test.ts` | 7 | grounded citation/labels, refusal + audit, not measured, metrics throw/timeout, <=3 reports + 7-day range, planted-key/prompt/answer log leak |
 | `tests/brain/decision.test.ts` | 7 | create/read/isolation, one proposed change (repo + direct SQL), niche proposal only, shape validation, transitions + expected immutable, direct creation as Decided/Withdrawn refused, module-graph no niche/PlanChange write |
-| `tests/brain/nfr-verification.test.ts` | 12 | timing NFR11.1-11.5, 50-report/50-source scalability NFR12.1-12.2, tech constraints NFR14.1-14.5, structured log-shape NFR16.1-16.5 |
+| `tests/brain/nfr-verification.test.ts` | 13 | timing NFR11.1-11.5, 50-report/50-source scalability NFR12.1-12.2, tech constraints NFR14.1-14.5, structured log-shape NFR16.1-16.5 |
 | `tests/api/u3-brain.test.ts` | 6 | no session 401, unknown-field validation, other owner/project 404/isolation, research + GET, ask + decision + GET, route logger wiring for research.run/brain.answer |
 | `tests/brain/helpers.ts` | fixture | stub hub seam and complete research/strategy fixtures |
 

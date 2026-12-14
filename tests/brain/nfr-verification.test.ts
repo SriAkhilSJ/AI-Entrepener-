@@ -383,7 +383,7 @@ describe('u3-brain NFR verification', () => {
     expect(answerEvent?.fields).toMatchObject({
       projectId: PROJECT_A,
       grounded: true,
-      sourcesCited: 5,
+      sourcesCited: 1,
       provider: 'anthropic',
       model: 'claude-b',
       costActualMinor: 7,

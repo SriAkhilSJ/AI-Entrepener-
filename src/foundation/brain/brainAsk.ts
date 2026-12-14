@@ -16,7 +16,7 @@ import type { Logger } from '../../shared/logger';
 import { appendAudit } from '../audit/writer';
 import type { Db } from '../db/client';
 import { scope, type ProjectId } from '../db/tenancy';
-import { sources as sourceTable, type ProposedChange } from '../db/u3-schema';
+import { sources as sourceTable } from '../db/u3-schema';
 import type { ProviderHub } from '../provider/hub';
 import { BrainError, listReports, type ResearchReport } from './brainRepo';
 import {
@@ -51,7 +51,6 @@ export type BrainAskDecisionOverrides = {
   hypothesis?: string;
   evidence?: unknown[];
   expected?: string;
-  proposedChange?: ProposedChange;
 };
 
 export type BrainAskOptions = {
@@ -304,7 +303,6 @@ export async function askBrain(
     options.logger?.warn('brain.answer_refused', {
       projectId,
       grounded: false,
-      offendingLabels: grounded.reasons,
       reasons: grounded.reasons,
       sourcesCited: 0,
       provider,
@@ -351,19 +349,27 @@ export async function askBrain(
       expected:
         nonBlank(overrides.expected) ??
         'A grounded answer with sources and no unsourced figures.',
-      ...(overrides.proposedChange === undefined
-        ? {}
-        : { proposedChange: overrides.proposedChange }),
     },
     { now },
   );
 
   const answerCost =
     typeof response.costActualMinor === 'number' ? response.costActualMinor : 0;
+  const citedText = grounded.rewritten.toLowerCase();
+  const sourcesCited = groundingSources.filter((source) => {
+    const url = source.url.toLowerCase();
+    if (citedText.includes(url)) return true;
+    for (const id of [source.sourceId, source.id]) {
+      if (typeof id === 'string' && id.trim() !== '' && citedText.includes(id.toLowerCase())) {
+        return true;
+      }
+    }
+    return false;
+  }).length;
   options.logger?.info('brain.answer', {
     projectId,
     grounded: true,
-    sourcesCited: groundingSources.length,
+    sourcesCited,
     provider,
     model,
     durationMs: Math.max(0, Date.now() - startedAt),

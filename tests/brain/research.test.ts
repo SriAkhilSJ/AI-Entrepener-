@@ -455,6 +455,18 @@ describe('research desk', () => {
       'gaps',
     ]);
     expect(recovered?.failureReason).toMatch(/stale Running report recovered/i);
+
+    const secondHub = stubHub((request) => hubResponse('openai', 'gpt-a', claimsForRequest(request)));
+    const secondRun = await runResearch(
+      db,
+      PROJECT_A,
+      secondHub,
+      { niche: NICHE },
+      { now: () => NOW },
+    );
+    expect(secondRun.report.status).toBe('Complete');
+    const stillRecovered = await getReport(db, PROJECT_A, stale.reportId);
+    expect(stillRecovered?.status).toBe('Incomplete');
   });
 
   it('deduplicates a repeated claim and source within a run', async () => {

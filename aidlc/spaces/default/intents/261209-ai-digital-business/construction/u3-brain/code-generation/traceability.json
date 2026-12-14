@@ -79,7 +79,7 @@
     { "id": "NFR11.5", "status": "OK", "target": "tests/brain/nfr-verification.test.ts" },
     { "id": "NFR15.1", "status": "OK", "target": "src/foundation/brain/sourceGuard.ts" },
     { "id": "NFR15.2", "status": "OK", "target": "src/foundation/brain/sourceGuard.ts" },
-    { "id": "NFR15.3", "status": "OK", "target": "tests/brain/nfr-verification.test.ts" },
+    { "id": "NFR15.3", "status": "OK", "target": "tests/brain/ask.test.ts" },
     { "id": "NFR15.4", "status": "OK", "target": "src/foundation/brain/sourceGuard.ts" },
     { "id": "NFR15.5", "status": "OK", "target": "tests/brain/isolation.test.ts" },
     { "id": "NFR14.1", "status": "OK", "target": "tests/brain/nfr-verification.test.ts" },
