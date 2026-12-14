@@ -13,10 +13,16 @@ import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
 import { projects } from '../../src/foundation/db/schema';
 import {
+  capStates,
   qualityEvaluations,
   providerConfigs,
   type Capability,
 } from '../../src/foundation/db/u2-schema';
+import {
+  DEFAULT_DAILY_LIMIT_MINOR,
+  DEFAULT_PORTFOLIO_LIMIT_MINOR,
+  istDayKey,
+} from '../../src/foundation/ledger/ledger';
 import { putSecret } from '../../src/foundation/secret/store';
 import { clearU2Tables } from '../setup';
 import { resetU1 } from './u1';
@@ -59,11 +65,36 @@ async function insertProject(
   });
 }
 
-/** Two clean projects owned by the fixed fixture owner. */
-export async function seedU2(db: Db): Promise<U2Fixture> {
+export type SeedU2Options = {
+  /** The fixture "today"; also selects the project cap row's IST day. */
+  now?: Date;
+  portfolioLimitMinor?: number;
+  dailyLimitMinor?: number;
+};
+
+/**
+ * Two clean projects owned by the fixed fixture owner, plus the portfolio cap
+ * row and today's project-A daily cap row. `NOW` is the deterministic "today".
+ */
+export async function seedU2(db: Db, options: SeedU2Options = {}): Promise<U2Fixture> {
   await resetU2(db);
   await insertProject(db, PROJECT_A, OWNER_ID, 'Alpha');
   await insertProject(db, PROJECT_B, OWNER_ID, 'Beta');
+  const today = options.now ?? NOW;
+  await db.insert(capStates).values([
+    {
+      scope: 'portfolio',
+      projectId: null,
+      day: null,
+      limitMinor: options.portfolioLimitMinor ?? DEFAULT_PORTFOLIO_LIMIT_MINOR,
+    },
+    {
+      scope: 'project',
+      projectId: PROJECT_A,
+      day: istDayKey(today),
+      limitMinor: options.dailyLimitMinor ?? DEFAULT_DAILY_LIMIT_MINOR,
+    },
+  ]);
   return { ownerId: OWNER_ID, projectA: PROJECT_A, projectB: PROJECT_B };
 }
 

@@ -217,11 +217,20 @@ CREATE INDEX "media_object_project_idx" ON "media_object" USING btree ("project_
 CREATE UNIQUE INDEX "media_object_key_unique" ON "media_object" USING btree ("key");--> statement-breakpoint
 CREATE INDEX "delivery_grant_media_idx" ON "delivery_grant" USING btree ("media_id");--> statement-breakpoint
 CREATE FUNCTION "reservation_claim_complete"() RETURNS trigger LANGUAGE plpgsql AS $body$
+DECLARE
+	complete boolean;
 BEGIN
-	IF NEW."estimate_id" IS NULL
-		OR NEW."reserved_minor" IS NULL
-		OR NEW."drawn_portfolio_row" IS NULL
-		OR NEW."drawn_project_day" IS NULL THEN
+	-- Re-read the row at commit time: a deferred trigger queued by the claim
+	-- INSERT must see the same transaction's completion UPDATE, not the stale
+	-- NEW snapshot from the moment of the claim.
+	SELECT (estimate_id IS NOT NULL
+		AND reserved_minor IS NOT NULL
+		AND drawn_portfolio_row IS NOT NULL
+		AND drawn_project_day IS NOT NULL)
+	INTO complete
+	FROM reservation
+	WHERE reservation_id = NEW.reservation_id;
+	IF complete IS DISTINCT FROM true THEN
 		RAISE EXCEPTION 'reservation_claim_complete_check: a committed reservation must carry its estimate, amount and both drawn cap rows' USING ERRCODE = 'check_violation';
 	END IF;
 	RETURN NEW;

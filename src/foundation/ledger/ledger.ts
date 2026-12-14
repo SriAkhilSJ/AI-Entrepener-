@@ -1,1214 +1,1676 @@
 /**
- * The Ledger (u2-runtime): the money gate.
+ * The Ledger — the single money gate (C5, BR2.3–BR2.11).
  *
- * Reserve, settle, release, expiry, overage, ops holds, money exceptions and
- * single-use over-cap authorizations, all against the real database in one
- * transaction per operation. Cap rows are moved only under a conditional UPDATE
- * (both rows or neither), and every refusal rolls the whole transaction back.
+ * Every money move is one Postgres transaction against the real tables. The
+ * reserve claim is written before any cap arithmetic, the two cap rows move
+ * under a parenthesised conditional update (and are rolled back to a savepoint
+ * when the standard attempt fails before an over-cap authorization is tried),
+ * and settle locks the reservation with `FOR UPDATE` before it writes the
+ * immutable Settlement.
+ *
+ * The exact algorithms are in nfr-design/reliability-design.md; this module is
+ * their executable form.
  */
 
-import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 
-import { openDb, withTransaction, type Db, type Tx } from '../../db/client';
-import { logger } from '../../shared/logger';
 import { appendAudit } from '../audit/writer';
-import { asProjectId } from '../db/tenancy';
+import { scope } from '../db/tenancy';
+import type { Db, Tx } from '../db/client';
+import type { Capability, CapScope, OverCapKind } from '../db/u2-schema';
 
-export type CapError =
-  | { code: 'CAP_REACHED'; cap: 'portfolio_lifetime' | 'project_daily'; remainingMinor: number }
-  | { code: 'MONEY_EXCEPTION_OPEN' }
-  | { code: 'OVERAGE_UNACKNOWLEDGED' }
-  | { code: 'OVER_CAP_NOT_AUTHORIZED' }
-  | { code: 'UNKNOWN_OPERATION' };
+type Handle = Db | Tx;
 
-export type CapKind = 'portfolio_lifetime' | 'project_daily';
+export const DEFAULT_PORTFOLIO_LIMIT_MINOR = 50_000; // ₹500
+export const DEFAULT_DAILY_LIMIT_MINOR = 1_000; // ₹10
+export const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
-export type ReleaseProof = 'pre_send' | 'provider_confirmed';
+export function istDayKey(at: Date): string {
+  const shifted = new Date(at.getTime() + IST_OFFSET_MS);
+  return shifted.toISOString().slice(0, 10);
+}
 
-export type ReservationResult = {
+/* -------------------------------------------------------------------------- *
+ * Refusals.
+ * -------------------------------------------------------------------------- */
+
+export type MoneyErrorCode =
+  | 'CAP_REACHED'
+  | 'OVERAGE_UNACKNOWLEDGED'
+  | 'MONEY_EXCEPTION_OPEN'
+  | 'OVER_CAP_NOT_AUTHORIZED'
+  | 'UNKNOWN_OPERATION'
+  | 'PROJECT_MISMATCH'
+  | 'UNKNOWN_EXCEPTION'
+  | 'UNKNOWN_OVERAGE'
+  | 'RELEASE_PROOF_REQUIRED'
+  | 'ALREADY_SETTLED'
+  | 'INVALID_INPUT';
+
+export class MoneyError extends Error {
+  readonly code: MoneyErrorCode;
+  readonly retryable = false;
+  readonly cap?: 'portfolio_lifetime' | 'project_daily';
+  readonly remainingMinor?: number;
+  readonly projectId?: string;
+  readonly exceptionId?: string;
+
+  constructor(
+    code: MoneyErrorCode,
+    details: {
+      message?: string;
+      cap?: 'portfolio_lifetime' | 'project_daily';
+      remainingMinor?: number;
+      projectId?: string;
+      exceptionId?: string;
+    } = {},
+  ) {
+    super(details.message ?? code);
+    this.name = 'MoneyError';
+    this.code = code;
+    this.cap = details.cap;
+    this.remainingMinor = details.remainingMinor;
+    this.projectId = details.projectId;
+    this.exceptionId = details.exceptionId;
+  }
+}
+
+/* -------------------------------------------------------------------------- *
+ * Public shapes.
+ * -------------------------------------------------------------------------- */
+
+export type LedgerOptions = { now?: () => Date };
+
+export type Reservation = {
   reservationId: string;
-  expiresAt: Date;
+  projectId: string;
+  operationRef: string;
+  reservedMinor: number;
+  expiresAt: string;
+  expiredAt: string | null;
+  settledAt: string | null;
+  releasedAt: string | null;
+  drawnPortfolioRow: string | null;
+  drawnProjectDay: string | null;
+  estimateId: string | null;
 };
 
 export type SettlementResult = {
   settlementId: string;
+  reservationId: string;
+  projectId: string;
+  operationRef: string;
+  settledMinor: number;
+  overageMinor: number;
+  hardLimitBreached: boolean;
+  lateSettlement: boolean;
+  correctsRelease: boolean;
+  providerRef: string;
+  settledAt: string;
+};
+
+export type CapView = {
+  portfolio: { limitMinor: number; spentMinor: number; reservedMinor: number };
+  projectDaily: { limitMinor: number; spentMinor: number; reservedMinor: number };
+  asOf: string;
+};
+
+export type CapRow = {
+  capRowId: string;
+  scope: CapScope;
+  projectId: string | null;
+  day: string | null;
+  limitMinor: number;
+  spentMinor: number;
+  reservedMinor: number;
+};
+
+export type MoneyExceptionRecord = {
+  exceptionId: string;
+  projectId: string;
+  operationRef: string;
+  openedAt: string;
+  resolvedAt: string | null;
+  ownerNote: string | null;
+  holdId?: string;
+  heldMinor?: number;
+  drawnPortfolioRow?: string;
+  drawnProjectDay?: string;
+};
+
+export type OverageRecord = {
+  overageId: string;
+  projectId: string;
+  reservationId: string;
+  deltaMinor: number;
+  hardLimitBreached: boolean;
+  openedAt: string;
+  acknowledgedAt: string | null;
+};
+
+export type OverCapAuthorization = {
+  authorizationId: string;
+  projectId: string;
+  operationRef: string;
+  capKind: OverCapKind;
+  amountMinor: number;
+  issuedAt: string;
+  consumedAt: string | null;
+};
+
+export type ReleaseProof =
+  | { kind: 'pre_send_failure'; detail: string }
+  | { kind: 'provider_confirmation'; reference: string };
+
+export { computeWindowSeconds } from '../provider/capability';
+
+export type ReserveOptions = LedgerOptions & {
+  capability?: Capability;
+  ceilingMinor?: number;
+  /** An explicit authorization id, used to prove a mismatched tuple is refused. */
+  authorizationId?: string;
+  /** `reserveOverCap` semantics: with no valid authorization, OVER_CAP_NOT_AUTHORIZED. */
+  requireAuthorization?: boolean;
+};
+
+/* -------------------------------------------------------------------------- *
+ * Row shapes and helpers.
+ * -------------------------------------------------------------------------- */
+
+type ReservationDbRow = {
+  reservation_id: string;
+  project_id: string;
+  operation_ref: string;
+  estimate_id: string | null;
+  reserved_minor: number | null;
+  drawn_portfolio_row: string | null;
+  drawn_project_day: string | null;
+  expires_at: Date | string;
+  expired_at: Date | string | null;
+  settled_at: Date | string | null;
+  released_at: Date | string | null;
+};
+
+type SettlementDbRow = {
+  settlement_id: string;
+  reservation_id: string;
+  operation_ref: string;
+  project_id: string;
+  actual_minor: number;
+  overage_minor: number;
+  hard_limit_breached: boolean;
+  late_settlement: boolean;
+  corrects_release: boolean;
+  provider_ref: string;
+  settled_at: Date | string;
+};
+
+type CapStateDbRow = {
+  cap_row_id: string;
+  scope: CapScope;
+  project_id: string | null;
+  day: string | null;
+  limit_minor: number;
+  spent_minor: number;
+  reserved_minor: number;
+};
+
+type OverCapDbRow = {
+  authorization_id: string;
+  project_id: string;
+  operation_ref: string;
+  cap_kind: OverCapKind;
+  amount_minor: number;
+  issued_at: Date | string;
+  consumed_at: Date | string | null;
+};
+
+type ExceptionDbRow = {
+  exception_id: string;
+  project_id: string;
+  operation_ref: string;
+  opened_at: Date | string;
+  resolved_at: Date | string | null;
+  owner_note: string | null;
+};
+
+type HoldDbRow = {
+  hold_id: string;
+  exception_id: string;
+  project_id: string;
+  held_minor: number;
+  drawn_portfolio_row: string;
+  drawn_project_day: string;
+  opened_at: Date | string;
+  released_at: Date | string | null;
+};
+
+type OverageDbRow = {
+  overage_id: string;
+  project_id: string;
+  reservation_id: string;
+  delta_minor: number;
+  hard_limit_breached: boolean;
+  opened_at: Date | string;
+  acknowledged_at: Date | string | null;
+};
+
+function asDate(value: Date | string): Date {
+  return value instanceof Date ? value : new Date(value);
+}
+
+function iso(value: Date | string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  return asDate(value).toISOString();
+}
+
+async function queryRows<T>(handle: Handle, statement: SQL): Promise<T[]> {
+  const result = (await handle.execute(statement)) as unknown;
+  if (Array.isArray(result)) return result as T[];
+  const rows = (result as { rows?: unknown[] }).rows;
+  return (rows ?? []) as T[];
+}
+
+function mapReservation(row: ReservationDbRow): Reservation {
+  return {
+    reservationId: row.reservation_id,
+    projectId: row.project_id,
+    operationRef: row.operation_ref,
+    reservedMinor: row.reserved_minor ?? 0,
+    expiresAt: asDate(row.expires_at).toISOString(),
+    expiredAt: iso(row.expired_at),
+    settledAt: iso(row.settled_at),
+    releasedAt: iso(row.released_at),
+    drawnPortfolioRow: row.drawn_portfolio_row,
+    drawnProjectDay: row.drawn_project_day,
+    estimateId: row.estimate_id,
+  };
+}
+
+function mapSettlement(row: SettlementDbRow): SettlementResult {
+  return {
+    settlementId: row.settlement_id,
+    reservationId: row.reservation_id,
+    projectId: row.project_id,
+    operationRef: row.operation_ref,
+    settledMinor: row.actual_minor,
+    overageMinor: row.overage_minor,
+    hardLimitBreached: row.hard_limit_breached,
+    lateSettlement: row.late_settlement,
+    correctsRelease: row.corrects_release,
+    providerRef: row.provider_ref,
+    settledAt: asDate(row.settled_at).toISOString(),
+  };
+}
+
+function mapCapRow(row: CapStateDbRow): CapRow {
+  return {
+    capRowId: row.cap_row_id,
+    scope: row.scope,
+    projectId: row.project_id,
+    day: row.day,
+    limitMinor: row.limit_minor,
+    spentMinor: row.spent_minor,
+    reservedMinor: row.reserved_minor,
+  };
+}
+
+function mapException(row: ExceptionDbRow, hold?: HoldDbRow): MoneyExceptionRecord {
+  return {
+    exceptionId: row.exception_id,
+    projectId: row.project_id,
+    operationRef: row.operation_ref,
+    openedAt: asDate(row.opened_at).toISOString(),
+    resolvedAt: iso(row.resolved_at),
+    ownerNote: row.owner_note,
+    ...(hold
+      ? {
+          holdId: hold.hold_id,
+          heldMinor: hold.held_minor,
+          drawnPortfolioRow: hold.drawn_portfolio_row,
+          drawnProjectDay: hold.drawn_project_day,
+        }
+      : {}),
+  };
+}
+
+function mapOverage(row: OverageDbRow): OverageRecord {
+  return {
+    overageId: row.overage_id,
+    projectId: row.project_id,
+    reservationId: row.reservation_id,
+    deltaMinor: row.delta_minor,
+    hardLimitBreached: row.hard_limit_breached,
+    openedAt: asDate(row.opened_at).toISOString(),
+    acknowledgedAt: iso(row.acknowledged_at),
+  };
+}
+
+function mapAuthorization(row: OverCapDbRow): OverCapAuthorization {
+  return {
+    authorizationId: row.authorization_id,
+    projectId: row.project_id,
+    operationRef: row.operation_ref,
+    capKind: row.cap_kind,
+    amountMinor: row.amount_minor,
+    issuedAt: asDate(row.issued_at).toISOString(),
+    consumedAt: iso(row.consumed_at),
+  };
+}
+
+function validateNonNegativeInteger(value: number, field: string): void {
+  if (!Number.isInteger(value) || value < 0) {
+    throw new MoneyError('INVALID_INPUT', { message: `${field} must be a non-negative integer in paise` });
+  }
+}
+
+function validateText(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new MoneyError('INVALID_INPUT', { message: `${field} is required` });
+  }
+  return value.trim();
+}
+
+function parseExpiresAt(value: Date | string): Date {
+  const parsed = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new MoneyError('INVALID_INPUT', { message: 'expiresAt must be a valid instant' });
+  }
+  return parsed;
+}
+
+async function requireNoProjectGuards(handle: Handle, projectId: string): Promise<void> {
+  const exceptions = await queryRows<{ exception_id: string }>(
+    handle,
+    sql`SELECT exception_id FROM money_exception
+        WHERE project_id = ${projectId} AND resolved_at IS NULL
+        ORDER BY opened_at, exception_id
+        LIMIT 1`,
+  );
+  if (exceptions[0]) {
+    throw new MoneyError('MONEY_EXCEPTION_OPEN', {
+      projectId,
+      exceptionId: exceptions[0].exception_id,
+    });
+  }
+  const overages = await queryRows<{ overage_id: string }>(
+    handle,
+    sql`SELECT overage_id FROM overage
+        WHERE project_id = ${projectId} AND acknowledged_at IS NULL
+        ORDER BY opened_at, overage_id
+        LIMIT 1`,
+  );
+  if (overages[0]) {
+    throw new MoneyError('OVERAGE_UNACKNOWLEDGED', { projectId });
+  }
+}
+
+function capFailure(
+  portfolio: CapStateDbRow | undefined,
+  projectDay: CapStateDbRow | undefined,
+  estimateMinor: number,
+  auth?: { scope: string; amountMinor: number },
+): MoneyError {
+  const portfolioAllowed =
+    (portfolio?.limit_minor ?? 0) + (auth?.scope === 'portfolio' ? auth.amountMinor : 0);
+  const projectAllowed =
+    (projectDay?.limit_minor ?? 0) + (auth?.scope === 'project' ? auth.amountMinor : 0);
+  const portfolioUsed = (portfolio?.spent_minor ?? 0) + (portfolio?.reserved_minor ?? 0);
+  const projectUsed = (projectDay?.spent_minor ?? 0) + (projectDay?.reserved_minor ?? 0);
+  const portfolioFails = !portfolio || portfolioUsed + estimateMinor > portfolioAllowed;
+  const projectFails = !projectDay || projectUsed + estimateMinor > projectAllowed;
+
+  const choosePortfolio = portfolioFails || !projectFails;
+  const row = choosePortfolio ? portfolio : projectDay;
+  const used = choosePortfolio ? portfolioUsed : projectUsed;
+  const limit = choosePortfolio ? (portfolio?.limit_minor ?? 0) : (projectDay?.limit_minor ?? 0);
+  return new MoneyError('CAP_REACHED', {
+    cap: choosePortfolio ? 'portfolio_lifetime' : 'project_daily',
+    remainingMinor: Math.max(0, limit - used),
+  });
+}
+
+async function fetchCapsByRowIds(
+  handle: Handle,
+  portfolioRowId: string | null,
+  projectDayRowId: string | null,
+): Promise<{ portfolio?: CapStateDbRow; projectDay?: CapStateDbRow }> {
+  if (!portfolioRowId || !projectDayRowId) return {};
+  const rows = await queryRows<CapStateDbRow>(
+    handle,
+    sql`SELECT * FROM cap_state
+        WHERE cap_row_id IN (${portfolioRowId}, ${projectDayRowId})`,
+  );
+  return {
+    portfolio: rows.find((row) => row.cap_row_id === portfolioRowId),
+    projectDay: rows.find((row) => row.cap_row_id === projectDayRowId),
+  };
+}
+
+/* -------------------------------------------------------------------------- *
+ * reserve / reserveOverCap.
+ * -------------------------------------------------------------------------- */
+
+export async function reserve(
+  db: Db,
+  rawProjectId: string,
+  estimateMinor: number,
+  operationRef: string,
+  expiresAtInput: Date | string,
+  options: ReserveOptions = {},
+): Promise<Reservation> {
+  const projectId = scope(rawProjectId).projectId;
+  validateNonNegativeInteger(estimateMinor, 'estimateMinor');
+  const operationRefClean = validateText(operationRef, 'operationRef');
+  const expiresAt = parseExpiresAt(expiresAtInput);
+  const capability: Capability = options.capability ?? 'reasoning';
+  const ceilingMinor = options.ceilingMinor ?? estimateMinor;
+  validateNonNegativeInteger(ceilingMinor, 'ceilingMinor');
+  const now = options.now ?? (() => new Date());
+
+  return db.transaction(async (tx) => {
+    const handle = tx as unknown as Handle;
+    const at = now();
+
+    // 1. An existing reservation is answered first: an idempotent retry is not new work.
+    const existingRows = await queryRows<ReservationDbRow>(
+      handle,
+      sql`SELECT * FROM reservation
+          WHERE project_id = ${projectId} AND operation_ref = ${operationRefClean}
+          FOR UPDATE`,
+    );
+    const existing = existingRows[0];
+    if (existing) {
+      if (existing.settled_at !== null || existing.released_at !== null) {
+        return mapReservation(existing);
+      }
+      const existingExpiry = asDate(existing.expires_at);
+      if (at.getTime() < existingExpiry.getTime()) {
+        return mapReservation(existing);
+      }
+
+      // Renewal is new money: the refusal guards run before it can proceed.
+      await requireNoProjectGuards(handle, projectId);
+
+      if (existing.expired_at === null) {
+        // Hold is still on the two recorded rows: just extend the window.
+        const updated = await queryRows<ReservationDbRow>(
+          handle,
+          sql`UPDATE reservation SET expires_at = ${expiresAt}
+              WHERE reservation_id = ${existing.reservation_id}
+              RETURNING *`,
+        );
+        const row = updated[0];
+        if (!row) throw new Error('reservation renewal returned no row');
+        return mapReservation(row);
+      }
+
+      // Expired and swept: re-apply the RECORDED reservedMinor, never a new estimate.
+      const recorded = existing.reserved_minor ?? 0;
+      const before = await fetchCapsByRowIds(
+        handle,
+        existing.drawn_portfolio_row,
+        existing.drawn_project_day,
+      );
+      const applied = await queryRows<{ cap_row_id: string }>(
+        handle,
+        sql`UPDATE cap_state
+            SET reserved_minor = reserved_minor + ${recorded}
+            WHERE cap_row_id IN (${existing.drawn_portfolio_row}, ${existing.drawn_project_day})
+              AND spent_minor + reserved_minor + ${recorded} <= limit_minor
+            RETURNING cap_row_id`,
+      );
+      if (applied.length !== 2) {
+        // Throw so the transaction rolls back any single-row increment.
+        throw capFailure(before.portfolio, before.projectDay, recorded);
+      }
+      const updated = await queryRows<ReservationDbRow>(
+        handle,
+        sql`UPDATE reservation
+            SET expires_at = ${expiresAt}, expired_at = NULL
+            WHERE reservation_id = ${existing.reservation_id}
+            RETURNING *`,
+      );
+      const row = updated[0];
+      if (!row) throw new Error('reservation renewal returned no row');
+      return mapReservation(row);
+    }
+
+    // 2. New work: refusal guards, then claim the operationRef BEFORE cap arithmetic.
+    await requireNoProjectGuards(handle, projectId);
+
+    const claimed = await queryRows<ReservationDbRow>(
+      handle,
+      sql`INSERT INTO reservation (project_id, operation_ref, expires_at)
+          VALUES (${projectId}, ${operationRefClean}, ${expiresAt})
+          ON CONFLICT (project_id, operation_ref) DO NOTHING
+          RETURNING *`,
+    );
+    if (claimed.length === 0) {
+      // A concurrent claim won: answer with the row it owns.
+      const winner = await queryRows<ReservationDbRow>(
+        handle,
+        sql`SELECT * FROM reservation
+            WHERE project_id = ${projectId} AND operation_ref = ${operationRefClean}
+            FOR UPDATE`,
+      );
+      if (!winner[0]) throw new Error('reservation conflict left no row');
+      return mapReservation(winner[0]);
+    }
+
+    const today = istDayKey(at);
+
+    // 3. Both cap rows must exist before the conditional update. Upserts first.
+    await tx.execute(
+      sql`INSERT INTO cap_state (scope, project_id, day, limit_minor)
+          VALUES ('portfolio', NULL, NULL, ${DEFAULT_PORTFOLIO_LIMIT_MINOR})
+          ON CONFLICT DO NOTHING`,
+    );
+    await tx.execute(
+      sql`INSERT INTO cap_state (scope, project_id, day, limit_minor)
+          VALUES ('project', ${projectId}, ${today}, ${DEFAULT_DAILY_LIMIT_MINOR})
+          ON CONFLICT DO NOTHING`,
+    );
+
+    const capRows = await queryRows<CapStateDbRow>(
+      handle,
+      sql`SELECT * FROM cap_state
+          WHERE scope = 'portfolio'
+             OR (scope = 'project' AND project_id = ${projectId} AND day = ${today})`,
+    );
+    const portfolioRow = capRows.find((row) => row.scope === 'portfolio');
+    const projectDayRow = capRows.find((row) => row.scope === 'project');
+    if (!portfolioRow || !projectDayRow) {
+      throw new Error('cap rows are missing after their upserts');
+    }
+
+    const estimateRows = await queryRows<{ estimate_id: string }>(
+      handle,
+      sql`INSERT INTO cost_estimate (project_id, capability, estimate_minor, ceiling_minor)
+          VALUES (${projectId}, ${capability}, ${estimateMinor}, ${ceilingMinor})
+          RETURNING estimate_id`,
+    );
+    const estimateId = estimateRows[0]?.estimate_id;
+    if (!estimateId) throw new Error('cost estimate insert returned no row');
+
+    // Reserve up to both limits atomically. The parentheses are load-bearing:
+    // SQL binds AND tighter than OR, and without them the portfolio cap would
+    // never be enforced.
+    await tx.execute(sql`SAVEPOINT before_caps`);
+    const updatedCaps = await queryRows<{ cap_row_id: string; scope: CapScope }>(
+      handle,
+      sql`UPDATE cap_state
+          SET reserved_minor = reserved_minor + ${estimateMinor}
+          WHERE ((scope = 'portfolio')
+                 OR (scope = 'project' AND project_id = ${projectId} AND day = ${today}))
+            AND spent_minor + reserved_minor + ${estimateMinor} <= limit_minor
+          RETURNING cap_row_id, scope`,
+    );
+
+    if (updatedCaps.length === 2) {
+      await tx.execute(sql`RELEASE SAVEPOINT before_caps`);
+    } else {
+      // Undo any single-row increment before the over-cap path starts clean.
+      await tx.execute(sql`ROLLBACK TO SAVEPOINT before_caps`);
+
+      let auth: OverCapDbRow | undefined;
+      if (options.authorizationId !== undefined) {
+        const authRows = await queryRows<OverCapDbRow>(
+          handle,
+          sql`SELECT * FROM over_cap_authorization
+              WHERE authorization_id = ${options.authorizationId}
+              FOR UPDATE`,
+        );
+        auth = authRows[0];
+        if (
+          !auth ||
+          auth.consumed_at !== null ||
+          auth.project_id !== projectId ||
+          auth.operation_ref !== operationRefClean
+        ) {
+          throw new MoneyError('OVER_CAP_NOT_AUTHORIZED', { projectId });
+        }
+      } else {
+        const authRows = await queryRows<OverCapDbRow>(
+          handle,
+          sql`SELECT * FROM over_cap_authorization
+              WHERE project_id = ${projectId}
+                AND operation_ref = ${operationRefClean}
+                AND consumed_at IS NULL
+              FOR UPDATE`,
+        );
+        auth = authRows[0];
+        if (!auth) {
+          if (options.requireAuthorization) {
+            throw new MoneyError('OVER_CAP_NOT_AUTHORIZED', { projectId });
+          }
+          throw capFailure(portfolioRow, projectDayRow, estimateMinor);
+        }
+        if (auth.project_id !== projectId || auth.operation_ref !== operationRefClean) {
+          throw new MoneyError('OVER_CAP_NOT_AUTHORIZED', { projectId });
+        }
+      }
+
+      const authScope = auth.cap_kind === 'portfolio_lifetime' ? 'portfolio' : 'project';
+      const authUpdated = await queryRows<{ cap_row_id: string }>(
+        handle,
+        sql`UPDATE cap_state
+            SET reserved_minor = reserved_minor + ${estimateMinor}
+            WHERE cap_row_id IN (${portfolioRow.cap_row_id}, ${projectDayRow.cap_row_id})
+              AND (
+                spent_minor + reserved_minor + ${estimateMinor} <= limit_minor
+                OR (scope = ${authScope}
+                    AND spent_minor + reserved_minor + ${estimateMinor}
+                        <= limit_minor + ${auth.amount_minor})
+              )
+            RETURNING cap_row_id`,
+      );
+      if (authUpdated.length !== 2) {
+        throw capFailure(portfolioRow, projectDayRow, estimateMinor, {
+          scope: authScope,
+          amountMinor: auth.amount_minor,
+        });
+      }
+
+      const consumed = await queryRows<{ authorization_id: string }>(
+        handle,
+        sql`UPDATE over_cap_authorization
+            SET consumed_at = ${at}
+            WHERE authorization_id = ${auth.authorization_id}
+              AND consumed_at IS NULL
+            RETURNING authorization_id`,
+      );
+      if (consumed.length !== 1) {
+        throw new MoneyError('OVER_CAP_NOT_AUTHORIZED', { projectId });
+      }
+
+      await appendAudit(handle, {
+        projectId,
+        actor: 'owner',
+        action: 'OVER_CAP_AUTHORIZED',
+        subjectKind: 'operation',
+        subjectId: operationRefClean,
+        details: {
+          authorizationId: auth.authorization_id,
+          projectId,
+          operationRef: operationRefClean,
+          estimateMinor,
+          capKind: auth.cap_kind,
+          amountMinor: auth.amount_minor,
+        },
+        occurredAt: at,
+      });
+    }
+
+    const updatedRows = await queryRows<ReservationDbRow>(
+      handle,
+      sql`UPDATE reservation
+          SET drawn_portfolio_row = ${portfolioRow.cap_row_id},
+              drawn_project_day = ${projectDayRow.cap_row_id},
+              estimate_id = ${estimateId},
+              reserved_minor = ${estimateMinor},
+              expires_at = ${expiresAt},
+              expired_at = NULL
+          WHERE project_id = ${projectId} AND operation_ref = ${operationRefClean}
+          RETURNING *`,
+    );
+    const finalRow = updatedRows[0];
+    if (!finalRow) throw new Error('reservation completion returned no row');
+    return mapReservation(finalRow);
+  });
+}
+
+/** C5's reserveOverCap: the same transaction, but no valid authorization is OVER_CAP_NOT_AUTHORIZED. */
+export async function reserveOverCap(
+  db: Db,
+  projectId: string,
+  estimateMinor: number,
+  operationRef: string,
+  expiresAt: Date | string,
+  options: ReserveOptions = {},
+): Promise<Reservation> {
+  return reserve(db, projectId, estimateMinor, operationRef, expiresAt, {
+    ...options,
+    requireAuthorization: true,
+  });
+}
+
+/* -------------------------------------------------------------------------- *
+ * settle / settleRecord / resolveException.
+ * -------------------------------------------------------------------------- */
+
+export type SettleRecordInput = {
+  reservationId: string;
+  operationRef: string;
+  projectId: string;
   actualMinor: number;
   overageMinor: number;
   hardLimitBreached: boolean;
   lateSettlement: boolean;
   correctsRelease: boolean;
+  providerRef: string;
+  settledAt: Date;
 };
 
-/** Defaults when no cap row exists yet: ₹500 lifetime, ₹10 per project per day. */
-export const DEFAULT_PORTFOLIO_LIMIT_MINOR = 50_000;
-export const DEFAULT_PROJECT_DAILY_LIMIT_MINOR = 1_000;
-
-const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-
-const CAPABILITY_TIMEOUT_SECONDS: Record<string, number> = {
-  reasoning: 120,
-  image: 180,
-  video: 600,
-  search: 20,
-  render: 300,
-  copy: 120,
-};
-
-/** A typed failure the caller can branch on. */
-export class LedgerError extends Error {
-  readonly code: string;
-
-  constructor(code: string, message?: string) {
-    super(message ?? code);
-    this.name = 'LedgerError';
-    this.code = code;
-  }
-}
-
-/** Thrown inside a transaction to roll it back and hand back a CapError. */
-class RefusalSignal extends Error {
-  constructor(readonly error: CapError) {
-    super(error.code);
-    this.name = 'RefusalSignal';
-  }
-}
-
-/** Thrown inside a transaction to roll it back and return a value (e.g. raced settlement). */
-class RollbackSignal extends Error {
-  constructor(readonly value: unknown) {
-    super('rollback');
-    this.name = 'RollbackSignal';
-  }
-}
-
-type RawResult = {
-  rows?: unknown;
-};
-
-async function rows<T>(executor: Db | Tx, statement: SQL): Promise<T[]> {
-  const result = (await executor.execute(statement)) as unknown;
-  if (Array.isArray(result)) return result as T[];
-  const candidate = result as RawResult | null;
-  if (candidate && Array.isArray(candidate.rows)) return candidate.rows as T[];
-  return [];
-}
-
-async function withLedgerTx<T>(work: (tx: Tx, now: Date) => Promise<T>): Promise<T> {
-  const db = await openDb();
-  const now = new Date();
-  return withTransaction(db, (tx) => work(tx, now));
-}
-
-function istDay(now: Date): string {
-  return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
-}
-
-type ReservationRow = {
-  reservation_id: string;
-  estimate_id: string;
-  project_id: string;
-  operation_ref: string;
-  reserved_minor: number | null;
-  drawn_portfolio_row: string | null;
-  drawn_project_day: string | null;
-  expires_at_ms: number | string;
-  is_expired: boolean;
-  is_settled: boolean;
-  is_released: boolean;
-};
-
-type SettlementRow = {
-  settlement_id: string;
-  actual_minor: number | string;
-  overage_minor: number | string;
-  hard_limit_breached: boolean;
-  late_settlement: boolean;
-  corrects_release: boolean;
-};
-
-type CapRow = {
-  cap_row_id: string;
-  scope: string;
-  limit_minor: number | string;
-  spent_minor: number | string;
-  reserved_minor: number | string;
-};
-
-function toSettlement(row: SettlementRow): SettlementResult {
-  return {
-    settlementId: row.settlement_id,
-    actualMinor: Number(row.actual_minor),
-    overageMinor: Number(row.overage_minor),
-    hardLimitBreached: Boolean(row.hard_limit_breached),
-    lateSettlement: Boolean(row.late_settlement),
-    correctsRelease: Boolean(row.corrects_release),
-  };
-}
-
-async function appendLedgerAudit(
-  tx: Tx,
-  projectId: string,
-  action: string,
-  subjectKind: string,
-  subjectId: string,
-  details: Record<string, unknown>,
-  occurredAt: Date,
-): Promise<void> {
-  // `audit_entry.project_id` references `project`; a ledger row may be exercised
-  // against a project id that exists only in the ledger tables, so audit only
-  // when the project row is present (which is always true in the app).
-  const found = await rows<{ present: number }>(
-    tx,
-    sql`select 1 as present from project where project_id = ${projectId} limit 1`,
-  );
-  if (found.length === 0) return;
-  await appendAudit(tx, {
-    projectId: asProjectId(projectId),
-    actor: 'worker',
-    action,
-    subjectKind,
-    subjectId,
-    details,
-    occurredAt,
-  });
-}
-
-async function lockReservation(
-  tx: Tx,
-  projectId: string,
-  operationRef: string,
-): Promise<ReservationRow | null> {
-  const found = await rows<ReservationRow>(
-    tx,
-    sql`
-      select
-        reservation_id,
-        estimate_id,
-        project_id,
-        operation_ref,
-        reserved_minor,
-        drawn_portfolio_row,
-        drawn_project_day,
-        (extract(epoch from expires_at) * 1000)::double precision as expires_at_ms,
-        (expired_at is not null) as is_expired,
-        (settled_at is not null) as is_settled,
-        (released_at is not null) as is_released
-      from reservation
-      where project_id = ${projectId} and operation_ref = ${operationRef}
-      for update
-    `,
-  );
-  return found[0] ?? null;
-}
-
-async function settlementByReservation(
-  tx: Tx,
-  reservationId: string,
-): Promise<SettlementResult | null> {
-  const found = await rows<SettlementRow>(
-    tx,
-    sql`
-      select
-        settlement_id,
-        actual_minor,
-        overage_minor,
-        hard_limit_breached,
-        late_settlement,
-        corrects_release
-      from settlement
-      where reservation_id = ${reservationId}
-      limit 1
-    `,
-  );
-  const row = found[0];
-  return row ? toSettlement(row) : null;
-}
-
-async function recordedAmount(tx: Tx, row: ReservationRow): Promise<number> {
-  if (row.reserved_minor !== null) return Number(row.reserved_minor);
-  const estimate = await rows<{ estimate_minor: number | string }>(
-    tx,
-    sql`select estimate_minor from cost_estimate where estimate_id = ${row.estimate_id} limit 1`,
-  );
-  const first = estimate[0];
-  return first ? Number(first.estimate_minor) : 0;
-}
-
-async function ensureCapRows(
-  tx: Tx,
-  projectId: string,
-  now: Date,
-): Promise<{ portfolioRowId: string; projectDayRowId: string }> {
-  const day = istDay(now);
-  await rows(
-    tx,
-    sql`
-      insert into cap_state (cap_row_id, scope, project_id, day, limit_minor)
-      values (${randomUUID()}, 'portfolio', null, null, ${DEFAULT_PORTFOLIO_LIMIT_MINOR})
-      on conflict do nothing
-    `,
-  );
-  await rows(
-    tx,
-    sql`
-      insert into cap_state (cap_row_id, scope, project_id, day, limit_minor)
-      values (${randomUUID()}, 'project', ${projectId}, ${day}, ${DEFAULT_PROJECT_DAILY_LIMIT_MINOR})
-      on conflict do nothing
-    `,
-  );
-  const portfolio = await rows<{ cap_row_id: string }>(
-    tx,
-    sql`select cap_row_id from cap_state where scope = 'portfolio' and project_id is null and day is null limit 1`,
-  );
-  const daily = await rows<{ cap_row_id: string }>(
-    tx,
-    sql`select cap_row_id from cap_state where scope = 'project' and project_id = ${projectId} and day = ${day} limit 1`,
-  );
-  const p = portfolio[0];
-  const d = daily[0];
-  if (!p || !d) throw new LedgerError('DB_UNAVAILABLE', 'The cap rows could not be read.');
-  return { portfolioRowId: p.cap_row_id, projectDayRowId: d.cap_row_id };
-}
-
-async function resolveDrawnRows(
-  tx: Tx,
-  row: ReservationRow,
-  projectId: string,
-  now: Date,
-): Promise<{ portfolioRowId: string; projectDayRowId: string }> {
-  if (row.drawn_portfolio_row && row.drawn_project_day) {
-    return { portfolioRowId: row.drawn_portfolio_row, projectDayRowId: row.drawn_project_day };
-  }
-  return ensureCapRows(tx, projectId, now);
-}
-
-async function projectBlocked(tx: Tx, projectId: string): Promise<CapError | null> {
-  const exception = await rows<{ hit: number }>(
-    tx,
-    sql`select 1 as hit from money_exception where project_id = ${projectId} and resolved_at is null limit 1`,
-  );
-  if (exception.length > 0) return { code: 'MONEY_EXCEPTION_OPEN' };
-
-  const overage = await rows<{ hit: number }>(
-    tx,
-    sql`select 1 as hit from overage where project_id = ${projectId} and acknowledged_at is null limit 1`,
-  );
-  if (overage.length > 0) return { code: 'OVERAGE_UNACKNOWLEDGED' };
-  return null;
-}
-
-async function applyCapCharge(
-  tx: Tx,
-  portfolioRowId: string,
-  projectDayRowId: string,
-  amountMinor: number,
-): Promise<number> {
-  const updated = await rows<{ cap_row_id: string }>(
-    tx,
-    sql`
-      update cap_state
-      set reserved_minor = reserved_minor + ${amountMinor}
-      where cap_row_id in (${portfolioRowId}, ${projectDayRowId})
-        and spent_minor + reserved_minor + ${amountMinor} <= limit_minor
-      returning cap_row_id
-    `,
-  );
-  return updated.length;
-}
-
-async function applyAuthorizedCharge(
-  tx: Tx,
-  portfolioRowId: string,
-  projectDayRowId: string,
-  amountMinor: number,
-  mappedScope: 'portfolio' | 'project',
-  authorizedAmountMinor: number,
-): Promise<number> {
-  const updated = await rows<{ cap_row_id: string }>(
-    tx,
-    sql`
-      update cap_state
-      set reserved_minor = reserved_minor + ${amountMinor}
-      where cap_row_id in (${portfolioRowId}, ${projectDayRowId})
-        and (
-          spent_minor + reserved_minor + ${amountMinor} <= limit_minor
-          or (
-            scope = ${mappedScope}
-            and spent_minor + reserved_minor + ${amountMinor} <= limit_minor + ${authorizedAmountMinor}
-          )
+/** Writes the immutable Settlement row, returning null when one already exists. */
+export async function settleRecord(
+  handle: Handle,
+  input: SettleRecordInput,
+): Promise<SettlementDbRow | null> {
+  const rows = await queryRows<SettlementDbRow>(
+    handle,
+    sql`INSERT INTO settlement (
+          reservation_id, operation_ref, project_id, actual_minor, overage_minor,
+          hard_limit_breached, late_settlement, corrects_release, provider_ref, settled_at
+        ) VALUES (
+          ${input.reservationId}, ${input.operationRef}, ${input.projectId},
+          ${input.actualMinor}, ${input.overageMinor}, ${input.hardLimitBreached},
+          ${input.lateSettlement}, ${input.correctsRelease}, ${input.providerRef},
+          ${input.settledAt}
         )
-      returning cap_row_id
-    `,
+        ON CONFLICT DO NOTHING
+        RETURNING *`,
   );
-  return updated.length;
+  return rows[0] ?? null;
 }
 
-async function capReached(
-  tx: Tx,
-  portfolioRowId: string,
-  projectDayRowId: string,
-  needMinor: number,
-): Promise<Extract<CapError, { code: 'CAP_REACHED' }>> {
-  const capRows = await rows<CapRow>(
-    tx,
-    sql`
-      select cap_row_id, scope, limit_minor, spent_minor, reserved_minor
-      from cap_state
-      where cap_row_id in (${portfolioRowId}, ${projectDayRowId})
-    `,
-  );
-  const portfolio = capRows.find((row) => row.cap_row_id === portfolioRowId);
-  const daily = capRows.find((row) => row.cap_row_id === projectDayRowId);
+type SettleSelector = {
+  reservationId?: string;
+  projectId?: string;
+  operationRef?: string;
+};
 
-  const portfolioRemaining = portfolio
-    ? Math.max(
-        0,
-        Number(portfolio.limit_minor) - Number(portfolio.spent_minor) - Number(portfolio.reserved_minor),
-      )
-    : 0;
-  const dailyRemaining = daily
-    ? Math.max(0, Number(daily.limit_minor) - Number(daily.spent_minor) - Number(daily.reserved_minor))
-    : 0;
-
-  if (portfolioRemaining < needMinor) {
-    return { code: 'CAP_REACHED', cap: 'portfolio_lifetime', remainingMinor: portfolioRemaining };
-  }
-  return { code: 'CAP_REACHED', cap: 'project_daily', remainingMinor: dailyRemaining };
-}
-
-async function closeExceptionAndHold(
-  tx: Tx,
-  projectId: string,
-  operationRef: string,
-  reservation: ReservationRow,
-  note: string | undefined,
-  now: Date,
-): Promise<void> {
-  const open = await rows<{ exception_id: string }>(
-    tx,
-    sql`
-      select exception_id
-      from money_exception
-      where project_id = ${projectId} and operation_ref = ${operationRef} and resolved_at is null
-      limit 1
-      for update
-    `,
-  );
-  const exception = open[0];
-  if (!exception) return;
-
-  const nowIso = now.toISOString();
-  if (note !== undefined) {
-    await rows(
-      tx,
-      sql`
-        update money_exception
-        set resolved_at = ${nowIso}::timestamptz, owner_note = ${note}
-        where exception_id = ${exception.exception_id}
-      `,
-    );
-  } else {
-    await rows(
-      tx,
-      sql`
-        update money_exception
-        set resolved_at = ${nowIso}::timestamptz
-        where exception_id = ${exception.exception_id}
-      `,
-    );
-  }
-
-  const holds = await rows<{
-    hold_id: string;
-    held_minor: number | string;
-    drawn_portfolio_row: string;
-    drawn_project_day: string;
-  }>(
-    tx,
-    sql`
-      select hold_id, held_minor, drawn_portfolio_row, drawn_project_day
-      from ops_hold
-      where exception_id = ${exception.exception_id} and released_at is null
-      limit 1
-      for update
-    `,
-  );
-  const hold = holds[0];
-  if (!hold) return;
-
-  // The hold was added to the cap rows only when the reservation had already
-  // been expired or released; undo exactly that add.
-  if (reservation.is_expired || reservation.is_released) {
-    await rows(
-      tx,
-      sql`
-        update cap_state
-        set reserved_minor = greatest(reserved_minor - ${Number(hold.held_minor)}, 0)
-        where cap_row_id in (${hold.drawn_portfolio_row}, ${hold.drawn_project_day})
-      `,
-    );
-  }
-  await rows(
-    tx,
-    sql`update ops_hold set released_at = ${nowIso}::timestamptz where hold_id = ${hold.hold_id}`,
-  );
-}
-
-/* -------------------------------------------------------------------------- *
- * Reserve
- * -------------------------------------------------------------------------- */
-
-export async function reserve(
-  projectId: string,
-  capability: string,
-  estimateMinor: number,
-  ceilingMinor: number,
-  operationRef: string,
-  windowSeconds: number,
-): Promise<ReservationResult | CapError> {
-  try {
-    return await withLedgerTx(async (tx, now) => {
-      const handleExisting = async (
-        row: ReservationRow,
-      ): Promise<ReservationResult> => {
-        const expiresMs = Number(row.expires_at_ms);
-        const newExpiresAt = new Date(now.getTime() + windowSeconds * 1000);
-
-        if (row.is_settled || row.is_released) {
-          return { reservationId: row.reservation_id, expiresAt: new Date(expiresMs) };
-        }
-        if (!row.is_expired && expiresMs > now.getTime()) {
-          return { reservationId: row.reservation_id, expiresAt: new Date(expiresMs) };
-        }
-        if (!row.is_expired) {
-          // Window passed but not swept: extend without changing the hold.
-          await rows(
-            tx,
-            sql`
-              update reservation
-              set expires_at = ${newExpiresAt.toISOString()}::timestamptz
-              where reservation_id = ${row.reservation_id}
-            `,
-          );
-          return { reservationId: row.reservation_id, expiresAt: newExpiresAt };
-        }
-
-        // Expired and swept renewal: guards, then re-apply the recorded amount.
-        const blocked = await projectBlocked(tx, projectId);
-        if (blocked) throw new RefusalSignal(blocked);
-
-        const recorded = await recordedAmount(tx, row);
-        const drawn = await resolveDrawnRows(tx, row, projectId, now);
-
-        await tx.execute(sql`SAVEPOINT ledger_cap_sp`);
-        const matched = await applyCapCharge(tx, drawn.portfolioRowId, drawn.projectDayRowId, recorded);
-        if (matched !== 2) {
-          await tx.execute(sql`ROLLBACK TO SAVEPOINT ledger_cap_sp`);
-          const failure = await capReached(tx, drawn.portfolioRowId, drawn.projectDayRowId, recorded);
-          throw new RefusalSignal(failure);
-        }
-        await tx.execute(sql`RELEASE SAVEPOINT ledger_cap_sp`);
-
-        await rows(
-          tx,
-          sql`
-            update reservation
-            set expired_at = null, expires_at = ${newExpiresAt.toISOString()}::timestamptz
-            where reservation_id = ${row.reservation_id}
-          `,
-        );
-        await appendLedgerAudit(
-          tx,
-          projectId,
-          'money.reserved',
-          'reservation',
-          row.reservation_id,
-          { renewal: true, reservedMinor: recorded },
-          now,
-        );
-        logger.info('money.reserved', {
-          projectId,
-          operationRef,
-          reservationId: row.reservation_id,
-          reservedMinor: recorded,
-          renewal: true,
-        });
-        return { reservationId: row.reservation_id, expiresAt: newExpiresAt };
-      };
-
-      // 1. Serialise on the operation's reservation row when one exists.
-      const existing = await lockReservation(tx, projectId, operationRef);
-      if (existing) return handleExisting(existing);
-
-      // 3. New work: guards first.
-      const blocked = await projectBlocked(tx, projectId);
-      if (blocked) throw new RefusalSignal(blocked);
-
-      const reservationId = randomUUID();
-      const estimateId = randomUUID();
-      const expiresAt = new Date(now.getTime() + windowSeconds * 1000);
-      const expiresIso = expiresAt.toISOString();
-
-      const claimed = await rows<{ reservation_id: string }>(
-        tx,
-        sql`
-          insert into reservation (reservation_id, estimate_id, project_id, operation_ref, expires_at)
-          values (${reservationId}, ${estimateId}, ${projectId}, ${operationRef}, ${expiresIso}::timestamptz)
-          on conflict (project_id, operation_ref) do nothing
-          returning reservation_id
-        `,
-      );
-
-      if (claimed.length === 0) {
-        const raced = await lockReservation(tx, projectId, operationRef);
-        if (!raced) throw new LedgerError('DB_UNAVAILABLE', 'The reservation claim was not readable.');
-        return handleExisting(raced);
-      }
-
-      await rows(
-        tx,
-        sql`
-          insert into cost_estimate (estimate_id, project_id, capability, estimate_minor, ceiling_minor)
-          values (${estimateId}, ${projectId}, ${capability}, ${estimateMinor}, ${ceilingMinor})
-        `,
-      );
-
-      const capRows = await ensureCapRows(tx, projectId, now);
-
-      // 5. Both cap rows under a savepoint.
-      await tx.execute(sql`SAVEPOINT ledger_cap_sp`);
-      const matched = await applyCapCharge(
-        tx,
-        capRows.portfolioRowId,
-        capRows.projectDayRowId,
-        estimateMinor,
-      );
-
-      if (matched !== 2) {
-        await tx.execute(sql`ROLLBACK TO SAVEPOINT ledger_cap_sp`);
-
-        const authorizations = await rows<{
-          authorization_id: string;
-          cap_kind: string;
-          amount_minor: number | string;
-        }>(
-          tx,
-          sql`
-            select authorization_id, cap_kind, amount_minor
-            from over_cap_authorization
-            where project_id = ${projectId}
-              and operation_ref = ${operationRef}
-              and consumed_at is null
-            for update
-          `,
-        );
-        const auth = authorizations[0];
-        if (!auth) {
-          const failure = await capReached(
-            tx,
-            capRows.portfolioRowId,
-            capRows.projectDayRowId,
-            estimateMinor,
-          );
-          throw new RefusalSignal(failure);
-        }
-
-        const mappedScope: 'portfolio' | 'project' | null =
-          auth.cap_kind === 'portfolio_lifetime'
-            ? 'portfolio'
-            : auth.cap_kind === 'project_daily'
-              ? 'project'
-              : null;
-        if (!mappedScope) throw new RefusalSignal({ code: 'OVER_CAP_NOT_AUTHORIZED' });
-
-        const authorizedAmount = Number(auth.amount_minor);
-        const authorizedMatch = await applyAuthorizedCharge(
-          tx,
-          capRows.portfolioRowId,
-          capRows.projectDayRowId,
-          estimateMinor,
-          mappedScope,
-          authorizedAmount,
-        );
-        if (authorizedMatch !== 2) {
-          throw new RefusalSignal({ code: 'OVER_CAP_NOT_AUTHORIZED' });
-        }
-
-        const consumed = await rows<{ authorization_id: string }>(
-          tx,
-          sql`
-            update over_cap_authorization
-            set consumed_at = ${now.toISOString()}::timestamptz
-            where authorization_id = ${auth.authorization_id} and consumed_at is null
-            returning authorization_id
-          `,
-        );
-        if (consumed.length !== 1) {
-          throw new RefusalSignal({ code: 'OVER_CAP_NOT_AUTHORIZED' });
-        }
-        await appendLedgerAudit(
-          tx,
-          projectId,
-          'money.over_cap_consumed',
-          'operation',
-          operationRef,
-          {
-            authorizationId: auth.authorization_id,
-            capKind: auth.cap_kind,
-            amountMinor: authorizedAmount,
-          },
-          now,
-        );
-        logger.info('money.over_cap_consumed', {
-          projectId,
-          operationRef,
-          authorizationId: auth.authorization_id,
-          capKind: auth.cap_kind,
-          amountMinor: authorizedAmount,
-        });
-      } else {
-        await tx.execute(sql`RELEASE SAVEPOINT ledger_cap_sp`);
-      }
-
-      // 6. Record the reservation.
-      await rows(
-        tx,
-        sql`
-          update reservation
-          set
-            estimate_id = ${estimateId},
-            drawn_portfolio_row = ${capRows.portfolioRowId},
-            drawn_project_day = ${capRows.projectDayRowId},
-            reserved_minor = ${estimateMinor},
-            expires_at = ${expiresIso}::timestamptz
-          where reservation_id = ${reservationId}
-        `,
-      );
-
-      await appendLedgerAudit(
-        tx,
-        projectId,
-        'money.reserved',
-        'reservation',
-        reservationId,
-        { reservedMinor: estimateMinor, capability },
-        now,
-      );
-      logger.info('money.reserved', {
-        projectId,
-        operationRef,
-        reservationId,
-        reservedMinor: estimateMinor,
-        capability,
-      });
-
-      return { reservationId, expiresAt };
-    });
-  } catch (err) {
-    if (err instanceof RefusalSignal) return err.error;
-    if (err instanceof RollbackSignal) return err.value as ReservationResult;
-    throw err;
-  }
-}
-
-/* -------------------------------------------------------------------------- *
- * Settle
- * -------------------------------------------------------------------------- */
-
-async function settleInternal(
-  projectId: string,
-  operationRef: string,
+async function runSettle(
+  handle: Handle,
+  selector: SettleSelector,
   actualMinor: number,
   providerRef: string,
-  note?: string,
+  at: Date,
+  ownerNote: string | null | undefined,
 ): Promise<SettlementResult> {
-  try {
-    return await withLedgerTx(async (tx, now) => {
-      const reservation = await lockReservation(tx, projectId, operationRef);
-      if (!reservation) {
-        throw new LedgerError('UNKNOWN_OPERATION', `No reservation for ${operationRef}.`);
-      }
+  let reservation: ReservationDbRow | undefined;
 
-      const existing = await settlementByReservation(tx, reservation.reservation_id);
-      if (existing) return existing;
+  if (selector.projectId !== undefined && selector.operationRef !== undefined) {
+    const rows = await queryRows<ReservationDbRow>(
+      handle,
+      sql`SELECT * FROM reservation
+          WHERE project_id = ${selector.projectId} AND operation_ref = ${selector.operationRef}
+          FOR UPDATE`,
+    );
+    reservation = rows[0];
+    if (!reservation) {
+      throw new MoneyError('UNKNOWN_OPERATION', { projectId: selector.projectId });
+    }
+    if (selector.reservationId !== undefined && reservation.reservation_id !== selector.reservationId) {
+      throw new MoneyError('PROJECT_MISMATCH', { projectId: selector.projectId });
+    }
+  } else if (selector.reservationId !== undefined) {
+    const rows = await queryRows<ReservationDbRow>(
+      handle,
+      sql`SELECT * FROM reservation
+          WHERE reservation_id = ${selector.reservationId}
+          FOR UPDATE`,
+    );
+    reservation = rows[0];
+    if (!reservation) throw new MoneyError('UNKNOWN_OPERATION');
+    if (selector.projectId !== undefined && reservation.project_id !== selector.projectId) {
+      throw new MoneyError('PROJECT_MISMATCH', { projectId: selector.projectId });
+    }
+    if (selector.operationRef !== undefined && reservation.operation_ref !== selector.operationRef) {
+      throw new MoneyError('PROJECT_MISMATCH', { projectId: selector.projectId });
+    }
+  } else {
+    throw new MoneyError('INVALID_INPUT', { message: 'settle needs a reservation or operation reference' });
+  }
 
-      const nowIso = now.toISOString();
-      const correctsRelease = reservation.is_released;
-      const lateSettlement = now.getTime() >= Number(reservation.expires_at_ms);
-      const reserved = await recordedAmount(tx, reservation);
-      const drawn = await resolveDrawnRows(tx, reservation, projectId, now);
-      const subtractReserved =
-        !reservation.is_expired && !reservation.is_released ? reserved : 0;
+  // The settlement existence check is made while holding the reservation lock.
+  const existingSettlements = await queryRows<SettlementDbRow>(
+    handle,
+    sql`SELECT * FROM settlement WHERE reservation_id = ${reservation.reservation_id} LIMIT 1`,
+  );
+  if (existingSettlements[0]) return mapSettlement(existingSettlements[0]);
 
-      await rows(
-        tx,
-        sql`
-          update cap_state
-          set
-            reserved_minor = greatest(reserved_minor - ${subtractReserved}, 0),
-            spent_minor = spent_minor + ${actualMinor}
-          where cap_row_id in (${drawn.portfolioRowId}, ${drawn.projectDayRowId})
-        `,
+  const reservedMinor = reservation.reserved_minor ?? 0;
+  const lateSettlement = at.getTime() >= asDate(reservation.expires_at).getTime();
+  const correctsRelease = reservation.released_at !== null;
+  const overageMinor = Math.max(0, actualMinor - reservedMinor);
+  const hardLimitBreached = actualMinor * 2 > reservedMinor * 3;
+
+  await handle.execute(sql`SAVEPOINT settle_write`);
+
+  // The reservation's own hold is still on the rows unless expiry or release
+  // already returned it.
+  if (reservation.expired_at === null && reservation.released_at === null) {
+    const returned = await queryRows<{ cap_row_id: string }>(
+      handle,
+      sql`UPDATE cap_state
+          SET reserved_minor = reserved_minor - ${reservedMinor}
+          WHERE cap_row_id IN (${reservation.drawn_portfolio_row}, ${reservation.drawn_project_day})
+          RETURNING cap_row_id`,
+    );
+    if (returned.length !== 2) {
+      throw new Error('settle could not address both drawn cap rows');
+    }
+  }
+
+  const spent = await queryRows<{ cap_row_id: string }>(
+    handle,
+    sql`UPDATE cap_state
+        SET spent_minor = spent_minor + ${actualMinor}
+        WHERE cap_row_id IN (${reservation.drawn_portfolio_row}, ${reservation.drawn_project_day})
+        RETURNING cap_row_id`,
+  );
+  if (spent.length !== 2) {
+    throw new Error('settle could not address both drawn cap rows');
+  }
+
+  const inserted = await settleRecord(handle, {
+    reservationId: reservation.reservation_id,
+    operationRef: reservation.operation_ref,
+    projectId: reservation.project_id,
+    actualMinor,
+    overageMinor,
+    hardLimitBreached,
+    lateSettlement,
+    correctsRelease,
+    providerRef,
+    settledAt: at,
+  });
+
+  if (!inserted) {
+    // A racing settle committed first: undo our cap update and return its row.
+    await handle.execute(sql`ROLLBACK TO SAVEPOINT settle_write`);
+    const winner = await queryRows<SettlementDbRow>(
+      handle,
+      sql`SELECT * FROM settlement WHERE reservation_id = ${reservation.reservation_id} LIMIT 1`,
+    );
+    if (!winner[0]) throw new Error('settlement conflict left no row');
+    return mapSettlement(winner[0]);
+  }
+  await handle.execute(sql`RELEASE SAVEPOINT settle_write`);
+
+  await handle.execute(
+    sql`UPDATE reservation SET settled_at = ${at} WHERE reservation_id = ${reservation.reservation_id}`,
+  );
+  await handle.execute(
+    sql`UPDATE operation SET state = 'settled'
+        WHERE project_id = ${reservation.project_id} AND operation_ref = ${reservation.operation_ref}`,
+  );
+
+  // Settle and exception resolution converge here, in the same transaction.
+  const openExceptions = await queryRows<ExceptionDbRow>(
+    handle,
+    sql`SELECT * FROM money_exception
+        WHERE project_id = ${reservation.project_id}
+          AND operation_ref = ${reservation.operation_ref}
+          AND resolved_at IS NULL
+        FOR UPDATE`,
+  );
+  const exception = openExceptions[0];
+  if (exception) {
+    if (ownerNote !== undefined && ownerNote !== null) {
+      await handle.execute(
+        sql`UPDATE money_exception
+            SET resolved_at = ${at}, owner_note = ${ownerNote}
+            WHERE exception_id = ${exception.exception_id}`,
       );
-
-      const overageMinor = actualMinor > reserved ? actualMinor - reserved : 0;
-      const hardLimitBreached = actualMinor * 2 > reserved * 3;
-      const settlementId = randomUUID();
-
-      const inserted = await rows<SettlementRow>(
-        tx,
-        sql`
-          insert into settlement (
-            settlement_id, reservation_id, project_id, operation_ref, actual_minor,
-            overage_minor, hard_limit_breached, late_settlement, corrects_release,
-            provider_ref, settled_at
-          ) values (
-            ${settlementId}, ${reservation.reservation_id}, ${projectId}, ${operationRef},
-            ${actualMinor}, ${overageMinor}, ${hardLimitBreached}, ${lateSettlement},
-            ${correctsRelease}, ${providerRef}, ${nowIso}::timestamptz
-          )
-          on conflict (reservation_id) do nothing
-          returning
-            settlement_id, actual_minor, overage_minor, hard_limit_breached,
-            late_settlement, corrects_release
-        `,
+    } else {
+      await handle.execute(
+        sql`UPDATE money_exception
+            SET resolved_at = ${at}
+            WHERE exception_id = ${exception.exception_id}`,
       );
+    }
 
-      if (inserted.length === 0) {
-        const raced = await settlementByReservation(tx, reservation.reservation_id);
-        if (!raced) throw new LedgerError('DB_UNAVAILABLE', 'The settlement could not be read.');
-        throw new RollbackSignal(raced);
-      }
-      const created = inserted[0];
-      if (!created) throw new LedgerError('DB_UNAVAILABLE', 'The settlement wrote no row.');
-
-      await rows(
-        tx,
-        sql`update reservation set settled_at = ${nowIso}::timestamptz where reservation_id = ${reservation.reservation_id}`,
-      );
-      await rows(
-        tx,
-        sql`
-          update operation
-          set state = 'settled'
-          where project_id = ${projectId} and operation_ref = ${operationRef}
-        `,
-      );
-
-      if (overageMinor > 0) {
-        await rows(
-          tx,
-          sql`
-            insert into overage (
-              overage_id, project_id, reservation_id, delta_minor, hard_limit_breached, opened_at
-            ) values (
-              ${randomUUID()}, ${projectId}, ${reservation.reservation_id},
-              ${overageMinor}, ${hardLimitBreached}, ${nowIso}::timestamptz
-            )
-            on conflict (reservation_id) do nothing
-          `,
+    const holds = await queryRows<HoldDbRow>(
+      handle,
+      sql`SELECT * FROM ops_hold
+          WHERE exception_id = ${exception.exception_id} AND released_at IS NULL
+          FOR UPDATE`,
+    );
+    const hold = holds[0];
+    if (hold) {
+      if (reservation.expired_at !== null || reservation.released_at !== null) {
+        const released = await queryRows<{ cap_row_id: string }>(
+          handle,
+          sql`UPDATE cap_state
+              SET reserved_minor = reserved_minor - ${hold.held_minor}
+              WHERE cap_row_id IN (${hold.drawn_portfolio_row}, ${hold.drawn_project_day})
+              RETURNING cap_row_id`,
         );
-        await appendLedgerAudit(
-          tx,
-          projectId,
-          'money.overage',
-          'settlement',
-          settlementId,
-          { overageMinor, hardLimitBreached, actualMinor, reservedMinor: reserved },
-          now,
-        );
+        if (released.length !== 2) {
+          throw new Error('exceptional hold could not address both drawn cap rows');
+        }
       }
+      await handle.execute(
+        sql`UPDATE ops_hold SET released_at = ${at}
+            WHERE hold_id = ${hold.hold_id} AND released_at IS NULL`,
+      );
+    }
+  }
 
-      if (hardLimitBreached) {
-        await appendLedgerAudit(
-          tx,
-          projectId,
-          'money.hard_limit_breached',
-          'settlement',
-          settlementId,
-          { actualMinor, reservedMinor: reserved, overageMinor },
-          now,
-        );
-        logger.warn('money.hard_limit_breached', {
-          projectId,
-          operationRef,
-          settlementId,
+  if (actualMinor > reservedMinor) {
+    const overageRows = await queryRows<OverageDbRow>(
+      handle,
+      sql`INSERT INTO overage (project_id, reservation_id, delta_minor, hard_limit_breached, opened_at)
+          VALUES (${reservation.project_id}, ${reservation.reservation_id}, ${overageMinor}, ${hardLimitBreached}, ${at})
+          ON CONFLICT (reservation_id) DO NOTHING
+          RETURNING *`,
+    );
+    if (overageRows[0]) {
+      await appendAudit(handle, {
+        projectId: reservation.project_id,
+        actor: 'system',
+        action: 'OVERAGE',
+        subjectKind: 'reservation',
+        subjectId: reservation.reservation_id,
+        details: {
+          reservationId: reservation.reservation_id,
+          operationRef: reservation.operation_ref,
+          deltaMinor: overageMinor,
           actualMinor,
-          reservedMinor: reserved,
+          reservedMinor,
+          providerRef,
+        },
+        occurredAt: at,
+      });
+      if (hardLimitBreached) {
+        await appendAudit(handle, {
+          projectId: reservation.project_id,
+          actor: 'system',
+          action: 'HARD_LIMIT_BREACH',
+          subjectKind: 'reservation',
+          subjectId: reservation.reservation_id,
+          details: {
+            reservationId: reservation.reservation_id,
+            operationRef: reservation.operation_ref,
+            deltaMinor: overageMinor,
+            actualMinor,
+            reservedMinor,
+            providerRef,
+          },
+          occurredAt: at,
         });
       }
-
-      await closeExceptionAndHold(tx, projectId, operationRef, reservation, note, now);
-
-      logger.info('money.settled', {
-        projectId,
-        operationRef,
-        settlementId,
-        actualMinor,
-        overageMinor,
-        lateSettlement,
-        correctsRelease,
-      });
-
-      return toSettlement(created);
-    });
-  } catch (err) {
-    if (err instanceof RollbackSignal) return err.value as SettlementResult;
-    throw err;
+    }
   }
+
+  return mapSettlement(inserted);
 }
 
 export async function settle(
-  projectId: string,
+  db: Db,
+  reservationId: string,
+  actualMinor: number,
+  providerRef: string,
+  options: LedgerOptions & { projectId?: string } = {},
+): Promise<SettlementResult> {
+  validateText(reservationId, 'reservationId');
+  validateNonNegativeInteger(actualMinor, 'actualMinor');
+  const providerRefClean = validateText(providerRef, 'providerRef');
+  const now = options.now ?? (() => new Date());
+
+  return db.transaction(async (tx) => {
+    const at = now();
+    return runSettle(
+      tx as unknown as Handle,
+      { reservationId, projectId: options.projectId },
+      actualMinor,
+      providerRefClean,
+      at,
+      null,
+    );
+  });
+}
+
+/** The same settle path addressed by the project-scoped operationRef (reliability design). */
+export async function settleForOperation(
+  db: Db,
+  rawProjectId: string,
   operationRef: string,
   actualMinor: number,
   providerRef: string,
+  options: LedgerOptions = {},
 ): Promise<SettlementResult> {
-  return settleInternal(projectId, operationRef, actualMinor, providerRef);
-}
+  const projectId = scope(rawProjectId).projectId;
+  const operationRefClean = validateText(operationRef, 'operationRef');
+  validateNonNegativeInteger(actualMinor, 'actualMinor');
+  const providerRefClean = validateText(providerRef, 'providerRef');
+  const now = options.now ?? (() => new Date());
 
-/* -------------------------------------------------------------------------- *
- * Release
- * -------------------------------------------------------------------------- */
-
-export async function release(
-  projectId: string,
-  operationRef: string,
-  proof: ReleaseProof,
-): Promise<{ released: boolean }> {
-  if (proof !== 'pre_send' && proof !== 'provider_confirmed') {
-    throw new LedgerError('REFUSED', 'A release requires proof: pre_send or provider_confirmed.');
-  }
-
-  return withLedgerTx(async (tx, now) => {
-    const reservation = await lockReservation(tx, projectId, operationRef);
-    if (!reservation) {
-      throw new LedgerError('UNKNOWN_OPERATION', `No reservation for ${operationRef}.`);
-    }
-    if (reservation.is_settled) return { released: false };
-    if (reservation.is_released) return { released: true };
-
-    const nowIso = now.toISOString();
-    if (!reservation.is_expired) {
-      const reserved = await recordedAmount(tx, reservation);
-      const drawn = await resolveDrawnRows(tx, reservation, projectId, now);
-
-      await rows(
-        tx,
-        sql`
-          update cap_state
-          set reserved_minor = greatest(reserved_minor - ${reserved}, 0)
-          where cap_row_id in (${drawn.portfolioRowId}, ${drawn.projectDayRowId})
-        `,
-      );
-
-      // If an exception's hold was implicit in this reservation's reserved
-      // amount, it now has to be applied to the cap rows explicitly.
-      const open = await rows<{ exception_id: string }>(
-        tx,
-        sql`
-          select exception_id
-          from money_exception
-          where project_id = ${projectId} and operation_ref = ${operationRef} and resolved_at is null
-          limit 1
-          for update
-        `,
-      );
-      const exception = open[0];
-      if (exception) {
-        const holds = await rows<{
-          hold_id: string;
-          held_minor: number | string;
-          drawn_portfolio_row: string;
-          drawn_project_day: string;
-        }>(
-          tx,
-          sql`
-            select hold_id, held_minor, drawn_portfolio_row, drawn_project_day
-            from ops_hold
-            where exception_id = ${exception.exception_id} and released_at is null
-            limit 1
-            for update
-          `,
-        );
-        const hold = holds[0];
-        if (hold) {
-          await rows(
-            tx,
-            sql`
-              update cap_state
-              set reserved_minor = reserved_minor + ${Number(hold.held_minor)}
-              where cap_row_id in (${hold.drawn_portfolio_row}, ${hold.drawn_project_day})
-            `,
-          );
-        }
-      }
-    }
-
-    await rows(
-      tx,
-      sql`update reservation set released_at = ${nowIso}::timestamptz where reservation_id = ${reservation.reservation_id}`,
+  return db.transaction(async (tx) => {
+    const at = now();
+    return runSettle(
+      tx as unknown as Handle,
+      { projectId, operationRef: operationRefClean },
+      actualMinor,
+      providerRefClean,
+      at,
+      null,
     );
-    logger.info('money.released', {
-      projectId,
-      operationRef,
-      reservationId: reservation.reservation_id,
-      proof,
-    });
-    return { released: true };
-  });
-}
-
-/* -------------------------------------------------------------------------- *
- * Expiry sweep
- * -------------------------------------------------------------------------- */
-
-export async function sweepExpired(now: Date): Promise<{ expired: number }> {
-  const nowIso = now.toISOString();
-  return withLedgerTx(async (tx) => {
-    const candidates = await rows<{ reservation_id: string }>(
-      tx,
-      sql`
-        select r.reservation_id
-        from reservation r
-        where r.expires_at < ${nowIso}::timestamptz
-          and r.expired_at is null
-          and r.settled_at is null
-          and r.released_at is null
-          and r.reserved_minor is not null
-          and not exists (
-            select 1 from money_exception e
-            where e.project_id = r.project_id
-              and e.operation_ref = r.operation_ref
-              and e.resolved_at is null
-          )
-      `,
-    );
-
-    let expired = 0;
-    for (const candidate of candidates) {
-      const locked = await rows<ReservationRow>(
-        tx,
-        sql`
-          select
-            reservation_id,
-            estimate_id,
-            project_id,
-            operation_ref,
-            reserved_minor,
-            drawn_portfolio_row,
-            drawn_project_day,
-            (extract(epoch from expires_at) * 1000)::double precision as expires_at_ms,
-            (expired_at is not null) as is_expired,
-            (settled_at is not null) as is_settled,
-            (released_at is not null) as is_released
-          from reservation
-          where reservation_id = ${candidate.reservation_id}
-          for update
-        `,
-      );
-      const row = locked[0];
-      if (!row) continue;
-      if (row.is_expired || row.is_settled || row.is_released) continue;
-      if (row.reserved_minor === null) continue;
-      if (!(Number(row.expires_at_ms) < now.getTime())) continue;
-
-      const open = await rows<{ hit: number }>(
-        tx,
-        sql`
-          select 1 as hit
-          from money_exception
-          where project_id = ${row.project_id}
-            and operation_ref = ${row.operation_ref}
-            and resolved_at is null
-          limit 1
-        `,
-      );
-      if (open.length > 0) continue;
-
-      const drawn = await resolveDrawnRows(tx, row, row.project_id, now);
-      await rows(
-        tx,
-        sql`
-          update cap_state
-          set reserved_minor = greatest(reserved_minor - ${Number(row.reserved_minor)}, 0)
-          where cap_row_id in (${drawn.portfolioRowId}, ${drawn.projectDayRowId})
-        `,
-      );
-      await rows(
-        tx,
-        sql`
-          update reservation
-          set expired_at = ${nowIso}::timestamptz
-          where reservation_id = ${row.reservation_id}
-        `,
-      );
-      expired += 1;
-    }
-    return { expired };
-  });
-}
-
-/* -------------------------------------------------------------------------- *
- * Money exceptions and over-cap authorization
- * -------------------------------------------------------------------------- */
-
-export async function openException(
-  projectId: string,
-  operationRef: string,
-): Promise<{ exceptionId: string }> {
-  return withLedgerTx(async (tx, now) => {
-    const reservation = await lockReservation(tx, projectId, operationRef);
-    if (!reservation) {
-      throw new LedgerError('UNKNOWN_OPERATION', `No reservation for ${operationRef}.`);
-    }
-
-    const open = await rows<{ exception_id: string }>(
-      tx,
-      sql`
-        select exception_id
-        from money_exception
-        where project_id = ${projectId} and operation_ref = ${operationRef} and resolved_at is null
-        limit 1
-      `,
-    );
-    const existing = open[0];
-    if (existing) return { exceptionId: existing.exception_id };
-
-    const exceptionId = randomUUID();
-    const nowIso = now.toISOString();
-    const inserted = await rows<{ exception_id: string }>(
-      tx,
-      sql`
-        insert into money_exception (exception_id, project_id, operation_ref, opened_at)
-        values (${exceptionId}, ${projectId}, ${operationRef}, ${nowIso}::timestamptz)
-        on conflict do nothing
-        returning exception_id
-      `,
-    );
-    if (inserted.length === 0) {
-      const raced = await rows<{ exception_id: string }>(
-        tx,
-        sql`
-          select exception_id
-          from money_exception
-          where project_id = ${projectId} and operation_ref = ${operationRef} and resolved_at is null
-          limit 1
-        `,
-      );
-      const other = raced[0];
-      if (other) return { exceptionId: other.exception_id };
-    }
-
-    const held = await recordedAmount(tx, reservation);
-    const drawn = await resolveDrawnRows(tx, reservation, projectId, now);
-
-    if (reservation.is_expired || reservation.is_released) {
-      await rows(
-        tx,
-        sql`
-          update cap_state
-          set reserved_minor = reserved_minor + ${held}
-          where cap_row_id in (${drawn.portfolioRowId}, ${drawn.projectDayRowId})
-        `,
-      );
-    }
-
-    await rows(
-      tx,
-      sql`
-        insert into ops_hold (
-          hold_id, exception_id, project_id, held_minor,
-          drawn_portfolio_row, drawn_project_day, opened_at
-        ) values (
-          ${randomUUID()}, ${exceptionId}, ${projectId}, ${held},
-          ${drawn.portfolioRowId}, ${drawn.projectDayRowId}, ${nowIso}::timestamptz
-        )
-      `,
-    );
-
-    logger.warn('money.exception_opened', {
-      projectId,
-      operationRef,
-      exceptionId,
-      heldMinor: held,
-    });
-    return { exceptionId };
   });
 }
 
 export async function resolveException(
-  projectId: string,
-  operationRef: string,
+  db: Db,
+  exceptionId: string,
   actualMinor: number,
-  note: string,
+  ownerNote: string,
+  options: LedgerOptions = {},
 ): Promise<SettlementResult> {
-  return settleInternal(projectId, operationRef, actualMinor, 'owner_resolved', note);
-}
+  validateText(exceptionId, 'exceptionId');
+  validateNonNegativeInteger(actualMinor, 'actualMinor');
+  const note = typeof ownerNote === 'string' ? ownerNote : '';
+  const now = options.now ?? (() => new Date());
 
-export async function acknowledgeOverage(projectId: string): Promise<void> {
-  await withLedgerTx(async (tx, now) => {
-    const updated = await rows<{ overage_id: string }>(
-      tx,
-      sql`
-        update overage
-        set acknowledged_at = ${now.toISOString()}::timestamptz
-        where project_id = ${projectId} and acknowledged_at is null
-        returning overage_id
-      `,
+  return db.transaction(async (tx) => {
+    const handle = tx as unknown as Handle;
+    const at = now();
+    const exceptions = await queryRows<ExceptionDbRow>(
+      handle,
+      sql`SELECT * FROM money_exception WHERE exception_id = ${exceptionId} FOR UPDATE`,
     );
-    await appendLedgerAudit(
-      tx,
-      projectId,
-      'OVERAGE_ACKNOWLEDGED',
-      'project',
-      projectId,
-      { count: updated.length },
-      now,
+    const exception = exceptions[0];
+    if (!exception) throw new MoneyError('UNKNOWN_EXCEPTION');
+    return runSettle(
+      handle,
+      { projectId: exception.project_id, operationRef: exception.operation_ref },
+      actualMinor,
+      `exception:${exception.exception_id}`,
+      at,
+      note,
     );
-    logger.info('OVERAGE_ACKNOWLEDGED', { projectId, count: updated.length });
-  });
-}
-
-export async function authorizeOverCap(
-  projectId: string,
-  operationRef: string,
-  capKind: CapKind,
-  amountMinor: number,
-): Promise<{ authorizationId: string }> {
-  return withLedgerTx(async (tx, now) => {
-    const authorizationId = randomUUID();
-    await rows(
-      tx,
-      sql`
-        insert into over_cap_authorization (
-          authorization_id, project_id, operation_ref, cap_kind, amount_minor, issued_at
-        ) values (
-          ${authorizationId}, ${projectId}, ${operationRef}, ${capKind},
-          ${amountMinor}, ${now.toISOString()}::timestamptz
-        )
-      `,
-    );
-    logger.info('money.over_cap_authorized', {
-      projectId,
-      operationRef,
-      capKind,
-      amountMinor,
-      authorizationId,
-    });
-    return { authorizationId };
   });
 }
 
 /* -------------------------------------------------------------------------- *
- * Reservation window (BR2.10, BR2.5)
+ * release.
  * -------------------------------------------------------------------------- */
 
-export function computeWindowSeconds(capability: string, maxAttempts: number): number {
-  const timeout = CAPABILITY_TIMEOUT_SECONDS[capability];
-  if (timeout === undefined) {
-    throw new LedgerError('UNKNOWN_CAPABILITY', `Unknown capability: ${capability}`);
+export async function release(
+  db: Db,
+  reservationId: string,
+  reason: string,
+  proof: ReleaseProof,
+  options: LedgerOptions & { projectId?: string } = {},
+): Promise<void> {
+  validateText(reservationId, 'reservationId');
+  const validProof =
+    proof !== null &&
+    typeof proof === 'object' &&
+    ((proof.kind === 'pre_send_failure' &&
+      typeof proof.detail === 'string' &&
+      proof.detail.trim() !== '') ||
+      (proof.kind === 'provider_confirmation' &&
+        typeof proof.reference === 'string' &&
+        proof.reference.trim() !== ''));
+  if (!validProof) {
+    throw new MoneyError('RELEASE_PROOF_REQUIRED', {
+      projectId: options.projectId,
+      message: 'A release needs proof: pre-send failure or provider-confirmed non-charge.',
+    });
   }
-  return timeout * (maxAttempts + 1) + 300;
+  const now = options.now ?? (() => new Date());
+  const reasonText = typeof reason === 'string' ? reason : '';
+
+  await db.transaction(async (tx) => {
+    const handle = tx as unknown as Handle;
+    const at = now();
+    const rows = await queryRows<ReservationDbRow>(
+      handle,
+      sql`SELECT * FROM reservation WHERE reservation_id = ${reservationId} FOR UPDATE`,
+    );
+    const reservation = rows[0];
+    if (!reservation) throw new MoneyError('UNKNOWN_OPERATION');
+    if (options.projectId !== undefined && reservation.project_id !== options.projectId) {
+      throw new MoneyError('PROJECT_MISMATCH', { projectId: options.projectId });
+    }
+    if (reservation.settled_at !== null) {
+      throw new MoneyError('ALREADY_SETTLED', { projectId: reservation.project_id });
+    }
+    if (reservation.released_at !== null) {
+      // A second release is idempotent and changes nothing.
+      return;
+    }
+
+    if (reservation.expired_at === null) {
+      const reservedMinor = reservation.reserved_minor ?? 0;
+      const returned = await queryRows<{ cap_row_id: string }>(
+        handle,
+        sql`UPDATE cap_state
+            SET reserved_minor = reserved_minor - ${reservedMinor}
+            WHERE cap_row_id IN (${reservation.drawn_portfolio_row}, ${reservation.drawn_project_day})
+            RETURNING cap_row_id`,
+      );
+      if (returned.length !== 2) {
+        throw new Error('release could not address both drawn cap rows');
+      }
+    }
+
+    await handle.execute(
+      sql`UPDATE reservation SET released_at = ${at}
+          WHERE reservation_id = ${reservation.reservation_id} AND released_at IS NULL`,
+    );
+    await handle.execute(
+      sql`UPDATE operation SET state = 'released'
+          WHERE project_id = ${reservation.project_id}
+            AND operation_ref = ${reservation.operation_ref}
+            AND state = 'dispatched'`,
+    );
+    // `reason` is carried in memory/audit by the caller; the row keeps the
+    // proof-bearing release timestamp. The proof is validated above so a
+    // release can never be a bare assumption.
+    void reasonText;
+  });
+}
+
+/* -------------------------------------------------------------------------- *
+ * Money exceptions and OpsHold.
+ * -------------------------------------------------------------------------- */
+
+export async function openException(
+  db: Db,
+  rawProjectId: string,
+  operationRef: string,
+  options: LedgerOptions = {},
+): Promise<MoneyExceptionRecord> {
+  const projectId = scope(rawProjectId).projectId;
+  const operationRefClean = validateText(operationRef, 'operationRef');
+  const now = options.now ?? (() => new Date());
+
+  return db.transaction(async (tx) => {
+    const handle = tx as unknown as Handle;
+    const at = now();
+    const rows = await queryRows<ReservationDbRow>(
+      handle,
+      sql`SELECT * FROM reservation
+          WHERE project_id = ${projectId} AND operation_ref = ${operationRefClean}
+          FOR UPDATE`,
+    );
+    const reservation = rows[0];
+    if (!reservation) throw new MoneyError('UNKNOWN_OPERATION', { projectId });
+
+    const already = await queryRows<ExceptionDbRow>(
+      handle,
+      sql`SELECT * FROM money_exception
+          WHERE project_id = ${projectId}
+            AND operation_ref = ${operationRefClean}
+            AND resolved_at IS NULL
+          LIMIT 1`,
+    );
+    if (already[0]) {
+      const holds = await queryRows<HoldDbRow>(
+        handle,
+        sql`SELECT * FROM ops_hold WHERE exception_id = ${already[0].exception_id} LIMIT 1`,
+      );
+      return mapException(already[0], holds[0]);
+    }
+
+    if (reservation.settled_at !== null) {
+      throw new MoneyError('ALREADY_SETTLED', { projectId });
+    }
+    const settledRows = await queryRows<{ settlement_id: string }>(
+      handle,
+      sql`SELECT settlement_id FROM settlement WHERE reservation_id = ${reservation.reservation_id} LIMIT 1`,
+    );
+    if (settledRows[0]) throw new MoneyError('ALREADY_SETTLED', { projectId });
+
+    const inserted = await queryRows<ExceptionDbRow>(
+      handle,
+      sql`INSERT INTO money_exception (project_id, operation_ref, opened_at)
+          VALUES (${projectId}, ${operationRefClean}, ${at})
+          ON CONFLICT DO NOTHING
+          RETURNING *`,
+    );
+    const exception = inserted[0];
+    if (!exception) {
+      // The partial unique index caught an idempotent concurrent open: return it.
+      const existing = await queryRows<ExceptionDbRow>(
+        handle,
+        sql`SELECT * FROM money_exception
+            WHERE project_id = ${projectId}
+              AND operation_ref = ${operationRefClean}
+              AND resolved_at IS NULL
+            LIMIT 1`,
+      );
+      if (!existing[0]) throw new Error('exception open left no row');
+      const holds = await queryRows<HoldDbRow>(
+        handle,
+        sql`SELECT * FROM ops_hold WHERE exception_id = ${existing[0].exception_id} LIMIT 1`,
+      );
+      return mapException(existing[0], holds[0]);
+    }
+
+    const heldMinor = reservation.reserved_minor ?? 0;
+
+    // If the reservation still holds its own hold (open, or expired but not yet
+    // swept), the OpsHold reclassifies it and adds nothing. If expiry or release
+    // already returned the hold, re-apply it to the same two rows.
+    if (reservation.expired_at !== null || reservation.released_at !== null) {
+      const reapplied = await queryRows<{ cap_row_id: string }>(
+        handle,
+        sql`UPDATE cap_state
+            SET reserved_minor = reserved_minor + ${heldMinor}
+            WHERE cap_row_id IN (${reservation.drawn_portfolio_row}, ${reservation.drawn_project_day})
+            RETURNING cap_row_id`,
+      );
+      if (reapplied.length !== 2) {
+        throw new Error('ops hold could not address both drawn cap rows');
+      }
+    }
+
+    const holds = await queryRows<HoldDbRow>(
+      handle,
+      sql`INSERT INTO ops_hold (
+            exception_id, project_id, held_minor, drawn_portfolio_row,
+            drawn_project_day, opened_at
+          ) VALUES (
+            ${exception.exception_id}, ${projectId}, ${heldMinor},
+            ${reservation.drawn_portfolio_row}, ${reservation.drawn_project_day}, ${at}
+          )
+          RETURNING *`,
+    );
+    const hold = holds[0];
+    if (!hold) throw new Error('ops hold insert returned no row');
+
+    await handle.execute(
+      sql`UPDATE operation SET state = 'exception'
+          WHERE project_id = ${projectId}
+            AND operation_ref = ${operationRefClean}
+            AND state <> 'settled'`,
+    );
+
+    return mapException(exception, hold);
+  });
+}
+
+/* -------------------------------------------------------------------------- *
+ * acknowledgeOverage.
+ * -------------------------------------------------------------------------- */
+
+export async function acknowledgeOverage(
+  db: Db,
+  rawProjectId: string,
+  reservationId: string,
+  ownerNote: string,
+  options: LedgerOptions = {},
+): Promise<void> {
+  const projectId = scope(rawProjectId).projectId;
+  validateText(reservationId, 'reservationId');
+  const now = options.now ?? (() => new Date());
+
+  await db.transaction(async (tx) => {
+    const handle = tx as unknown as Handle;
+    const at = now();
+    const updatedRows = await queryRows<OverageDbRow>(
+      handle,
+      sql`UPDATE overage
+          SET acknowledged_at = ${at}
+          WHERE project_id = ${projectId}
+            AND reservation_id = ${reservationId}
+            AND acknowledged_at IS NULL
+          RETURNING *`,
+    );
+    if (!updatedRows[0]) {
+      const existing = await queryRows<{ overage_id: string }>(
+        handle,
+        sql`SELECT overage_id FROM overage
+            WHERE project_id = ${projectId} AND reservation_id = ${reservationId}
+            LIMIT 1`,
+      );
+      if (existing[0]) return; // already acknowledged: idempotent
+      throw new MoneyError('UNKNOWN_OVERAGE', { projectId });
+    }
+    const overage = updatedRows[0];
+    await appendAudit(handle, {
+      projectId,
+      actor: 'owner',
+      action: 'OVERAGE_ACKNOWLEDGED',
+      subjectKind: 'overage',
+      subjectId: overage.overage_id,
+      details: {
+        overageId: overage.overage_id,
+        reservationId,
+        deltaMinor: overage.delta_minor,
+        ownerNote: typeof ownerNote === 'string' ? ownerNote : '',
+      },
+      occurredAt: at,
+    });
+  });
+}
+
+/* -------------------------------------------------------------------------- *
+ * setCap / setPortfolioCap / readCaps.
+ * -------------------------------------------------------------------------- */
+
+export type SetCapInput =
+  | { scope: 'portfolio'; limitMinor: number; note?: string }
+  | {
+      scope: 'project';
+      projectId: string;
+      day?: string;
+      limitMinor: number;
+      note?: string;
+    };
+
+export async function setCap(
+  db: Db,
+  input: SetCapInput,
+  options: LedgerOptions = {},
+): Promise<CapRow> {
+  validateNonNegativeInteger(input.limitMinor, 'limitMinor');
+  const now = options.now ?? (() => new Date());
+
+  if (input.scope === 'portfolio') {
+    const at = now();
+    return db.transaction(async (tx) => {
+      const handle = tx as unknown as Handle;
+      const before = await queryRows<CapStateDbRow>(
+        handle,
+        sql`SELECT * FROM cap_state WHERE scope = 'portfolio' FOR UPDATE`,
+      );
+      const rows = await queryRows<CapStateDbRow>(
+        handle,
+        sql`INSERT INTO cap_state (scope, project_id, day, limit_minor)
+            VALUES ('portfolio', NULL, NULL, ${input.limitMinor})
+            ON CONFLICT (scope, project_id, day)
+            DO UPDATE SET limit_minor = EXCLUDED.limit_minor
+            RETURNING *`,
+      );
+      const row = rows[0];
+      if (!row) throw new Error('portfolio cap upsert returned no row');
+      await appendAudit(handle, {
+        projectId: null,
+        actor: 'owner',
+        action: 'CAP_RAISED',
+        subjectKind: 'cap_state',
+        subjectId: row.cap_row_id,
+        details: {
+          scope: 'portfolio',
+          previousLimitMinor: before[0]?.limit_minor ?? null,
+          limitMinor: row.limit_minor,
+          note: input.note ?? '',
+        },
+        occurredAt: at,
+      });
+      return mapCapRow(row);
+    });
+  }
+
+  const projectId = scope(input.projectId).projectId;
+  const at = now();
+  const day = input.day ?? istDayKey(at);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    throw new MoneyError('INVALID_INPUT', { message: 'day must be YYYY-MM-DD' });
+  }
+  return db.transaction(async (tx) => {
+    const handle = tx as unknown as Handle;
+    const before = await queryRows<CapStateDbRow>(
+      handle,
+      sql`SELECT * FROM cap_state
+          WHERE scope = 'project' AND project_id = ${projectId} AND day = ${day}
+          FOR UPDATE`,
+    );
+    const rows = await queryRows<CapStateDbRow>(
+      handle,
+      sql`INSERT INTO cap_state (scope, project_id, day, limit_minor)
+          VALUES ('project', ${projectId}, ${day}, ${input.limitMinor})
+          ON CONFLICT (scope, project_id, day)
+          DO UPDATE SET limit_minor = EXCLUDED.limit_minor
+          RETURNING *`,
+    );
+    const row = rows[0];
+    if (!row) throw new Error('project cap upsert returned no row');
+    await appendAudit(handle, {
+      projectId,
+      actor: 'owner',
+      action: 'CAP_RAISED',
+      subjectKind: 'cap_state',
+      subjectId: row.cap_row_id,
+      details: {
+        scope: 'project',
+        projectId,
+        day,
+        previousLimitMinor: before[0]?.limit_minor ?? null,
+        limitMinor: row.limit_minor,
+        note: input.note ?? '',
+      },
+      occurredAt: at,
+    });
+    return mapCapRow(row);
+  });
+}
+
+export async function setPortfolioCap(
+  db: Db,
+  newLimitMinor: number,
+  note: string,
+  options: LedgerOptions = {},
+): Promise<CapRow> {
+  return setCap(db, { scope: 'portfolio', limitMinor: newLimitMinor, note }, options);
+}
+
+export async function readCaps(
+  db: Db,
+  rawProjectId: string,
+  options: LedgerOptions = {},
+): Promise<CapView> {
+  const projectId = scope(rawProjectId).projectId;
+  const now = options.now ?? (() => new Date());
+  const at = now();
+  const today = istDayKey(at);
+  const rows = await queryRows<CapStateDbRow>(
+    db,
+    sql`SELECT * FROM cap_state
+        WHERE scope = 'portfolio'
+           OR (scope = 'project' AND project_id = ${projectId} AND day = ${today})`,
+  );
+  const portfolioRow = rows.find((row) => row.scope === 'portfolio');
+  const projectRow = rows.find((row) => row.scope === 'project');
+  return {
+    portfolio: {
+      limitMinor: portfolioRow?.limit_minor ?? DEFAULT_PORTFOLIO_LIMIT_MINOR,
+      spentMinor: portfolioRow?.spent_minor ?? 0,
+      reservedMinor: portfolioRow?.reserved_minor ?? 0,
+    },
+    projectDaily: {
+      limitMinor: projectRow?.limit_minor ?? DEFAULT_DAILY_LIMIT_MINOR,
+      spentMinor: projectRow?.spent_minor ?? 0,
+      reservedMinor: projectRow?.reserved_minor ?? 0,
+    },
+    asOf: at.toISOString(),
+  };
+}
+
+/* -------------------------------------------------------------------------- *
+ * authorizeOverCap.
+ * -------------------------------------------------------------------------- */
+
+export type AuthorizeOverCapOptions = LedgerOptions & {
+  capKind?: OverCapKind;
+  note?: string;
+};
+
+export async function authorizeOverCap(
+  db: Db,
+  rawProjectId: string,
+  operationRef: string,
+  amountMinor: number,
+  options: AuthorizeOverCapOptions = {},
+): Promise<OverCapAuthorization> {
+  const projectId = scope(rawProjectId).projectId;
+  const operationRefClean = validateText(operationRef, 'operationRef');
+  validateNonNegativeInteger(amountMinor, 'amountMinor');
+  const capKind: OverCapKind = options.capKind ?? 'portfolio_lifetime';
+  const now = options.now ?? (() => new Date());
+
+  return db.transaction(async (tx) => {
+    const handle = tx as unknown as Handle;
+    const at = now();
+    const inserted = await queryRows<OverCapDbRow>(
+      handle,
+      sql`INSERT INTO over_cap_authorization (
+            project_id, operation_ref, cap_kind, amount_minor, issued_at
+          ) VALUES (${projectId}, ${operationRefClean}, ${capKind}, ${amountMinor}, ${at})
+          ON CONFLICT (project_id, operation_ref) DO NOTHING
+          RETURNING *`,
+    );
+    if (inserted[0]) return mapAuthorization(inserted[0]);
+
+    const existing = await queryRows<OverCapDbRow>(
+      handle,
+      sql`SELECT * FROM over_cap_authorization
+          WHERE project_id = ${projectId} AND operation_ref = ${operationRefClean}
+          FOR UPDATE`,
+    );
+    if (!existing[0]) throw new Error('over-cap authorization conflict left no row');
+    if (existing[0].consumed_at !== null) {
+      throw new MoneyError('OVER_CAP_NOT_AUTHORIZED', { projectId });
+    }
+    return mapAuthorization(existing[0]);
+  });
+}
+
+/* -------------------------------------------------------------------------- *
+ * expire — the expiry sweep.
+ * -------------------------------------------------------------------------- */
+
+export async function expire(
+  db: Db,
+  at?: Date,
+  options: LedgerOptions & { limit?: number } = {},
+): Promise<number> {
+  const sweepAt = at ?? (options.now ? options.now() : new Date());
+  const limit = options.limit ?? 1_000;
+
+  return db.transaction(async (tx) => {
+    const handle = tx as unknown as Handle;
+    const candidates = await queryRows<{ reservation_id: string }>(
+      handle,
+      sql`SELECT reservation_id FROM reservation
+          WHERE expires_at <= ${sweepAt}
+            AND expired_at IS NULL
+            AND settled_at IS NULL
+            AND released_at IS NULL
+          ORDER BY expires_at
+          LIMIT ${limit}`,
+    );
+
+    let expired = 0;
+    for (const candidate of candidates) {
+      const rows = await queryRows<ReservationDbRow>(
+        handle,
+        sql`SELECT * FROM reservation
+            WHERE reservation_id = ${candidate.reservation_id}
+            FOR UPDATE`,
+      );
+      const reservation = rows[0];
+      if (!reservation) continue;
+      // Re-check after taking the lock.
+      if (
+        reservation.expired_at !== null ||
+        reservation.settled_at !== null ||
+        reservation.released_at !== null
+      ) {
+        continue;
+      }
+      const openException = await queryRows<{ exception_id: string }>(
+        handle,
+        sql`SELECT exception_id FROM money_exception
+            WHERE project_id = ${reservation.project_id}
+              AND operation_ref = ${reservation.operation_ref}
+              AND resolved_at IS NULL
+            LIMIT 1`,
+      );
+      if (openException[0]) continue;
+
+      const reservedMinor = reservation.reserved_minor ?? 0;
+      const returned = await queryRows<{ cap_row_id: string }>(
+        handle,
+        sql`UPDATE cap_state
+            SET reserved_minor = reserved_minor - ${reservedMinor}
+            WHERE cap_row_id IN (${reservation.drawn_portfolio_row}, ${reservation.drawn_project_day})
+            RETURNING cap_row_id`,
+      );
+      if (returned.length !== 2) {
+        throw new Error('expiry could not address both drawn cap rows');
+      }
+      const marked = await queryRows<{ reservation_id: string }>(
+        handle,
+        sql`UPDATE reservation
+            SET expired_at = ${sweepAt}
+            WHERE reservation_id = ${reservation.reservation_id}
+              AND expired_at IS NULL
+            RETURNING reservation_id`,
+      );
+      if (marked.length === 1) expired += 1;
+    }
+    return expired;
+  });
+}
+
+/* -------------------------------------------------------------------------- *
+ * A function-style facade matching C5's object shape for callers that prefer it.
+ * -------------------------------------------------------------------------- */
+
+export function createLedger(db: Db, options: LedgerOptions = {}) {
+  const now = options.now;
+  return {
+    reserve: (
+      projectId: string,
+      estimateMinor: number,
+      operationRef: string,
+      expiresAt: Date | string,
+      extra: Omit<ReserveOptions, 'now'> = {},
+    ) => reserve(db, projectId, estimateMinor, operationRef, expiresAt, { ...extra, ...(now ? { now } : {}) }),
+    reserveOverCap: (
+      projectId: string,
+      estimateMinor: number,
+      operationRef: string,
+      expiresAt: Date | string,
+      extra: Omit<ReserveOptions, 'now'> = {},
+    ) =>
+      reserveOverCap(db, projectId, estimateMinor, operationRef, expiresAt, {
+        ...extra,
+        ...(now ? { now } : {}),
+      }),
+    settle: (
+      reservationId: string,
+      actualMinor: number,
+      providerRef: string,
+      extra: Omit<LedgerOptions & { projectId?: string }, 'now'> = {},
+    ) => settle(db, reservationId, actualMinor, providerRef, { ...extra, ...(now ? { now } : {}) }),
+    settleForOperation: (
+      projectId: string,
+      operationRef: string,
+      actualMinor: number,
+      providerRef: string,
+    ) => settleForOperation(db, projectId, operationRef, actualMinor, providerRef, now ? { now } : {}),
+    release: (
+      reservationId: string,
+      reason: string,
+      proof: ReleaseProof,
+      extra: Omit<LedgerOptions & { projectId?: string }, 'now'> = {},
+    ) => release(db, reservationId, reason, proof, { ...extra, ...(now ? { now } : {}) }),
+    readCaps: (projectId: string) => readCaps(db, projectId, now ? { now } : {}),
+    expire: (at?: Date, extra: { limit?: number } = {}) =>
+      expire(db, at, { ...extra, ...(now ? { now } : {}) }),
+    resolveException: (exceptionId: string, actualMinor: number, ownerNote: string) =>
+      resolveException(db, exceptionId, actualMinor, ownerNote, now ? { now } : {}),
+    acknowledgeOverage: (projectId: string, reservationId: string, ownerNote: string) =>
+      acknowledgeOverage(db, projectId, reservationId, ownerNote, now ? { now } : {}),
+    setCap: (input: SetCapInput) => setCap(db, input, now ? { now } : {}),
+    setPortfolioCap: (newLimitMinor: number, note: string) =>
+      setPortfolioCap(db, newLimitMinor, note, now ? { now } : {}),
+    authorizeOverCap: (
+      projectId: string,
+      operationRef: string,
+      amountMinor: number,
+      extra: Omit<AuthorizeOverCapOptions, 'now'> = {},
+    ) =>
+      authorizeOverCap(db, projectId, operationRef, amountMinor, { ...extra, ...(now ? { now } : {}) }),
+    openException: (projectId: string, operationRef: string) =>
+      openException(db, projectId, operationRef, now ? { now } : {}),
+    settleRecord,
+  };
 }
