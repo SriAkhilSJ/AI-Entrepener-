@@ -44,6 +44,19 @@ import {
   settlements,
   u2Schema,
 } from '../foundation/db/u2-schema';
+import {
+  affiliateCandidates,
+  creativeBriefFormatValue,
+  creativeBriefs,
+  decisionRecordStateValue,
+  decisionRecords,
+  opportunities,
+  researchReportStatusValue,
+  researchReports,
+  sources,
+  strategies,
+  u3Schema,
+} from '../foundation/db/u3-schema';
 
 export const queueKind = pgEnum('queue_kind', ['post', 'reply', 'listing', 'link', 'plan_change']);
 
@@ -926,6 +939,7 @@ export const schema = {
   refunds,
   shopOrphans,
   ...u2Schema,
+  ...u3Schema,
 };
 
 export {
@@ -943,6 +957,16 @@ export {
   qualityEvaluations,
   reservations,
   settlements,
+  researchReports,
+  opportunities,
+  affiliateCandidates,
+  sources,
+  strategies,
+  creativeBriefs,
+  decisionRecords,
+  researchReportStatusValue,
+  creativeBriefFormatValue,
+  decisionRecordStateValue,
 };
 
 export type QueueItemRow = typeof queueItems.$inferSelect;

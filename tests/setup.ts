@@ -72,6 +72,7 @@ export async function openTestDb(): Promise<Db> {
 export async function freshDb(db: Db, now: Date = NOW): Promise<SeedResult> {
   await reset(db);
   await clearU2Tables(db);
+  await clearBrainTables(db);
   seedResult = await seed(db, now);
   return seedResult;
 }
@@ -83,6 +84,21 @@ export async function clearU2Tables(db: Db): Promise<void> {
       delivery_grant, media_object, over_cap_authorization, operation, overage,
       ops_hold, money_exception, settlement, reservation, cap_state,
       cost_estimate, quality_evaluation, provider_config, job
+      RESTART IDENTITY CASCADE`,
+  );
+}
+
+/**
+ * The u3-brain unit command (recorded by plan Step 2):
+ *   npx vitest run tests/brain
+ *
+ * Empties the seven u3-brain tables. Test fixtures only.
+ */
+export async function clearBrainTables(db: Db): Promise<void> {
+  await db.execute(
+    sql`TRUNCATE TABLE
+      creative_brief, decision_record, strategy, source,
+      affiliate_candidate, opportunity, research_report
       RESTART IDENTITY CASCADE`,
   );
 }

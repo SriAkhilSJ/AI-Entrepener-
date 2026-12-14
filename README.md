@@ -405,6 +405,44 @@ npx vitest run tests/jobs tests/ledger tests/provider tests/media tests/reconcil
 npx vitest run tests/api/u2-jobs.test.ts tests/ops/u2-status.test.ts
 ```
 
+## The Brain: research, strategy and grounded answers (u3)
+
+The U3 Brain adds sourced research, a strategy with a C8-shaped creative brief,
+and the grounded "ask the Brain" answer path. Migration `0008_u3_brain.sql` adds
+seven additive tables (`research_report`, `opportunity`, `affiliate_candidate`,
+`source`, `strategy`, `creative_brief`, `decision_record`).
+
+- Every search and reasoning call goes through U2's `ProviderHub.complete` with
+  an `operationRef`; U3 never calls a provider directly.
+- Research keeps only sourced claims. A claim without an allowed source URL,
+  title and accessedAt is dropped and audited. Each `Source` carries the
+  provider/model of the call that fetched it. A report keeps the first
+  successful call's provider/model pair, immutable at the repository and
+  database boundary (BEFORE UPDATE trigger), and lists every distinct
+  provider/model pair with its search count in `contributors`.
+- An incomplete report stores `missingSections` naming every empty section and
+  a non-empty `failureReason`; a strategy can only be built from a Complete
+  report with at least two alternatives and fetched sources.
+- Answers read at most three newest reports, the latest strategy and metrics
+  through the C7 `MetricsPort` port for a rolling seven days. The deterministic
+  grounding check (`checkGrounding`) refuses or rewrites ungrounded claims and
+  answers "not measured yet" or "temporarily unavailable" when metrics are not
+  measured, never a number. `MetricsPort` is defined in
+  `src/foundation/brain/metricsPort.ts` until U7 ships the reader; the default
+  port honestly reports `measured: false`.
+- Decision records hold one shaped `proposedChange`; a niche change is stored
+  only as a proposal. U3 never writes the project niche or a `PlanChange`.
+- Route: `src/app/api/brain/route.ts` (`POST` with action `research` or `ask`,
+  `GET` latest report and strategy), guarded by owner session and project
+  ownership; another project's record is `NOT_FOUND`. All brain writes that
+  need an audit entry append one.
+
+u3-brain's own command:
+
+```bash
+npx vitest run tests/brain tests/api/u3-brain.test.ts
+```
+
 ## How it is put together
 
 ```

@@ -1,0 +1,18 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-brain",
+  "version": 1,
+  "writes": [
+    { "path": "drizzle/0008_u3_brain.sql" },
+    { "path": "drizzle/meta/_journal.json" },
+    { "path": "src/foundation/db/u3-schema.ts" },
+    { "path": "src/db/schema.ts" },
+    { "path": "src/foundation/db/schema.ts" },
+    { "path": "src/foundation/brain/" },
+    { "path": "src/app/api/brain/" },
+    { "path": "tests/setup.ts" },
+    { "path": "tests/brain/" },
+    { "path": "tests/api/u3-brain.test.ts" },
+    { "path": "README.md" }
+  ]
+}

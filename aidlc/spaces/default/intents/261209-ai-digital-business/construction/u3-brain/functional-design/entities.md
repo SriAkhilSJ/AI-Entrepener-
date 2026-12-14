@@ -72,9 +72,11 @@ entities:
       - {name: provider, type: string, required: true}
       - {name: model, type: string, required: true}
       - {name: excerpt, type: string, required: false}
+      - {name: reverified, type: boolean, required: true}
     constraints:
       - "provider and model are the pair the hub returned for the search call that fetched this source"
       - "a source's provider and model appear in its report's contributors"
+      - "reverified is true after a successful read and false when a reread fails; a failed reread keeps the source, its accessedAt and its claim, never drops it"
 
   - name: Strategy
     description: The chosen direction with at least two alternatives considered, from a complete report.
