@@ -52341,3 +52341,220 @@
 **Agent ID**: call_f4fa5ba36d27437792c14cec
 
 ---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T20:25:04Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u2-runtime
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/reviews/code-generation/units/u2-runtime/4ded2848e6ff7b5f/1.3ecc71fa68cc95e9358657b4fe059bf8.review.md
+**Recorded**: absent
+**Current**: 35acbda6ce4cdabd2dcc9eb947fb40c529dc9acf673e7b4430f925cf9e094478
+**Details**: The review file for Code Generation (u2-runtime) was edited after the reviewer finished.
+
+---
+
+## Review Completed
+**Timestamp**: 2026-12-14T20:25:04Z
+**Event**: REVIEW_COMPLETED
+**Stage**: code-generation
+**Reviewer**: aidlc-architecture-reviewer-agent
+**Unit**: u2-runtime
+**Iteration**: 1
+**Verdict**: NOT-READY
+**Review Edited After Reviewer**: yes
+**Review Verdict Dictated**: no
+**Request Fingerprint**: sha256:a6d14f35fca8a0a0dac0966eb0dbd767ac018dfaa5575cebe47199eb0f1fc77e
+**Artifact Fingerprint**: sha256:a6d14f35fca8a0a0dac0966eb0dbd767ac018dfaa5575cebe47199eb0f1fc77e
+**Request Id**: review:3ecc71fa68cc95e9358657b4fe059bf8
+**Request Source Fingerprint**: c33c97c84d7018a8948b311cdef53679a4e03099a6d4a9297d849cffccbe18c3
+**Source Fingerprint**: c33c97c84d7018a8948b311cdef53679a4e03099a6d4a9297d849cffccbe18c3
+**Unit Source Fingerprint**: sha256:971aaff4c48daf5162ae852f6496c94fc4ad22fc7e38cefa5f48ed8c434554df
+**Review Record**: .aidlc-engine/reviews/code-generation/units/u2-runtime/4ded2848e6ff7b5f/1.json
+**Review Record Digest**: sha256:49cdc718c38e827556ab2cebfcfaa50da7cfdabc1079bec7e87c920e52c558ac
+**Testing Contract**: sha256:419b2b9517eb0590962e075ba7f5ff5dc70de099f4c34f5615d4724d84efb709
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T20:25:18Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u1-foundation
+**Checkpoint**: review-receipt
+**Changed**: README.md, drizzle/0001_u1_foundation.sql, drizzle/0007_u2_runtime.sql, drizzle/meta/_journal.json, playwright.config.ts, src/app/api/jobs/route.ts, src/app/api/projects/[id]/secrets/route.ts, src/db/schema.ts, src/foundation/db/u2-schema.ts, src/foundation/jobs/runner.ts (and 51 more)
+**Recorded**: sha256:738c1c0dc9972b613b1ca1c192e0256fa338b92352b458648fb2077c537c3561
+**Current**: sha256:167c0cfd464f9de5b3e759a9295d4be1c9119b16a1094418d26cac79937ce3e7
+**Details**: README.md, drizzle/0001_u1_foundation.sql, drizzle/0007_u2_runtime.sql, drizzle/meta/_journal.json, playwright.config.ts, src/app/api/jobs/route.ts, src/app/api/projects/[id]/secrets/route.ts, src/db/schema.ts, src/foundation/db/u2-schema.ts, src/foundation/jobs/runner.ts (and 51 more) changed after the foundation Unit was reviewed; carrying on.
+
+---
+
+## Review Requested
+**Timestamp**: 2026-12-14T20:25:20Z
+**Event**: REVIEW_REQUESTED
+**Stage**: code-generation
+**Reviewer**: aidlc-architecture-reviewer-agent
+**Unit**: u2-runtime
+**Iteration**: 2
+**Artifact Fingerprint**: sha256:a6d14f35fca8a0a0dac0966eb0dbd767ac018dfaa5575cebe47199eb0f1fc77e
+**Request Id**: review:267efe9756cedfa3a5ad602ada4535bd
+**Source Fingerprint**: b3f0080ecdc58c90f3dba6d19bb4cccc7d81bfb6a7030deda5c658c112621b74
+**Unit Source Fingerprint**: sha256:23e5da38c1d52d4de596d1eb925fc8d598d0622aeba6fefab390fcbaa198a259
+**Review File**: .aidlc-engine/reviews/code-generation/units/u2-runtime/4ded2848e6ff7b5f/2.267efe9756cedfa3a5ad602ada4535bd.review.md
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-14T20:25:28Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-architecture-reviewer-agent
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-14T20:25:29Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-architecture-reviewer-agent
+**Agent ID**: call_5c4a3ea82511426fa3cf42c1
+**Review File Digest**: .aidlc-engine/reviews/domain-design/stage/f9f73b9b84710000/1.531317322daafaaa3e11b57629284232.review.md=dd44ce0c23a99a3f6c7ef67d200001a527bdb7b8369cd4acfe78c0e96352cfb6; .aidlc-engine/reviews/domain-design/stage/f9f73b9b84710000/1.b4888e120564fa7bf1f13b4307381801.review.md=3b08f4af0a7fa317bde3b70cf9f43a496a00c1926d809242b5f31ca0eab710fb; .aidlc-engine/reviews/domain-design/stage/a55b97ecc7f1b338/1.b141fcd629d89ab1ca3df4ee617619ea.review.md=8e335e5aa5f8ad2ac3982c85d7d6e4be92c195b0468bc96072d51ce924712088; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.4f1ad31a12a575754c60f4829f30ee88.review.md=d0e15c35dd89c5ed0c2228b9a33cdd6c64116fa34f8abcb4fe60c3533ceaca09; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.147ffed3b030504ea273b81768f8581d.review.md=0efb41ce4523efc0f782898759f607da764cdef464982fb0739d54e2072fb3da; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.1b8ef60fd69305901e723e3eff1fee1e.review.md=5ea22a9b1ec1deb7bfa3c13c7109461849d8910c64b32cbd67fbd8ed094fa63e; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.06d40962ffbd2ac7841044e32db6db93.review.md=bcf36759a149a77fca63042449642e32de8c41aaeb16d3d2e4b466ce5325e371; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.cecfb8bb9dced389df741e9f96d97ce0.review.md=ea9da02bb5055e0983765526bc30786f870fb075203b5407d3d8daa67a1b2e97; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.41ce3b24035e0447d847e24131c4c767.review.md=0e19cc69fea6d208270c4657f12f3b2734a35f0923acb02b191276504f4dda6e; .aidlc-engine/reviews/units-generation/stage/f9fd0f31ef0919b8/1.ae416edf276f64f0fefd83a80e57dcbf.review.md=f7454dbe643e2d7c9a5e3c515023d1422143a6a2ac7ab3daf44ee94b4ac144e9; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.c74b7f270662e1976a4d7bbde40cb3df.review.md=420ea2af049ffaa53968f83ad416e0aaeaf04daa73901ae30dea687959367d68; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.7648a319979f1c56cfda51ce9a779044.review.md=9cbeb9c4b39e9d7434326d52fa18d3cd8d7b375199e39b7d3efc1ec599f69886; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.ee57c04f44479eb99dd3a8da4c61cc19.review.md=f269ade44c1c1610ccd304e872f3ab0ac606e5ae20fc690c7fb4dc25d2aa1e64; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.976da74028ccd72439d3f8f3a90c03da.review.md=d691046956b5ef7e9d193d9633a91678d4f3fe3704fb1ec3a648138633c062cc; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.86e99fd990b0cee5431fb5dd8de65fd1.review.md=216b3bd7826030dd0152b610b73b4ee5c0d3178dd6a4abba4c4bc04e5673b512; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.27e33e1519f852507812d8e1297abbd9.review.md=34afe656fff937d089832a3547202afa9dd926890603f7a7e36a5bc43b6f4747; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.2563d38259b61bc276b977b49595af9d.review.md=9d287af8f13bb4d5b6c2eaba5ef4b44eb9e22c27acbe85ddbbdf5a06729b6709; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.7a71ea5c2430bfad54176d35d5605eee.review.md=3ebf96460def16094085ee9cc9cfebedd77c5f4a0e6a39247e0ea9235c2cd32c; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.906bf37e11038ea973516b3c94baa1da.review.md=08b4b9622d99350d20cc6bbe3b14805c5951aed8abb68b30a769ab6dca0a46f8; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.43ca6fe5cd4877405251d989b507007e.review.md=14fe0d22b0886924d65092b23d3a7a7946776575a3c6f407ffad8c485e182f78; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.89772872071809ac662bcf73f26fd94c.review.md=7b1e8496ca7d49ce98005d6a3ae9db7100ae0d07a9b42db75e5651dbb0a3c4f6; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.242f5a03bce6085e5d1f1478ab5a363b.review.md=5c4e4c2677ee80b99698dd421ce4b6366e3ac65f9dc37510a095872ee71121b6; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.c26fe3d6aeb1c9843a21172fb5fce868.review.md=6d83a31d96e41993c473b71047514e578e80702c4e72712cea35917de11a5bd9; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.acc7659e55ee9622e0ecb70b16974985.review.md=4855d98d1d098d7766b549b7be3d19a6ca4e371fbec8bae0b973d112c67126c1; .aidlc-engine/reviews/contract-design/stage/0c11ebb5909b17cc/1.f3b64a5d2f8519efedf1ce54d2c48266.review.md=182a81b9a7ae18bc0bc1fc3e338efb436b182bb12558881d825f7db48b7a6085; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.524e4bc55576f02a68c71fd2d6e916fe.review.md=6df44c73c74c72d9355afb18d217ce0db4891c565e35780241b532af5f36c6bc; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.beb5b0ff1cfece3f3cfbf92169ac6e55.review.md=fb72c7c4f470b09edb86da4499f8f9efe3a3a80d625b0eb7b2fa8059de25b6bd; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.56a760385abf25b74cb6de51abbe551b.review.md=d7544d7b0c5d740140142400a77d4abe68f30d9bb136f07ab11f426a50dffc46; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.a140c4ece509d026c629321bc1ed9ec4.review.md=d8117814fec8ccce1e29294f20c5c5b6d06b75103171766bf8215f95cd282725; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.bd00061c3ad263966e916dee76ee98bc.review.md=f747c4d1c0d8a431df358931274459b7000e7ad10108655e110e1b273130b643; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.eaaf0cd661873f41d2b2230642157613.review.md=0c24bcdedcb0fcd7ca38007380759f20147a9db3a38474db33cec4649d2df338; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.a37ff99bca39f82c63b4524398619735.review.md=93c00c2a75f769f17558dff05172c0052890599985d57183e129aa4d984bf7ad; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.e1c8e5feb37c1fae4ab59cfc52c4447c.review.md=1c5b6fc583a069877d10a72d3800841bb99d69d1a59b50240a57fcd34c074e73; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.4f9ff29cfa62151db6fc560506522482.review.md=d2221138bca13be555a0c229d5c9e17f90ccb4e957a1f58c531cfadc35afac93; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.2d830dfb840c40092803717bf581728f.review.md=2afad43207552d53b116a7c57c88144b3cb614dff43aa64a606b7b2358d582a9; .aidlc-engine/reviews/functional-design/units/u1-foundation/316a21dcdcfda885/1.0a0987d3105049c892e2182962217d5a.review.md=22d7ba27bfb1701cb0779ba6f7e916c71b805987b03ec3489f4a28d2d3095ed7; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.1ded94267ae233c5c7c7bc5bd97fecf0.review.md=8be893e6ee57a4fc0f63c619e2dc89c8c2c6c6561779c643585d92126a704137; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.f4334b3f3e131489272528cc53f125a1.review.md=33d279913ec119fdf3d5a91c2ee527d9e8dc37a2b2769c452eb1f9db9de458f0; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.676650b5b1c11ef945ca44b57b886569.review.md=d2ab3895aeceb1f46dc71d2c8cf6ff673739a335b54ff130314380ddb3ca6b8d; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.ba19a4304d25809a99a8305d8f776eab.review.md=5fa6e2f139e7ed294aa37f9d2c52e734f0fa8019ca08d6c0ad3899ac02eb71c5; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.4d57fd5c625b9db98aff20a5814dfe80.review.md=338fef0a1bfa0971f2e2aad9fd84137269d22e051a074ba56bbc3fea0e78367d; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.326c720625adec9ddbbfb36e8b59c87b.review.md=f7bd9bc5bbd22904d52e098c7ba681ea48f19ebfd161e51f7c60cc607bdf51ba; .aidlc-engine/reviews/nfr-requirements/units/u1-foundation/316a21dcdcfda885/1.65552292250046938ce3d40f602f68d2.review.md=b2c7ee72b9e72c9f5aa1f61fe1e93b3a833ff2c78127b95292cf6138f255a05d; .aidlc-engine/reviews/nfr-design/units/u1-foundation/316a21dcdcfda885/1.f5f3e442fafd765f4e31765f4d09416f.review.md=6e6ffe94590e3115d886cb37353f424577919d553488add6169168ca27b39167; .aidlc-engine/reviews/nfr-design/units/u1-foundation/316a21dcdcfda885/1.eb17ea04fd0229d4d31f468940dfadde.review.md=7351c05ed84d35567b41800898117b605342c1bf0e5c7c9bef2b08d1519f81fc; .aidlc-engine/reviews/code-generation/units/u3-mind/316a21dcdcfda885/1.b79dfe2e0f5eb4d492655594ac989beb.review.md=45fdfc8bd3731e44fc3ed614c18c2a98f867112ecc43dca77e3ecb44a8531658; .aidlc-engine/reviews/functional-design/units/u4-shop/316a21dcdcfda885/1.afea5d01ce00da7aade6854454b65d6d.review.md=6fba11bdacdfcf2f988a3e28407c4a087e4b5871464b3867410737016e9d441d; .aidlc-engine/reviews/code-generation/units/u4-shop/316a21dcdcfda885/1.44954abe8f08b23d1f8832fbdab1f64d.review.md=d33a55b6f71b0ede04f56e04197e4c53745d36e549d9c71f30b8772ad623ba45; .aidlc-engine/reviews/code-generation/units/u4-shop/316a21dcdcfda885/1.87c261b31b814e6303e3094e90a5a8f9.review.md=d978ceb843d3304c801d2b559905e5e0d7aeb3d7066ff0de8798163dcc56538e; .aidlc-engine/reviews/code-generation/units/u5-face/316a21dcdcfda885/1.3d17cd175c85abff458160e93ecfc1a9.review.md=24e6b3f9f48bb2cf9ed947d8cef997b2dd80d3d55012bdd1bd9ccdd041009a03; .aidlc-engine/reviews/units-generation/stage/cba1bd0a29fff7b8/2.2fb7391679801308097a5c6fa3047da9.review.md=c5cdc8af9f5e810e31bbf853636d5f26eb1f69e13f23cc90997e11da660efae3; .aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.9107c5bc378883412ed8af9e961d6b34.review.md=805dcc09483dd8c9b7b334b0dd35ae213efd815a2245c4f59d7292777b80f088; .aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.5e74f059acd17a9ded9cc5f9ab1d1b1c.review.md=a250285a6989b4bdafb0fd663f4c476423135d91d7b1fbf97725d0401af4e91c; .aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.06488f435f98ffcd4f697f7e70d10f12.review.md=adfbe0b42fdf4b80ae852ab68f0c4374e4e058c1c10df6c2b8055509d7fa7484; .aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.f63b18f68b4ff3407688edbfcf3908d9.review.md=a5ccd24fcf75c58c90da92a467dcb843e0eecb56bd35652eb93eec55759c4bb4; .aidlc-engine/reviews/code-generation/units/u2-runtime/4ded2848e6ff7b5f/2.267efe9756cedfa3a5ad602ada4535bd.review.md=absent
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-14T20:26:48Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/reviews/code-generation/units/u2-runtime/4ded2848e6ff7b5f/2.267efe9756cedfa3a5ad602ada4535bd.review.md
+**Context**: .aidlc-engine > reviews > code-generation > units > u2-runtime > 4ded2848e6ff7b5f > 2.267efe9756cedfa3a5ad602ada4535bd.review.md
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T20:27:08Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u2-runtime
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/reviews/code-generation/units/u2-runtime/4ded2848e6ff7b5f/2.267efe9756cedfa3a5ad602ada4535bd.review.md
+**Recorded**: absent
+**Current**: bd55f8d0ba2880ef9f6af5bf68308500bd1da9b62a8b703aae0fb5fc6c96130c
+**Details**: The review file for Code Generation (u2-runtime) was edited after the reviewer finished.
+
+---
+
+## Review Completed
+**Timestamp**: 2026-12-14T20:27:08Z
+**Event**: REVIEW_COMPLETED
+**Stage**: code-generation
+**Reviewer**: aidlc-architecture-reviewer-agent
+**Unit**: u2-runtime
+**Iteration**: 2
+**Verdict**: READY
+**Review Edited After Reviewer**: yes
+**Review Verdict Dictated**: no
+**Request Fingerprint**: sha256:a6d14f35fca8a0a0dac0966eb0dbd767ac018dfaa5575cebe47199eb0f1fc77e
+**Artifact Fingerprint**: sha256:a6d14f35fca8a0a0dac0966eb0dbd767ac018dfaa5575cebe47199eb0f1fc77e
+**Request Id**: review:267efe9756cedfa3a5ad602ada4535bd
+**Request Source Fingerprint**: b3f0080ecdc58c90f3dba6d19bb4cccc7d81bfb6a7030deda5c658c112621b74
+**Source Fingerprint**: b3f0080ecdc58c90f3dba6d19bb4cccc7d81bfb6a7030deda5c658c112621b74
+**Source Listing**: sha256:36f8ba4ffb1f43d2d5092af6acacea6dab4ef60edc46e1ab29b098a408280166
+**Unit Source Fingerprint**: sha256:23e5da38c1d52d4de596d1eb925fc8d598d0622aeba6fefab390fcbaa198a259
+**Review Record**: .aidlc-engine/reviews/code-generation/units/u2-runtime/4ded2848e6ff7b5f/2.json
+**Review Record Digest**: sha256:332d3ad07438a923c700bd482b8a96afa31b7b16a4a444ea6eb6435a61c1e2b2
+**Testing Contract**: sha256:419b2b9517eb0590962e075ba7f5ff5dc70de099f4c34f5615d4724d84efb709
+
+---
+
+## Unit Started
+**Timestamp**: 2026-12-14T20:27:27Z
+**Event**: UNIT_STARTED
+**Stage**: code-generation
+**Unit**: u2-runtime
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Unit Completed
+**Timestamp**: 2026-12-14T20:27:37Z
+**Event**: UNIT_COMPLETED
+**Stage**: code-generation
+**Unit**: u2-runtime
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T20:28:12Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: functional-design
+**Unit**: u2-runtime
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/rules.md
+**Recorded**: sha256:31f3df4c569738f894c6805159ead193cd0449fbd03e87699a6445daddea00c6
+**Current**: sha256:157cbcc2655bf48ea8507592b9612901f097e8e7284adabe115710fe24bd91e1
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/rules.md changed after the runtime Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T20:28:12Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: nfr-design
+**Unit**: u2-runtime
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/reliability-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/security-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/performance-design.md
+**Recorded**: sha256:22e9f523de4f3981390e9835c348915d9b3c14fe4e78c20400ace78f0a292f88
+**Current**: sha256:65fed4ed5e67f8f5b5317818ec9897a4a795fbb356fb13ac8d13998acd41e881
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/reliability-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/security-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/performance-design.md changed after the runtime Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-14T20:28:12Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: infrastructure-design
+**Unit**: u2-runtime
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/infrastructure-design/infrastructure-specification.md
+**Recorded**: sha256:5c511c53e364063d27fdbfdaedcda7ce48a009dacdd4aa64bf58b5747ce427de
+**Current**: sha256:ae354463276634f74405973988bd604834aceb4aa500247497b2c87335d5ae97
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/infrastructure-design/infrastructure-specification.md changed after the runtime Unit was reviewed; carrying on.
+
+---
+
+## Checkpoint Verification Recorded
+**Timestamp**: 2026-12-14T20:35:04Z
+**Event**: CHECKPOINT_VERIFICATION_RECORDED
+**Unit**: u2-runtime
+**Kind**: unit
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Verification Id**: 8cb4110f-d171-4bcc-be49-45d3adc81b25
+**Fingerprint**: sha256:83fb29a16ff0d4a41af77bd9f65c0dc220124d0e99b9be4978d74d343ed30175
+**Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Exit Code**: 0
+**Verified**: true
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-14T20:35:27Z
+**Event**: GATE_APPROVED
+**Unit**: u2-runtime
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Gate Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Gate Scope**: unit-end
+**Checkpoint**: construction-unit
+**Fingerprint**: sha256:83fb29a16ff0d4a41af77bd9f65c0dc220124d0e99b9be4978d74d343ed30175
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+**Run floors**: {"functional-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","nfr-requirements":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","nfr-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","infrastructure-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","code-generation":"STAGE_JUMPED:2026-12-12T12:20:25Z#3"}
+**Verification Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Verification Id**: 8cb4110f-d171-4bcc-be49-45d3adc81b25
+**Approved Evidence**: {"functional-design":["sha256:31f3df4c569738f894c6805159ead193cd0449fbd03e87699a6445daddea00c6",null],"nfr-requirements":["sha256:a33611bbd12786183e4662fff4556358ded77f20f9456ed3063b5bd4687ae30d",null],"nfr-design":["sha256:22e9f523de4f3981390e9835c348915d9b3c14fe4e78c20400ace78f0a292f88",null],"infrastructure-design":["sha256:5c511c53e364063d27fdbfdaedcda7ce48a009dacdd4aa64bf58b5747ce427de",null],"code-generation":["sha256:a6d14f35fca8a0a0dac0966eb0dbd767ac018dfaa5575cebe47199eb0f1fc77e","sha256:23e5da38c1d52d4de596d1eb925fc8d598d0622aeba6fefab390fcbaa198a259",{"\u0000README.md":"100644 3d0f7bf562ce5fc3424cc68e8f26966ed3bd6bfc40a000eec3a49498ac3e2a87","\u0000drizzle/0007_u2_runtime.sql":"100644 3f58fcb02525567010dbd6f4a90ba4be23758da74d4f37ca2c6cdba4388beb56","\u0000drizzle/meta/_journal.json":"100644 2ae3eebaa1729453f65e6def89458f8024f6d48a8517f1f067c08e88ef40fb5e","\u0000scripts/ops.mjs":"100644 751091976bcac4d11259007bbeddb4a7d680fad75bef2c3db05932f6d55e9acc","\u0000src/app/api/jobs/route.ts":"100644 12b9cfaf312ff9eef64e8505762e1ae30241891c944f353b38b4150350a1b451","\u0000src/db/schema.ts":"100644 0e132ad60f7562ecc2d3f9f2b443df0c24523b52dcbbe66f576a99da950856ce","\u0000src/foundation/db/u2-schema.ts":"100644 2452d75b37cd660f032e0018f1ea2bc302a45aaa3b90e9d4a158886916656275","\u0000src/foundation/jobs/runner.ts":"100644 c1b1520885edf6e6a4fa81434152c65983a2e122d048c1c04a45edd01e86da4b","\u0000src/foundation/jobs/store.ts":"100644 e2951644266e580561a8fa80894806a5bb93ceabbd53c6b74b9248aaf3254352","\u0000src/foundation/ledger/ledger.ts":"100644 f8be95b6694343b7e26b2bd3786707854ef5f47cdbe41f2c5044a41f9116e70c","\u0000src/foundation/media/storage.ts":"100644 87872ee4d4f09aecee9bc12a3060f46319252ad3211445d9eedbc03fe0580a5f","\u0000src/foundation/media/store.ts":"100644 a52b1c31ec4560bf2f444a53a4a7c67edb997c8c7a259be3cffa18fb3a0cc995","\u0000src/foundation/provider/capability.ts":"100644 3902fb88f2e65cdf2b6a7bfec39023718ba07edb8ce2e3d319d10eb905d7c5f8","\u0000src/foundation/provider/clients/http.ts":"100644 393c3b288b9a5f5209a32fa6aa0b0880ede8450a6215179bedb36c1db712af6d","\u0000src/foundation/provider/clients/index.ts":"100644 50162e2ce4f34cf9219bba63df33ae0b850d1153d4691c52a586bce4c93b5db7","\u0000src/foundation/provider/clients/openai.ts":"100644 7c1a0ceb8a0b65eaed3e57eed0260e3fb1c2601d9df250c51e8cbdbc08f34bcb","\u0000src/foundation/provider/clients/openrouter.ts":"100644 d55bdb8caa9513348111f3e19f838aaedc7a83fa3642efb70689c3dc05b43ac8","\u0000src/foundation/provider/hub.ts":"100644 07995f9bd0e9e410cc604b873cae4649d288e22b611a1dfb8feda05608786e23","\u0000src/foundation/provider/selection.ts":"100644 b260bac9868148a74a909522faab421d81f58210d0d4f689498b8ab7dc80b81e","\u0000src/foundation/provider/types.ts":"100644 8c26a192da5a445a106b4ffe11af39e3dfc90eea8ceb36eb3b673c9acedc48b4","\u0000src/foundation/reconcile/sweep.ts":"100644 28e485416c36283b55d095e2cc64d3f155b2ff9c2c9cf2ae3fd93118627af295","\u0000tests/api/u2-jobs.test.ts":"100644 e461633af8af4d3a3e6e99782f649c3a673932c0bddf57ef36354afa3178a41c","\u0000tests/fixtures/u2.ts":"100644 7abdef5838c48b6be4db00be225a5f5d15f5d7d563c198de7dcfe584d0725d1e","\u0000tests/jobs/claim.test.ts":"100644 083a4129259d466cce5cb498ffc43d12412a953b2d67ceafb5480f73f7fd56a4","\u0000tests/jobs/retry.test.ts":"100644 d451d29dc4c027551d6a82aa0f4908b8f26191ae6de7df129b8cdec3e1f19581","\u0000tests/jobs/status.test.ts":"100644 bbdd0ff4a9f851ca3e31255ad956b233563d30d23de3ee8a7210d9d84331aa48","\u0000tests/ledger/concurrency.test.ts":"100644 d6d040994889b8b317719d343aa24adcdf7963e090791e045b9d4a0e35b428b2","\u0000tests/ledger/correction.test.ts":"100644 b45a64631c196ede1333c88530663e4a689fd22a3b340fc5173b63d197e030bb","\u0000tests/ledger/exception-race.test.ts":"100644 8ef032e94ead7828028bcf1e46a1673a32fd5425274ddf8e43a7d98efc45f069","\u0000tests/ledger/expiry.test.ts":"100644 478ef22e346914469c27e593aaf444c128d6b0f10ad42fff68ccc45749e7a670","\u0000tests/ledger/hold.test.ts":"100644 02fa52e69acc4d924ae8696056d13e42e91e8c8b9789487f28ac06797427db1c","\u0000tests/ledger/identity.test.ts":"100644 8a606778bc7c73fadaf4f0101d424061fcaf33a7fedc0aa14388cc9ed6cca34a","\u0000tests/ledger/overage-ack.test.ts":"100644 df1f6db8759e13356bcb2b4008c9363a6dd966d890568ba0ead231e33216ddd7","\u0000tests/ledger/overcap.test.ts":"100644 44889f7bc3052d0335ec3f09015cc4c041669c6e79349d47ae29a648d29fcafa","\u0000tests/ledger/release.test.ts":"100644 10db79185f00cc7af3bb133eb3d115ebc3c47f84b4d14e2bd7cb00507190ac5c","\u0000tests/ledger/reserve.test.ts":"100644 f03067b6486704ed8d60c210b6ce20cc9b7ec5227095ea0da6ac4133f2e1b598","\u0000tests/ledger/settle.test.ts":"100644 5d29f845cabc4e8089dcfe8d49dfcfe3eff9a9bc3b88e18d7bc4173a5f62b5d7","\u0000tests/ledger/sweep-vs-exception.test.ts":"100644 35a1c16dfe478cd12bf235d2869c58c4bf88be130b64a183acc3dfb70f525c56","\u0000tests/ledger/twin-last-room.test.ts":"100644 b838c3cac1d3532cca3a7851ef8268152911c6af56654a8e3c0cc4fabfa38f6e","\u0000tests/ledger/window.test.ts":"100644 088d72add946f69f12d12cfb1d95c06cc48db0d5ecbd8340b80c1619838ddda8","\u0000tests/media/delivery-concurrency.test.ts":"100644 361c2b0b682b76fe9d493cb0eb3827262355d7e055feba7c82fb1215a17d9313","\u0000tests/media/delivery.test.ts":"100644 0b369f30a3083e0f2698133640bf452fc85a828b3d63c258d715ffb3872b3e64","\u0000tests/media/isolation.test.ts":"100644 d0421f33851fe966ba4a1a8fdd6a0e5c6a5f00f9937142c3cf3d071d67833ae6","\u0000tests/ops/u2-status.test.ts":"100644 aff9d6ed535dfc757fa3c5546fa4da095ab09c465d91f36cc736904c2f3b6b1a","\u0000tests/provider/hub.test.ts":"100644 c1dff3844e023d1c0463d7c0e395b9442c070331673a848d1ad0f87a603203e2","\u0000tests/provider/selection.test.ts":"100644 92c73c9220ef6086e981efbfda7a51f412fe592ccde5a3ecf60aa3faba1c31e4","\u0000tests/provider/ssrf.test.ts":"100644 a78da2d88d081fe273e5e44ae6196db381312054714512dc5bf8aecc9cf471a2","\u0000tests/reconcile/sweep.test.ts":"100644 d8953af885713f25081c29b33269ffa690c75a4b493316e8ecef5c4de9c33684"}]}
+**Autonomous**: true
+**Review Finding Dispositions**: {"version":1,"dispositions":[{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/code-generation/code-generation-plan.md","id":"R-06","fingerprint":"sha256:6820e3754e7f02d07521ea8f285dbed25243ba7c0dd6b6df5b8fca51a45e261d","status":"Approved autonomously","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/code-generation/units/u2-runtime/4ded2848e6ff7b5f/2.json","digest":"sha256:332d3ad07438a923c700bd482b8a96afa31b7b16a4a444ea6eb6435a61c1e2b2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-04","fingerprint":"sha256:1d78f8880c2eaf0f12dd026da337944af2be2218b2f48dc6f50e428f9aaa28d9","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-08","fingerprint":"sha256:edc6939dcd3d008acd245ee28f6bb3d5a543a6559adb455f72ae8437f7508bd1","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-11","fingerprint":"sha256:8f1dd5c5cb65f89035844e5824fdbe7bd2f8021ec11a29d3071e1a1572ef55e7","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-12","fingerprint":"sha256:dfa4b3e63f0c6864e1dd60a5c1434abf57ead1146b82e4e7fb3f6ed08a05ec4c","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-13","fingerprint":"sha256:822b2d57d75140029ffae033276e92477c6823d49999187ede365dba5527b4f8","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-14","fingerprint":"sha256:676c30f0bc819026f569b35e983c8868900995ed9e959fd8387861aaf7bbbcd8","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-15","fingerprint":"sha256:7f6947f8e06b178ea95a6a17e8440a721fab27f362880e367423b437fbb897d9","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-16","fingerprint":"sha256:421de1e4b0b049648e87f574d33468c88ee5dc5e09040ff4bf7c7ab5ca2ea4d2","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-17","fingerprint":"sha256:3e6d63daa64b230b46188eb33b85d80dd9a56bb7d6520397e56179dc4377416a","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-18","fingerprint":"sha256:5ce999cc10b93f6fd7f02094614e4a0f69cc7c430f860a44ec0421209ff83593","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-19","fingerprint":"sha256:95d8e74370d095615e4b70487b1374af745c73b751dabd77058bcff851e3c390","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md","id":"R-20","fingerprint":"sha256:8337541285b855df7afc31b7d230e6ff1d9141b0b0af6a8417d1f6315e6b7ceb","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u2-runtime/4ded2848e6ff7b5f/3.json","digest":"sha256:cc7a6ab13a6cafaafe51841ba429d0a6e7de3e2282c7d266dac9fd3f0742e4c2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/infrastructure-design/cicd-pipeline.md","id":"R-01","fingerprint":"sha256:ba3302b638a8e6b3077ee3de15ac58cdb6fd3ab5fea836b82c8595189f9e8c47","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/infrastructure-design/units/u2-runtime/4ded2848e6ff7b5f/1.json","digest":"sha256:953a6d84a59de55df55d6b545ce1a30e17762df4e28728543a57ab63b41639a7"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/infrastructure-design/cicd-pipeline.md","id":"R-02","fingerprint":"sha256:1216c8a15673fb91c283baeab15273751ee32a8cc1fd06c045f61d7067953ee2","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/infrastructure-design/units/u2-runtime/4ded2848e6ff7b5f/1.json","digest":"sha256:953a6d84a59de55df55d6b545ce1a30e17762df4e28728543a57ab63b41639a7"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/infrastructure-design/cicd-pipeline.md","id":"R-03","fingerprint":"sha256:5cc2c34859d31369b2ef891e86af49ccdd9c1cd13052fa5491d6b0fc793139a6","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/infrastructure-design/units/u2-runtime/4ded2848e6ff7b5f/1.json","digest":"sha256:953a6d84a59de55df55d6b545ce1a30e17762df4e28728543a57ab63b41639a7"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/infrastructure-design/cicd-pipeline.md","id":"R-04","fingerprint":"sha256:075c97728b57f26e09cb5aea82b9d278bf3f372361922cb8a24b72a23be99b7b","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/infrastructure-design/units/u2-runtime/4ded2848e6ff7b5f/1.json","digest":"sha256:953a6d84a59de55df55d6b545ce1a30e17762df4e28728543a57ab63b41639a7"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/security-design.md","id":"R-04","fingerprint":"sha256:82c5f2234cb26b3c20da40d3cbb346e66190f99160c37bd01c84e3ed884aa439","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/nfr-design/units/u2-runtime/4ded2848e6ff7b5f/2.json","digest":"sha256:1a3cb40ea04e16e5c66a6a66718214f969727b1ebdaa0d852859be859b56e8e3"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/security-design.md","id":"R-05","fingerprint":"sha256:53d4331326d9ed3d4a6a211e6ba6546145db22592ff779c98016733c6d210b8f","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/nfr-design/units/u2-runtime/4ded2848e6ff7b5f/2.json","digest":"sha256:1a3cb40ea04e16e5c66a6a66718214f969727b1ebdaa0d852859be859b56e8e3"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/security-design.md","id":"R-06","fingerprint":"sha256:30c33a5e6ed567be11c9bd69d2a3937689f6a6872fbd41979de46618ce9970ab","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-design/units/u2-runtime/4ded2848e6ff7b5f/2.json","digest":"sha256:1a3cb40ea04e16e5c66a6a66718214f969727b1ebdaa0d852859be859b56e8e3"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/security-design.md","id":"R-07","fingerprint":"sha256:edd05f03a18381a4d8b628835edd037123c664186e72b4aa51f15bde8a5868d8","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-design/units/u2-runtime/4ded2848e6ff7b5f/2.json","digest":"sha256:1a3cb40ea04e16e5c66a6a66718214f969727b1ebdaa0d852859be859b56e8e3"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-design/security-design.md","id":"R-08","fingerprint":"sha256:459e8a1978211ce9100286f39df98524ab4044ae1dbf816ad303241814e8e1dc","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-design/units/u2-runtime/4ded2848e6ff7b5f/2.json","digest":"sha256:1a3cb40ea04e16e5c66a6a66718214f969727b1ebdaa0d852859be859b56e8e3"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/nfr-requirements/security-requirements.md","id":"R-01","fingerprint":"sha256:2613041e2a0490fac30b84d1b90328885a92ec5235d9b246d781ac161b155ae6","status":"Approved autonomously","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u2-runtime/4ded2848e6ff7b5f/1.json","digest":"sha256:c834d1276793eefca2c8cc3d78ec0918f38b77ba9725cb8eb75df57de9bd274d"}}]}
+
+---
