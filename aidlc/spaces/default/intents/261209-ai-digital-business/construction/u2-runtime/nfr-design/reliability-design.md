@@ -17,10 +17,10 @@ transaction:
       if existing.expired_at is null:                                -- hold still on the rows
           UPDATE reservation SET expires_at = :newExpiry WHERE id = existing.id
           return the updated row
-      -- expired and swept: the hold was returned, so re-check and re-apply
-      rows = UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
+      -- expired and swept: re-apply the reservation's RECORDED reservedMinor (not a new estimate)
+      rows = UPDATE cap_state SET reserved_minor = reserved_minor + existing.reserved_minor
               WHERE cap_row_id IN (existing.drawn_portfolio_row, existing.drawn_project_day)
-                AND spent_minor + reserved_minor + :estimate <= limit_minor
+                AND spent_minor + reserved_minor + existing.reserved_minor <= limit_minor
               RETURNING cap_row_id
       if rows != 2:
           ROLLBACK                                    -- never leave one row incremented
@@ -40,9 +40,13 @@ transaction:
       ROLLBACK
       return the existing reservation for (:p, :ref)   -- a concurrent claim won
 
-  -- 3. both rows must exist before the conditional update
+  -- 3. both rows must exist before the conditional update; capture their ids now
   INSERT INTO cap_state ... ON CONFLICT DO NOTHING       -- portfolio row
   INSERT INTO cap_state ... ON CONFLICT DO NOTHING       -- project-day row
+  capRows = SELECT cap_row_id, scope FROM cap_state
+             WHERE (scope='portfolio') OR (scope='project' AND project_id=:p AND day=:today)
+  portfolioRow = capRows.portfolio.cap_row_id
+  projectDayRow = capRows.project.cap_row_id
   INSERT INTO cost_estimate (project_id, capability, estimate_minor, ceiling_minor)
        VALUES (:p, :capability, :estimate, :ceiling) RETURNING estimate_id
 
@@ -81,7 +85,7 @@ transaction:
       UPDATE over_cap_authorization SET consumed_at = now() WHERE id = auth.id
       audit OVER_CAP_AUTHORIZED
   -- the estimate row created in step 2 is the one the reservation points at
-  UPDATE reservation SET drawn_portfolio_row = ..., drawn_project_day = ...,
+  UPDATE reservation SET drawn_portfolio_row = :portfolioRow, drawn_project_day = :projectDayRow,
                          estimate_id = :estimateId, reserved_minor = :estimate,
                          expires_at = :newExpiry, expired_at = null
    WHERE project_id=:p AND operation_ref=:ref
@@ -150,7 +154,7 @@ A release is a statement that no charge happened; it is not infallible. When the
 
 An unreadable cost is not project-local: the ₹500 lifetime cap is shared. The arithmetic, exactly:
 
-1. Opening an exception locks the reservation row with `SELECT ... FOR UPDATE` and reads `expiredAt`, `settledAt`, `releasedAt` under that lock, then records an `OpsHold` carrying the **same two row anchors** as the reservation and `heldMinor` = the reserved amount (or the estimate when the hold already expired). Because the expiry sweep takes the same lock, the two cannot interleave.
+1. Opening an exception locks the reservation row with `SELECT ... FOR UPDATE`, then first checks for an open exception on this `(projectId, operationRef)`: if one exists it is returned and **no second OpsHold is created** (idempotent, including under concurrent reconciliation). Otherwise it reads `expiredAt`, `settledAt`, `releasedAt` under that lock and records an `OpsHold` carrying the **same two row anchors** as the reservation and `heldMinor` = the reserved amount (or the estimate when the hold already expired). Because the expiry sweep takes the same lock, the two cannot interleave.
 2. **Reservation still holding its own hold** — open, or expired but not yet swept, which includes the window between the reservation's expiry and the exception's eligibility; the sweep now skips reservations with an open exception, so this state persists: the OpsHold reclassifies it and adds nothing to `reserved_minor`.
 3. **Reservation expired and swept** (or **released**): its hold was returned, so the OpsHold re-applies the full `heldMinor` to those same two rows — `reserved_minor = reserved_minor + heldMinor` — which is what actually reduces the room other projects can use.
 4. `resolveException(exceptionId, actual, note)` runs **one transaction** that:

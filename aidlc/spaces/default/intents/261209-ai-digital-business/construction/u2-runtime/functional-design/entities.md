@@ -163,6 +163,9 @@ entities:
       - {name: jobId, type: identifier, required: false}
       - {name: projectId, type: identifier, required: true}
       - {name: provider, type: string, required: true}
+      - {name: model, type: string, required: false}
+      - {name: qualityEvidence, type: map, required: false}
+      - {name: usage, type: map, required: false}
       - {name: state, type: enum, required: true, values: [dispatched, settled, released, exception]}
       - {name: dispatchedAt, type: timestamp, required: true}
     constraints:
@@ -178,6 +181,8 @@ entities:
       - {name: resolvedAt, type: timestamp, required: false}
       - {name: ownerNote, type: string, required: false}
     constraints:
+      - "at most one open exception per (projectId, operationRef): a partial unique index where resolvedAt is null"
+      - "opening is idempotent under the reservation lock: a second or concurrent open returns the existing open exception and creates no second OpsHold"
       - "an open exception blocks new reservations for its project and places an OpsHold against the portfolio cap too"
       - "it is never closed by assuming zero cost"
 
