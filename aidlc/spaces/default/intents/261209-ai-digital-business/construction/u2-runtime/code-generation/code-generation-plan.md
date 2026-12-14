@@ -49,25 +49,25 @@
 
 ## Step 7 — Jobs
 
-- [ ] `src/foundation/jobs/runner.ts` — claim with `SKIP LOCKED`, lease, attempt, retry with jitter, timeout
-- [ ] `src/foundation/jobs/store.ts` — enqueue, status, list
+- [x] `src/foundation/jobs/runner.ts` — claim with `SKIP LOCKED`, lease, attempt, retry with jitter, timeout
+- [x] `src/foundation/jobs/store.ts` — enqueue, status, list
 
 ## Step 8 — Job tests
 
-- [ ] `tests/jobs/claim.test.ts` — one worker per job; expired lease returns it
-- [ ] `tests/jobs/status.test.ts` — status is readable within 60 s of enqueue (BR2.1)
-- [ ] `tests/jobs/retry.test.ts` — three attempts max; no retry on a permanent error
+- [x] `tests/jobs/claim.test.ts` — one worker per job; expired lease returns it
+- [x] `tests/jobs/status.test.ts` — status is readable within 60 s of enqueue (BR2.1)
+- [x] `tests/jobs/retry.test.ts` — three attempts max; no retry on a permanent error
 
 ## Step 9 — Media
 
-- [ ] `src/foundation/media/store.ts` — put, get, delete, delivery link with HMAC and count
-- [ ] `src/foundation/media/storage.ts` — the storage adapter behind an interface
+- [x] `src/foundation/media/store.ts` — put, get, delete, delivery link with HMAC and count
+- [x] `src/foundation/media/storage.ts` — the storage adapter behind an interface
 
 ## Step 10 — Media tests
 
-- [ ] `tests/media/isolation.test.ts` — another project is `NotFound`; creating a DeliveryGrant for another project's media is refused before a token exists
-- [ ] `tests/media/delivery.test.ts` — 7 days, 5 downloads, tampered token refused
-- [ ] `tests/media/delivery-concurrency.test.ts` — two concurrent reads at the final download: exactly one receives the file, the count never exceeds max
+- [x] `tests/media/isolation.test.ts` — another project is `NotFound`; creating a DeliveryGrant for another project's media is refused before a token exists
+- [x] `tests/media/delivery.test.ts` — 7 days, 5 downloads, tampered token refused
+- [x] `tests/media/delivery-concurrency.test.ts` — two concurrent reads at the final download: exactly one receives the file, the count never exceeds max
 
 ## Step 11 — Reconciliation
 
