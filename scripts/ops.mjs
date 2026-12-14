@@ -60,8 +60,49 @@ const AUDIT_SQL = `
    ORDER BY project_id, occurred_at DESC, rn
 `;
 
+/** u2-runtime's cost lines: both caps, open exceptions, and recent provider calls. */
+const CAPS_SQL = `
+  SELECT scope::text AS scope,
+         project_id,
+         day,
+         limit_minor,
+         spent_minor,
+         reserved_minor
+    FROM cap_state
+   ORDER BY CASE scope WHEN 'portfolio' THEN 0 ELSE 1 END, day NULLS FIRST, project_id NULLS FIRST
+`;
+
+const OPEN_EXCEPTIONS_SQL = `
+  SELECT project_id, operation_ref, opened_at
+    FROM money_exception
+   WHERE resolved_at IS NULL
+   ORDER BY opened_at, exception_id
+`;
+
+const PROVIDER_CALLS_SQL = `
+  SELECT o.project_id,
+         o.operation_ref,
+         o.provider,
+         o.model,
+         o.state::text AS state,
+         o.dispatched_at,
+         s.actual_minor,
+         s.overage_minor,
+         s.settled_at
+    FROM operation o
+    LEFT JOIN settlement s
+           ON s.project_id = o.project_id
+          AND s.operation_ref = o.operation_ref
+   ORDER BY o.dispatched_at DESC, o.operation_ref
+   LIMIT 20
+`;
+
 function iso(value) {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function isoOrNull(value) {
+  return value === null || value === undefined ? null : iso(value);
 }
 
 /**
@@ -73,6 +114,9 @@ export async function statusReport({ query, now = new Date() } = {}) {
 
   const projectResult = await query(PROJECTS_SQL);
   const auditResult = await query(AUDIT_SQL);
+  const capResult = await query(CAPS_SQL);
+  const exceptionResult = await query(OPEN_EXCEPTIONS_SQL);
+  const providerCallResult = await query(PROVIDER_CALLS_SQL);
 
   const auditByProject = new Map();
   for (const row of auditResult.rows ?? []) {
@@ -101,7 +145,34 @@ export async function statusReport({ query, now = new Date() } = {}) {
     audit: auditByProject.get(row.project_id) ?? [],
   }));
 
-  return { generatedAt: now.toISOString(), projects };
+  const costLines = {
+    caps: (capResult.rows ?? []).map((row) => ({
+      scope: row.scope,
+      projectId: row.project_id ?? null,
+      day: row.day ?? null,
+      limitMinor: Number(row.limit_minor),
+      spentMinor: Number(row.spent_minor),
+      reservedMinor: Number(row.reserved_minor),
+    })),
+    openExceptions: (exceptionResult.rows ?? []).map((row) => ({
+      projectId: row.project_id,
+      operationRef: row.operation_ref,
+      openedAt: iso(row.opened_at),
+    })),
+    providerCalls: (providerCallResult.rows ?? []).map((row) => ({
+      projectId: row.project_id,
+      operationRef: row.operation_ref,
+      provider: row.provider,
+      model: row.model ?? null,
+      state: row.state,
+      dispatchedAt: iso(row.dispatched_at),
+      actualMinor: row.actual_minor === null || row.actual_minor === undefined ? null : Number(row.actual_minor),
+      overageMinor: row.overage_minor === null || row.overage_minor === undefined ? null : Number(row.overage_minor),
+      settledAt: isoOrNull(row.settled_at),
+    })),
+  };
+
+  return { generatedAt: now.toISOString(), projects, costLines };
 }
 
 /** The report as plain lines. No secret can appear: none is read. */
@@ -110,10 +181,9 @@ export function renderReport(report) {
 
   if (report.projects.length === 0) {
     lines.push('No projects yet.');
-    return lines;
+  } else {
+    lines.push(`${report.projects.length} project${report.projects.length === 1 ? '' : 's'}`, '');
   }
-
-  lines.push(`${report.projects.length} project${report.projects.length === 1 ? '' : 's'}`, '');
 
   report.projects.forEach((project, index) => {
     lines.push(`${index + 1}. ${project.name}`);
@@ -135,6 +205,46 @@ export function renderReport(report) {
     }
     lines.push('');
   });
+
+  const costLines = report.costLines ?? { caps: [], openExceptions: [], providerCalls: [] };
+  lines.push('', 'u2-runtime cost lines', '');
+
+  if (costLines.caps.length === 0) {
+    lines.push('   caps: none yet');
+  } else {
+    for (const cap of costLines.caps) {
+      const who =
+        cap.scope === 'portfolio'
+          ? 'portfolio'
+          : `project ${cap.projectId ?? '?'}${cap.day ? ` ${cap.day}` : ''}`;
+      lines.push(
+        `   cap ${who}: limit ${cap.limitMinor} spent ${cap.spentMinor} reserved ${cap.reservedMinor}`,
+      );
+    }
+  }
+
+  if (costLines.openExceptions.length === 0) {
+    lines.push('   open money exceptions: none');
+  } else {
+    for (const exception of costLines.openExceptions) {
+      lines.push(
+        `   !! open money exception: project ${exception.projectId} operation ${exception.operationRef} opened ${exception.openedAt}`,
+      );
+    }
+  }
+
+  if (costLines.providerCalls.length === 0) {
+    lines.push('   provider calls: none');
+  } else {
+    lines.push(`   provider calls (last ${costLines.providerCalls.length}, newest first):`);
+    for (const call of costLines.providerCalls) {
+      lines.push(
+        `     ${call.dispatchedAt}  ${call.provider}/${call.model ?? '-'}  ${call.state}  actual ${
+          call.actualMinor === null ? 'unsettled' : call.actualMinor
+        }`,
+      );
+    }
+  }
 
   return lines;
 }

@@ -345,6 +345,66 @@ one. Two things it does not bring back, on purpose: logins (sign in again) and a
 decrypted credential (the file holds the encrypted value, so restoring needs the
 same `DATA_KEY_V1` the backup was taken under).
 
+## The runtime: jobs, providers, money and media (u2)
+
+This unit ships the machine that spends money safely and stores files; it has no
+screens of its own.
+
+**The Ledger.** Every provider call reserves against two caps first — the
+portfolio lifetime cap (₹500 by default) and one project-day cap per IST day
+(₹10 by default). Both rows move in one transaction or neither moves. A call
+returns a settled actual, which is booked once; an actual above the reservation
+records an overage and pauses new reserves until the owner acknowledges it, and
+above 1.5× writes a hard-limit audit entry. A settled or released operation is
+never charged twice, a release needs proof (pre-send failure or provider
+confirmation), and an expired hold is returned once. A reservation's window is
+`capabilityTimeout × (maxAttempts + 1) + 5 min`.
+
+**The reconciliation sweep.** `sweepReconcile` (and `createReconciler(...).run()`)
+in `src/foundation/reconcile/sweep.ts` revisits operations past their window and
+released operations inside 24 hours in batches of 100, one transaction per batch.
+A usage record settles the operation (a released operation becomes a
+`correctsRelease` Settlement); a provider-confirmed non-charge releases it with
+proof; an unreadable cost opens a `MoneyException` and an `OpsHold` against both
+caps, which blocks new reserves for that project until the owner resolves it.
+Settling an operation with an open exception closes the exception and releases
+the hold in the same transaction.
+
+**The provider hub.** `createProviderHub` selects the best-scoring configured
+provider (scores older than 30 days are ignored, equal top scores choose the
+cheapest that fits the ceiling, and an estimate over the ceiling returns
+`QUALITY_BELOW_TARGET` rather than silently downgrading), reserves, writes the
+Operation row before the network call, dispatches with the provider's own hard
+limit, and settles or releases. The key travels only in the `Authorization`
+header and never appears in a log.
+
+**Jobs.** `enqueue`, `getJobStatus`, `claimNext` and `runNext` give one worker per
+job with `FOR UPDATE SKIP LOCKED`, lease expiry, three attempts, jittered retry,
+no retry on a permanent error, and a timeout. `POST /api/jobs` enqueues a
+validated job and `GET /api/jobs?projectId=…&jobId=…` reads its status, owner
+and project scoped.
+
+**Media.** `put`, `get`, `delete` and `deliveryLink` are project scoped: another
+project's media is `NotFound`. A delivery link is an HMAC token good for 7 days
+and 5 downloads, with a conditional counter so two concurrent reads at the last
+download let exactly one through. Tests inject an in-memory storage adapter; the
+production Supabase adapter is a named `TODO` stub configured by `SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_MEDIA_BUCKET`.
+
+**Ops cost lines.** `npm run ops -- status` now prints the u2-runtime cost lines
+after the projects: both cap rows (`cap portfolio: limit … spent … reserved …`
+and one per project-day), any open money exception as a `!! open money exception`
+line, and the last 20 provider calls with provider, model, state and actual cost
+(`unsettled` until a Settlement exists). The read-out is SELECT-only and reads no
+secret value.
+
+u2-runtime's own commands:
+
+```bash
+npx vitest run tests/jobs tests/ledger tests/provider tests/media tests/reconcile
+npx vitest run tests/api/u2-jobs.test.ts tests/ops/u2-status.test.ts
+```
+
 ## How it is put together
 
 ```

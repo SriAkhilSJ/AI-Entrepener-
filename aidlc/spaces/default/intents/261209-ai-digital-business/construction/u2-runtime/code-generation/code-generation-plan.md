@@ -71,21 +71,21 @@
 
 ## Step 11 — Reconciliation
 
-- [ ] `src/foundation/reconcile/sweep.ts` — dispatched older than window, plus released in the last 24 h; settle, keep released, or open an exception
+- [x] `src/foundation/reconcile/sweep.ts` — dispatched older than window, plus released in the last 24 h; settle, keep released, or open an exception
 
 ## Step 12 — Reconciliation tests
 
-- [ ] `tests/reconcile/sweep.test.ts` — crashed process settled; unreadable cost opens an exception and blocks reserves; a wrong release is corrected; settling an operation with an open exception closes the exception and releases the OpsHold in the same transaction
-- [ ] `tests/ledger/exception-race.test.ts` — two concurrent settlements of one operation where an exception is open: both return the same Settlement, the exception closes once, the hold releases once. Another project's reserve is refused ONLY when the OpsHold leaves insufficient portfolio room; if room remains it succeeds (an exception blocks new work for its own project, it is not a global freeze), and after resolution it succeeds
-- [ ] `tests/ledger/sweep-vs-exception.test.ts` — the expiry sweep and an exception opening race on one reservation: whichever takes the row lock first, after both finish reserved is never negative and the portfolio hold stands until resolution; **repeated or concurrent exception opening for one operation creates one exception and one OpsHold**
+- [x] `tests/reconcile/sweep.test.ts` — crashed process settled; unreadable cost opens an exception and blocks reserves; a wrong release is corrected; settling an operation with an open exception closes the exception and releases the OpsHold in the same transaction
+- [x] `tests/ledger/exception-race.test.ts` — two concurrent settlements of one operation where an exception is open: both return the same Settlement, the exception closes once, the hold releases once. Another project's reserve is refused ONLY when the OpsHold leaves insufficient portfolio room; if room remains it succeeds (an exception blocks new work for its own project, it is not a global freeze), and after resolution it succeeds
+- [x] `tests/ledger/sweep-vs-exception.test.ts` — the expiry sweep and an exception opening race on one reservation: whichever takes the row lock first, after both finish reserved is never negative and the portfolio hold stands until resolution; **repeated or concurrent exception opening for one operation creates one exception and one OpsHold**
 
 ## Step 13 — Routes
 
-- [ ] `src/app/api/jobs/route.ts` — enqueue and read status, owner and project scoped
+- [x] `src/app/api/jobs/route.ts` — enqueue and read status, owner and project scoped
 
 ## Step 14 — Docs and traceability
 
-- [ ] `code-summary.md`, `traceability.json`, README section for `ops` cost lines
+- [x] `code-summary.md`, `traceability.json`, README section for `ops` cost lines
 
 ## Deliberately left out
 

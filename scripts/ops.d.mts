@@ -22,7 +22,44 @@ export type StatusProject = {
   audit: StatusAuditEntry[];
 };
 
-export type StatusReport = { generatedAt: string; projects: StatusProject[] };
+export type StatusCapLine = {
+  scope: string;
+  projectId: string | null;
+  day: string | null;
+  limitMinor: number;
+  spentMinor: number;
+  reservedMinor: number;
+};
+
+export type StatusOpenException = {
+  projectId: string;
+  operationRef: string;
+  openedAt: string;
+};
+
+export type StatusProviderCall = {
+  projectId: string;
+  operationRef: string;
+  provider: string;
+  model: string | null;
+  state: string;
+  dispatchedAt: string;
+  actualMinor: number | null;
+  overageMinor: number | null;
+  settledAt: string | null;
+};
+
+export type StatusCostLines = {
+  caps: StatusCapLine[];
+  openExceptions: StatusOpenException[];
+  providerCalls: StatusProviderCall[];
+};
+
+export type StatusReport = {
+  generatedAt: string;
+  projects: StatusProject[];
+  costLines: StatusCostLines;
+};
 
 export type QueryResult = { rows: Record<string, unknown>[] };
 export type Query = (text: string) => Promise<QueryResult>;
