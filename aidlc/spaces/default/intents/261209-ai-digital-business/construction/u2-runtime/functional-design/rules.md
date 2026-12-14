@@ -97,7 +97,7 @@ rules:
     category: policy
     applies_to: Reservation, CapState, OverCapAuthorization
     trigger: CAP_REACHED
-    logic: IF the owner authorizes one over-cap operation THEN store an OverCapAuthorization naming its operationRef, cap and amount; the reservation that uses it must set consumedAt in the same transaction, and a second attempt is refused because the authorization is already consumed. IF the owner raises the cap THEN audit CAP_RAISED and move the limit
+    logic: IF the owner authorizes one over-cap operation THEN store an OverCapAuthorization naming its projectId, operationRef, capKind and amount; a reservation may use it only after rolling back its failed standard attempt to a savepoint, only when projectId and operationRef match and the estimate is within amount, and only the cap named by capKind may exceed its limit — the other cap must still pass its own test. Consumption sets consumedAt in the same transaction; a second attempt is refused. IF the owner raises the cap THEN audit CAP_RAISED and move the limit
     violation: an over-cap authorization cannot be reused and cannot authorize two operations
     source: FR8.3
 
@@ -133,7 +133,7 @@ rules:
     category: constraint
     applies_to: Reservation
     trigger: concurrent reserve on the same operationRef
-    logic: INSERT the reservation with ON CONFLICT (operation_ref) DO NOTHING, then SELECT ... FOR UPDATE the row and decide from it; only the inserting transaction increases the caps, the other returns the existing row
+    logic: Claim the reservation first with INSERT ... ON CONFLICT (project_id, operation_ref) DO NOTHING RETURNING, before any cap arithmetic; only the inserting transaction touches the caps, the other reads the existing row under FOR UPDATE and returns it (or renews it per BR2.5)
     violation: the cap totals never move twice for one operation
     source: FR3.3
 ```

@@ -88,6 +88,7 @@ entities:
       - {name: releasedAt, type: timestamp, required: false}
     constraints:
       - "unique on (projectId, operationRef): the same reference in two projects is two different operations"
+      - "the row is claimed in step 1 with projectId, operationRef and expiresAt only; estimateId, reservedMinor and the two drawn rows are written in the same transaction before commit, and a CHECK refuses a committed row with them null"
       - "expiry, settle and release adjust exactly the two rows named in drawnPortfolioRow and drawnProjectDay"
       - "expiredAt is set once by the sweep; a later settle adds spend only and never returns the hold again"
       - "an open reservation may close as settled or released; a released reservation may later close as settled when the provider confirms a charge (a correction), which sets settledAt and leaves releasedAt as the history of the wrong release"
@@ -152,7 +153,7 @@ entities:
       - {name: issuedAt, type: timestamp, required: true}
       - {name: consumedAt, type: timestamp, required: false}
     constraints:
-      - "unique on operationRef: one authorization per operation"
+      - "unique on (projectId, operationRef): one authorization per project operation"
       - "consumedAt is set in the same transaction as the over-cap reservation; a consumed authorization cannot be used again"
 
   - name: Operation
@@ -164,6 +165,8 @@ entities:
       - {name: provider, type: string, required: true}
       - {name: state, type: enum, required: true, values: [dispatched, settled, released, exception]}
       - {name: dispatchedAt, type: timestamp, required: true}
+    constraints:
+      - "unique on (projectId, operationRef): one operation per project reference"
 
   - name: MoneyException
     description: A dispatched call whose cost could not be read.

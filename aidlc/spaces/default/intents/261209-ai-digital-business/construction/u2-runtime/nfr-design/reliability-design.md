@@ -33,32 +33,48 @@ transaction:
   INSERT INTO cost_estimate (project_id, capability, estimate_minor, ceiling_minor)
        VALUES (:p, :capability, :estimate, :ceiling) RETURNING estimate_id
 
-  -- 3. one conditional update per row, returning the ids the reservation stores
+  -- 3. reserve up to both limits, atomically; a partial match is undone, not kept
+  SAVEPOINT before_caps
   rows = UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
           WHERE ((scope='portfolio') OR (scope='project' AND project_id=:p AND day=:today))
             AND spent_minor + reserved_minor + :estimate <= limit_minor
           RETURNING cap_row_id, scope
 
   if rows != 2:
-      -- 3a. the owner's one-operation over-cap authorization is the only other way
+      ROLLBACK TO SAVEPOINT before_caps      -- undo any single-row increment from above
+      -- 3a. the owner's one-operation authorization, validated field by field
       auth = SELECT * FROM over_cap_authorization
               WHERE project_id=:p AND operation_ref=:ref AND consumed_at IS NULL
               FOR UPDATE
       if auth is null:
-          ROLLBACK                                        -- never leave one row incremented
+          ROLLBACK
           return CAP_REACHED
-      UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
-       WHERE cap_row_id IN (portfolio row, project-day row)
-       RETURNING cap_row_id
+      if auth.project_id != :p OR auth.operation_ref != :ref OR :estimate > auth.amount_minor:
+          ROLLBACK
+          return OVER_CAP_NOT_AUTHORIZED
+      -- only the cap named in auth.capKind may exceed its limit, and only by the
+      -- authorized amount; the OTHER cap must still pass its own test
+      rows = UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
+              WHERE cap_row_id IN (:portfolioRow, :projectDayRow)
+                AND ( spent_minor + reserved_minor + :estimate <= limit_minor
+                      OR (scope = auth.cap_kind AND :estimate <= auth.amount_minor) )
+              RETURNING cap_row_id
+      if rows != 2:
+          ROLLBACK
+          return CAP_REACHED
       UPDATE over_cap_authorization SET consumed_at = now() WHERE id = auth.id
       audit OVER_CAP_AUTHORIZED
-
+  -- the estimate row created in step 2 is the one the reservation points at
   UPDATE reservation SET drawn_portfolio_row = ..., drawn_project_day = ...,
-                         estimate_id = :estimateId,
+                         estimate_id = :estimateId, reserved_minor = :estimate,
                          expires_at = :newExpiry, expired_at = null
    WHERE project_id=:p AND operation_ref=:ref
   COMMIT
 ```
+
+The savepoint is what makes the over-cap path safe: the failed first attempt leaves **no** row incremented, so the authorized update starts from clean balances. An authorization names one cap kind and one amount; the other cap is still checked normally, so an authorization to exceed the portfolio cap cannot also bypass the daily cap.
+
+The reservation row is claimed in step 1 with only `projectId`, `operationRef` and the window filled (a **claim**); `estimateId`, `reservedMinor` and the two drawn rows are written in the same transaction before commit, and a CHECK refuses a committed row with them null.
 
 The reservation is claimed before any money moves, which is what makes a racing twin return the same reservation instead of `CAP_REACHED`. The over-cap authorization is the only path past a full cap, it is consumed in the same transaction, and it cannot be reused.
 
@@ -90,9 +106,21 @@ transaction:
       return the settlement that now exists
   UPDATE reservation SET settled_at=now()
   UPDATE operation  SET state='settled'
+  -- settle and exception resolution converge here, in the same transaction
+  ex = SELECT * FROM money_exception WHERE project_id=:p AND operation_ref=:ref AND resolved_at IS NULL FOR UPDATE
+  if ex is not null:
+      UPDATE money_exception SET resolved_at=now()
+      hold = SELECT * FROM ops_hold WHERE exception_id=ex.id AND released_at IS NULL FOR UPDATE
+      if hold is not null:
+          if r.expired_at IS NOT NULL OR r.released_at IS NOT NULL:
+              UPDATE cap_state SET reserved_minor = reserved_minor - hold.held_minor
+               WHERE cap_row_id IN (hold.drawn_portfolio_row, hold.drawn_project_day)
+          UPDATE ops_hold SET released_at=now() WHERE id=hold.id
   if :actual > r.reserved_minor: write Overage; audit OVERAGE; if > 1.5x HARD_LIMIT_BREACH; pause
   COMMIT
 ```
+
+`resolveException` is a thin wrapper over this same transaction: it calls `settle` with the owner's actual, and the exception closes, the hold releases and the Settlement is written together. There is no second path that could leave the project paused after the charge is booked.
 
 The settlement existence check happens **after** the reservation is locked, so a second settle that was waiting on that lock sees the committed row and returns it instead of raising a uniqueness error. The `ON CONFLICT` arm covers the remaining window between the check and the insert: the loser rolls back its own cap update before returning the winner's result.
 
