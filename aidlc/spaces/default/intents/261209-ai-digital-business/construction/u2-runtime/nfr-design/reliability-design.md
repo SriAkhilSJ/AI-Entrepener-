@@ -49,15 +49,18 @@ transaction:
       if auth is null:
           ROLLBACK
           return CAP_REACHED
-      if auth.project_id != :p OR auth.operation_ref != :ref OR :estimate > auth.amount_minor:
+      if auth.project_id != :p OR auth.operation_ref != :ref:
           ROLLBACK
           return OVER_CAP_NOT_AUTHORIZED
-      -- only the cap named in auth.capKind may exceed its limit, and only by the
-      -- authorized amount; the OTHER cap must still pass its own test
+      -- the authorization bounds the resulting EXCESS, not the estimate:
+      -- for the authorized scope, spent + reserved + estimate may exceed limit by at most auth.amount_minor
+      -- cap kind maps to scope: portfolio_lifetime -> 'portfolio', project_daily -> 'project'
+      authScope = CASE auth.cap_kind WHEN 'portfolio_lifetime' THEN 'portfolio' ELSE 'project' END
       rows = UPDATE cap_state SET reserved_minor = reserved_minor + :estimate
               WHERE cap_row_id IN (:portfolioRow, :projectDayRow)
                 AND ( spent_minor + reserved_minor + :estimate <= limit_minor
-                      OR (scope = auth.cap_kind AND :estimate <= auth.amount_minor) )
+                      OR ( scope = authScope
+                           AND spent_minor + reserved_minor + :estimate <= limit_minor + auth.amount_minor ) )
               RETURNING cap_row_id
       if rows != 2:
           ROLLBACK

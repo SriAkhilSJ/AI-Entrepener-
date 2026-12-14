@@ -37,7 +37,7 @@ Stories implemented here: **US2.1** (money and caps on the portfolio), **US5.1**
 
 1. The sweep takes `dispatched` operations past that rule, and released ones inside the 24-hour window.
 2. It reads the provider usage record: present → settle (a correction if the operation was released); provider confirms no charge → it stays released; unreadable → open `MoneyException`, place an `OpsHold` against both caps, and block new reservations for the project (BR2.8).
-3. A released operation that turns out to have been charged is re-opened and settled with `correctsRelease = true` — the release was wrong, and the books follow the provider, not the earlier assumption.
+3. A released operation that turns out to have been charged is re-opened and settled with `correctsRelease = true` — the release was wrong, and the books follow the provider, not the earlier assumption. **`settle` is callable at any time for a reservation with no Settlement** (a provider callback, an owner resolution, or reconciliation); detection sweeps are a convenience, not the only entry point, so a charge confirmed after any window is still booked.
 4. An open exception blocks new reservations for the project until `resolveMoneyException(exceptionId, actualMinor, note)`, which settles the actual and releases the hold.
 
 ### W5 — Cap reached

@@ -27,6 +27,7 @@
 - [ ] `tests/ledger/settle.test.ts` — a persisted Settlement is returned on replay; never double-book; overage books actual and pauses; hard-limit audit
 - [ ] `tests/ledger/expiry.test.ts` — hold returned once, late settle adds only spend, reserved never negative
 - [ ] `tests/ledger/concurrency.test.ts` — 50 parallel reserves never exceed ₹10/day; two reserves on one operationRef create one row
+- [ ] `tests/ledger/twin-last-room.test.ts` — two simultaneous reserves on one operationRef when only one estimate of room remains: both callers get the SAME reservation, never `CAP_REACHED`, and reserved moves once
 - [ ] `tests/ledger/correction.test.ts` — a released operation later charged books once with `correctsRelease`, no double booking
 - [ ] `tests/ledger/hold.test.ts` — an open exception holds the portfolio room; resolving settles and releases it
 - [ ] `tests/ledger/overcap.test.ts` — single-use authorization bound to one project operation; consumed once; **the matrix: portfolio-only overage (day still fits, day reserve moves exactly once), daily-only overage, both caps exceeded (refused with one authorization), authorization amount exceeded (refused), wrong project or operationRef (refused), unauthorized cap bypass (the other cap is still enforced)**
