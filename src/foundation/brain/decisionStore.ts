@@ -290,17 +290,19 @@ export async function createDecision(
     }
     state = input.state;
   }
+  if (state !== 'Open' && state !== 'Proposed') {
+    throw new BrainError(
+      'INVALID_INPUT',
+      'A decision is created Open or Proposed; reach Decided or Withdrawn through their transitions.',
+      { field: 'state' },
+    );
+  }
   if (state === 'Proposed' && !proposedChange) {
     throw new BrainError('INVALID_INPUT', 'A Proposed decision needs a proposedChange.', {
       field: 'proposedChange',
     });
   }
-  if (state === 'Decided' && (!actual || !evaluation)) {
-    throw new BrainError('INVALID_INPUT', 'A Decided decision needs actual and evaluation.', {
-      field: 'actual',
-    });
-  }
-  if (state !== 'Proposed' && proposedChange && state === 'Open') {
+  if (state === 'Open' && proposedChange) {
     throw new BrainError('INVALID_INPUT', 'A decision with a proposedChange is Proposed.', {
       field: 'state',
     });

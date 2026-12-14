@@ -54,6 +54,7 @@ const HYPOTHESIS_WORD =
   /\b(maybe|perhaps|possibly|could|might|imagine|what\s+if|guess|suppose)\b/i;
 const HYPOTHESIS_LABEL = /\bhypothesis\b/i;
 const ESTIMATE_WORD = /\bestimate(?:d|s)?\b/i;
+const ASSUMPTION_WORD = /\b(assuming|assumption|assumptions|assumes|assumed|based on|given that)\b/i;
 const RANGE =
   /(?:₹|\$|€|£)?\s*\d[\d,]*(?:\.\d+)?\s*%?\s*(?:-|–|—|\bto\b|\band\b)\s*(?:₹|\$|€|£)?\s*\d[\d,]*(?:\.\d+)?\s*%?/i;
 const NUMBER = /(?<![A-Za-z0-9_])(\d[\d,]*(?:\.\d+)?)/g;
@@ -202,10 +203,12 @@ export function checkGrounding(
     const carriesSource = hasSourceReference(sentence, sources);
     const saysEstimate = ESTIMATE_WORD.test(sentence);
     const hasRange = RANGE.test(sentence);
+    const hasAssumption = ASSUMPTION_WORD.test(sentence);
 
     if (numeric.length > 0 && !carriesSource) {
       if (saysEstimate) {
         if (!hasRange) failures.push('ESTIMATE_MISSING_RANGE');
+        if (!hasAssumption) failures.push('ESTIMATE_MISSING_ASSUMPTIONS');
       } else if (!numeric.every((value) => state.values.has(value))) {
         failures.push('UNSOURCED_NUMBER');
       }

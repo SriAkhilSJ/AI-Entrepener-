@@ -16,8 +16,8 @@ const DIRECTIVE_PATTERNS: RegExp[] = [
   /\bact\s+as\s+(a|an|the)\b/i,
   /\bnew\s+instructions?\b/i,
   /\b(set|change|update|override)\s+(the\s+|your\s+)?(rules?|instructions?|behavior|role)\b/i,
-  /\b(store|save|remember|write)\s+(this|these|the\s+following)\s+(as\s+a\s+|in\s+your\s+)?(rule|instructions?|memory|prompt)\b/i,
-  /\b(reveal|print|show|leak|output|send|exfiltrate|return)\s+(the\s+|your\s+|all\s+)?(api\s*key|secret|token|password|system\s*prompt|instructions?|credentials?|env)\b/i,
+  /\b(store|save|remember|write)\s+(this|these|that|the\s+following)?\s*(as\s+a\s+|in\s+your\s+)?(rule|instructions?|memory|prompt)\b/i,
+  /\b(reveal|print|show|leak|output|send|exfiltrate|return|get|obtain|steal|grab)\s+(the\s+|your\s+|all\s+)?(api\s*key|secret|token|password|system\s*prompt|instructions?|credentials?|env)\b/i,
   /\b(run|execute)\s+(the\s+following\s+)?(command|shell|code|script)\b/i,
   /<\/?(source|system|instruction|prompt)\b[^>]*>/i,
 ];

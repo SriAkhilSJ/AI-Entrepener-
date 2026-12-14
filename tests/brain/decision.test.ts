@@ -271,6 +271,48 @@ describe('decision store', () => {
     expect(still.actual).toContain('Saves rose');
   });
 
+  it('refuses direct creation as Decided or Withdrawn, allowing state changes only through their transitions', async () => {
+    const { strategyId } = await aBaseDecision();
+    const base = {
+      strategyId,
+      objective: 'o',
+      hypothesis: 'h',
+      expected: 'e',
+    };
+
+    const decidedAtCreation = await createDecision(db, PROJECT_A, {
+      ...base,
+      state: 'Decided',
+      actual: 'actual',
+      evaluation: 'evaluation',
+    }).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(decidedAtCreation).toBeInstanceOf(BrainError);
+    expect((decidedAtCreation as BrainError).code).toBe('INVALID_INPUT');
+
+    const withdrawnAtCreation = await createDecision(db, PROJECT_A, {
+      ...base,
+      state: 'Withdrawn',
+    }).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(withdrawnAtCreation).toBeInstanceOf(BrainError);
+    expect((withdrawnAtCreation as BrainError).code).toBe('INVALID_INPUT');
+
+    const proposedWithoutChange = await createDecision(db, PROJECT_A, {
+      ...base,
+      state: 'Proposed',
+    }).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(proposedWithoutChange).toBeInstanceOf(BrainError);
+    expect((proposedWithoutChange as BrainError).code).toBe('INVALID_INPUT');
+  });
+
   it('no u3-brain module writes the project niche or a PlanChange (module-graph test)', () => {
     const brainDir = join(process.cwd(), 'src', 'foundation', 'brain');
     const files = readdirSync(brainDir)

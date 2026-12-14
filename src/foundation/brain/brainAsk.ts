@@ -172,6 +172,7 @@ export async function askBrain(
 ): Promise<BrainAskResult> {
   const projectId = scope(rawProjectId).projectId;
   const now = options.now ?? (() => new Date());
+  const startedAt = Date.now();
   const question = nonBlank(input.question);
   if (!question) {
     throw new BrainError('INVALID_INPUT', 'question is required.', { field: 'question' });
@@ -298,12 +299,18 @@ export async function askBrain(
       },
       occurredAt: at,
     });
-    options.logger?.warn('brain.ask.refused', {
+    const refusedCost =
+      typeof response.costActualMinor === 'number' ? response.costActualMinor : 0;
+    options.logger?.warn('brain.answer_refused', {
       projectId,
+      grounded: false,
+      offendingLabels: grounded.reasons,
+      reasons: grounded.reasons,
+      sourcesCited: 0,
       provider,
       model,
-      reasons: grounded.reasons,
-      reportsRead: reports.length,
+      durationMs: Math.max(0, Date.now() - startedAt),
+      costActualMinor: refusedCost,
     });
     return {
       ok: false,
@@ -351,12 +358,16 @@ export async function askBrain(
     { now },
   );
 
-  options.logger?.info('brain.ask.answered', {
+  const answerCost =
+    typeof response.costActualMinor === 'number' ? response.costActualMinor : 0;
+  options.logger?.info('brain.answer', {
     projectId,
+    grounded: true,
+    sourcesCited: groundingSources.length,
     provider,
     model,
-    metricsState,
-    reportsRead: reports.length,
+    durationMs: Math.max(0, Date.now() - startedAt),
+    costActualMinor: answerCost,
   });
 
   return {

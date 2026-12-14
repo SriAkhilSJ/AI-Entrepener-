@@ -12,7 +12,8 @@
  * named and a non-empty reason.
  */
 
-import { and, eq } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { and, eq, lte } from 'drizzle-orm';
 
 import { appendAudit } from '../audit/writer';
 import type { Db } from '../db/client';
@@ -20,6 +21,7 @@ import { scope } from '../db/tenancy';
 import {
   affiliateCandidates,
   opportunities,
+  researchReports,
   sources as sourceTable,
 } from '../db/u3-schema';
 import type { ModelResponse, ProviderHub } from '../provider/hub';
@@ -42,6 +44,7 @@ import {
 import { isAllowedEvidenceUrl, stripInstructions } from './sourceGuard';
 
 export const DEFAULT_SEARCH_COST_CEILING_MINOR = 500;
+export const STALE_RUNNING_MS = 60 * 60 * 1000;
 
 export type ResearchInput = {
   niche: string;
@@ -53,7 +56,7 @@ export type ResearchDeskOptions = {
   now?: () => Date;
   costCeilingMinor?: number;
   qualityTarget?: 'best' | 'good';
-  /** Optional logger; only safe run metadata is emitted, never niche or claim text. */
+  /** Optional logger; only safe run metadata is emitted, never prompt or claim text. */
   logger?: Logger;
   /**
    * Optional re-read check. U3 never fetches a URL itself; when a caller wires
@@ -176,7 +179,7 @@ function collectRawClaims(output: unknown): Record<string, unknown>[] {
   return out;
 }
 
-function parseClaim(raw: Record<string, unknown>, fallbackAccessedAt: Date): ParsedClaim | null {
+function parseClaim(raw: Record<string, unknown>): ParsedClaim | null {
   const claimRaw = nonBlank(raw['claim']) ?? nonBlank(raw['text']);
   if (!claimRaw) return null;
   const claim = stripInstructions(claimRaw).trim();
@@ -194,9 +197,71 @@ function parseClaim(raw: Record<string, unknown>, fallbackAccessedAt: Date): Par
   const excerptRaw = nonBlank(source['excerpt']) ?? nonBlank(raw['excerpt']);
   const excerptClean = excerptRaw ? stripInstructions(excerptRaw).trim() : '';
   const excerpt = excerptClean === '' ? null : excerptClean;
-  const accessedAt = parseDate(source['accessedAt'] ?? raw['accessedAt']) ?? fallbackAccessedAt;
+  const accessedAt = parseDate(source['accessedAt'] ?? raw['accessedAt']);
+  if (!accessedAt) return null;
 
   return { claim, url, title, accessedAt, excerpt };
+}
+
+function normalizeClaimText(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function claimHashOf(raw: Record<string, unknown>): string {
+  const text =
+    nonBlank(raw['claim']) ??
+    nonBlank(raw['text']) ??
+    JSON.stringify(raw);
+  return createHash('sha256')
+    .update(normalizeClaimText(text))
+    .digest('hex')
+    .slice(0, 16);
+}
+
+function sanitizeEvidence(value: unknown): unknown {
+  if (typeof value === 'string') return stripInstructions(value).trim();
+  if (Array.isArray(value)) return value.map((entry) => sanitizeEvidence(entry));
+  const record = asRecord(value);
+  if (record) {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(record)) {
+      out[key] = sanitizeEvidence(entry);
+    }
+    return out;
+  }
+  return value;
+}
+
+async function recoverStaleReports(
+  db: Db,
+  projectId: string,
+  now: () => Date,
+): Promise<void> {
+  const at = now();
+  const cutoff = new Date(at.getTime() - STALE_RUNNING_MS);
+  const stale = await db
+    .select()
+    .from(researchReports)
+    .where(
+      and(
+        eq(researchReports.projectId, projectId),
+        eq(researchReports.status, 'Running'),
+        lte(researchReports.createdAt, cutoff),
+      ),
+    );
+  for (const row of stale) {
+    const emptySections = RESEARCH_SECTIONS.filter((section) => {
+      const value = row[section];
+      return !Array.isArray(value) || value.length === 0;
+    });
+    const missingSections: ResearchSection[] =
+      emptySections.length > 0 ? [...emptySections] : [...RESEARCH_SECTIONS];
+    await finishReport(db, projectId, row.reportId, {
+      status: 'Incomplete',
+      missingSections,
+      failureReason: 'Stale Running report recovered after more than one hour without finishing.',
+    });
+  }
 }
 
 type OpportunityInsert = typeof opportunities.$inferInsert;
@@ -223,7 +288,9 @@ function parseOpportunities(
       reportId,
       title,
       monetisation,
-      evidence: Array.isArray(record['evidence']) ? record['evidence'] : [],
+      evidence: Array.isArray(record['evidence'])
+        ? record['evidence'].map((entry) => sanitizeEvidence(entry))
+        : [],
     });
   }
   return rows;
@@ -250,6 +317,7 @@ function parseCandidates(
     const programRaw = nonBlank(record['program']);
     const sourceUrl = nonBlank(record['sourceUrl'] ?? record['source_url']);
     if (!programRaw || !sourceUrl) continue;
+    if (!isAllowedEvidenceUrl(sourceUrl)) continue;
     const program = stripInstructions(programRaw).trim();
     if (program === '') continue;
 
@@ -268,7 +336,8 @@ function parseCandidates(
     if (notesRaw) {
       for (const [key, value] of Object.entries(notesRaw)) {
         if (typeof value === 'string' && value.trim() !== '') {
-          missingNotes[key] = value.trim();
+          const cleaned = stripInstructions(value).trim();
+          if (cleaned !== '') missingNotes[key] = cleaned;
         }
       }
     }
@@ -313,6 +382,8 @@ export async function runResearch(
 ): Promise<ResearchRunResult> {
   const projectId = scope(rawProjectId).projectId;
   const now = options.now ?? (() => new Date());
+  const startedAt = Date.now();
+  await recoverStaleReports(db, projectId, now);
   const created = await createReport(
     db,
     projectId,
@@ -339,6 +410,8 @@ export async function runResearch(
   let successes = 0;
   let droppedClaims = 0;
   let lastError: string | null = null;
+  let totalCostMinor = 0;
+  const seenClaims = new Set<string>();
 
   const execute = async (query: SearchQuery, callNumber: number): Promise<void> => {
     let response: ModelResponse;
@@ -371,16 +444,27 @@ export async function runResearch(
 
     await recordSearchCall(db, projectId, { reportId, provider, model });
     successes += 1;
+    if (typeof response.costActualMinor === 'number') totalCostMinor += response.costActualMinor;
 
     const output = response.output;
     let claimNumber = 0;
     for (const raw of collectRawClaims(output)) {
       claimNumber += 1;
-      const parsed = parseClaim(raw, now());
+      const parsed = parseClaim(raw);
       if (!parsed) {
         droppedClaims += 1;
+        const claimHash = claimHashOf(raw);
+        options.logger?.warn('research.claim_dropped', {
+          projectId,
+          reportId,
+          claimHash,
+          reason: 'NO_SOURCE',
+        });
         continue;
       }
+      const dedupeKey = `${normalizeClaimText(parsed.claim)}|${parsed.url}`;
+      if (seenClaims.has(dedupeKey)) continue;
+      seenClaims.add(dedupeKey);
       const claimKey = `${query.section}-${callNumber}-${claimNumber}`;
       const [sourceRow] = await db
         .insert(sourceTable)
@@ -534,12 +618,20 @@ export async function runResearch(
     reverified: source.reverified,
   }));
 
-  options.logger?.info('brain.research.completed', {
+  options.logger?.info('research.run', {
     projectId,
     reportId: report.reportId,
-    status: report.status,
+    niche,
+    sectionsFilled: RESEARCH_SECTIONS.filter((section) => sections[section].length > 0),
+    claimsKept: collected.length,
+    claimsDropped: droppedClaims,
     searchCalls,
-    droppedClaims,
+    provider: report.provider,
+    model: report.model,
+    contributors: report.contributors,
+    costActualMinor: totalCostMinor,
+    durationMs: Math.max(0, Date.now() - startedAt),
+    outcome: report.status,
   });
 
   return { report, sources: sourceSummaries, droppedClaims, searchCalls, followUpCalls };

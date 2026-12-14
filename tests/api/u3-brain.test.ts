@@ -12,6 +12,8 @@ import { GET as readBrain, POST as postBrain } from '../../src/app/api/brain/rou
 import { SESSION_COOKIE, sealCookieValue } from '../../src/foundation/auth/session';
 import { configureBrainDepsForTests } from '../../src/foundation/brain/runtime';
 import { emptyMetricsTotals, type MetricsPort } from '../../src/foundation/brain/metricsPort';
+import { createStrategy } from '../../src/foundation/brain/strategyMaker';
+import { createLogger } from '../../src/shared/logger';
 import { decisionRecords, researchReports } from '../../src/foundation/db/u3-schema';
 import { projectRepo } from '../../src/foundation/project/repo';
 import { sessionStore } from '../../src/foundation/session/store';
@@ -321,6 +323,80 @@ describe('the brain route', () => {
     expect(read.status).toBe(200);
     const readBody = (await read.json()) as { strategy: { strategyId: string } };
     expect(readBody.strategy.strategyId).toBe(strategy.strategyId);
+  });
+
+  it('wires the shared logger into research and ask so structured events are emitted', async () => {
+    const lines: Array<{ level: string; event: string; fields: Record<string, unknown> }> = [];
+    const logger = createLogger((line) => lines.push(line));
+    const hub = stubHub((req) => {
+      if (req.capability === 'search') {
+        return hubResponse('openai', 'gpt-a', claimsForRequest(req));
+      }
+      const input = req.input as Record<string, unknown>;
+      if (typeof input['question'] === 'string') {
+        return hubResponse('anthropic', 'claude-b', {
+          answer: 'Your posts recorded 12 clicks this week (https://example.org/problems).',
+        });
+      }
+      return hubResponse('openai', 'gpt-a', strategyResponseOutput());
+    });
+    const metricsPort: MetricsPort = {
+      async recordFact() {},
+      async readMetrics() {
+        return {
+          asOf: NOW.toISOString(),
+          measured: true,
+          totals: {
+            ...emptyMetricsTotals(),
+            impressions: 1200,
+            reach: 900,
+            clicks: 12,
+            sales: 2,
+            revenueMinor: 19800,
+          },
+          daily: [],
+        };
+      },
+    };
+    const cookie = await cookieFor();
+    configureBrainDepsForTests({ hub, metricsPort, now: () => NOW, logger });
+
+    const created = await postBrain(
+      request('/api/brain', {
+        method: 'POST',
+        cookie,
+        body: { action: 'research', projectId: PROJECT_A, niche: NICHE },
+      }),
+    );
+    expect(created.status).toBe(201);
+    const createdBody = (await created.json()) as { report: { reportId: string } };
+    await createStrategy(db, PROJECT_A, hub, createdBody.report.reportId, { now: () => NOW });
+
+    const asked = await postBrain(
+      request('/api/brain', {
+        method: 'POST',
+        cookie,
+        body: { action: 'ask', projectId: PROJECT_A, question: 'What worked this week?' },
+      }),
+    );
+    expect(asked.status).toBe(200);
+
+    const events = lines.map((line) => line.event);
+    expect(events).toContain('research.run');
+    expect(events).toContain('brain.answer');
+    const researchEvent = lines.find((line) => line.event === 'research.run');
+    expect(researchEvent?.fields).toMatchObject({
+      projectId: PROJECT_A,
+      niche: NICHE,
+      outcome: 'Complete',
+    });
+    const answerEvent = lines.find((line) => line.event === 'brain.answer');
+    expect(answerEvent?.fields).toMatchObject({
+      projectId: PROJECT_A,
+      grounded: true,
+      provider: 'anthropic',
+      model: 'claude-b',
+    });
   });
 });
 

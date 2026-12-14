@@ -377,7 +377,7 @@ describe('ask the Brain', () => {
 
     expect(lines.length).toBeGreaterThan(0);
     const logs = JSON.stringify(lines);
-    expect(logs).toContain('brain.ask.answered');
+    expect(logs).toContain('brain.answer');
     expect(logs).not.toContain(PLANTED_KEY);
     expect(logs).not.toContain(PLANTED_QUESTION);
     expect(logs).not.toContain(PLANTED_ANSWER);

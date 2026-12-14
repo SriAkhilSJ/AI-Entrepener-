@@ -93,7 +93,7 @@ export async function POST(request: Request): Promise<Response> {
         projectId,
         deps.hub,
         { niche: parsed.data.niche },
-        { now: deps.now },
+        { now: deps.now, logger: deps.logger },
       );
       return jsonResponse(
         {
@@ -111,7 +111,7 @@ export async function POST(request: Request): Promise<Response> {
       projectId,
       deps.hub,
       { question: parsed.data.question },
-      { metricsPort: deps.metricsPort, now: deps.now },
+      { metricsPort: deps.metricsPort, now: deps.now, logger: deps.logger },
     );
     if (result.refused) {
       return failureResponse(

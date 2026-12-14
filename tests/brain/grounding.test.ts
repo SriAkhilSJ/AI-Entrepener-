@@ -68,6 +68,17 @@ describe('grounding check', () => {
     expect(result.reasons).toContain('ESTIMATE_MISSING_RANGE');
   });
 
+  it('fails an estimate with a range but no stated assumptions', () => {
+    const result = checkGrounding(
+      'Estimate: expect a 10-20% lift this month.',
+      SOURCES,
+      MEASURED,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.refused).toBe(true);
+    expect(result.reasons).toContain('ESTIMATE_MISSING_ASSUMPTIONS');
+  });
+
   it('fails an unlabelled hypothesis', () => {
     const result = checkGrounding('Maybe the audience will love this format.', SOURCES, MEASURED);
     expect(result.ok).toBe(false);
