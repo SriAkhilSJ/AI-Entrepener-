@@ -14,6 +14,7 @@ entities:
       - {name: niche, type: string, required: true}
       - {name: status, type: enum, required: true, values: [Running, Complete, Incomplete, StrategyReady]}
       - {name: provider, type: string, required: true}
+      - {name: model, type: string, required: true}
       - {name: problems, type: array, required: true}
       - {name: demand, type: array, required: true}
       - {name: competitors, type: array, required: true}
@@ -44,7 +45,7 @@ entities:
       - {name: commission, type: string, required: false}
       - {name: payoutTerms, type: string, required: false}
       - {name: cookieWindowDays, type: integer, required: false, min: 0}
-      - {name: sourceUrl, type: string, required: false}
+      - {name: sourceUrl, type: string, required: true}
       - {name: missingNotes, type: map, required: false}
     constraints:
       - "a term the source does not state is null with a note in missingNotes keyed by the field name; it is never invented"
@@ -61,6 +62,7 @@ entities:
       - {name: title, type: string, required: true}
       - {name: accessedAt, type: timestamp, required: true}
       - {name: provider, type: string, required: true}
+      - {name: model, type: string, required: true}
       - {name: excerpt, type: string, required: false}
 
   - name: Strategy
@@ -103,6 +105,8 @@ entities:
       - {name: projectId, type: identifier, required: true}
       - {name: strategyId, type: identifier, required: true}
       - {name: state, type: enum, required: true, values: [Open, Proposed, Decided, Withdrawn]}
+      - {name: provider, type: string, required: false}
+      - {name: model, type: string, required: false}
       - {name: objective, type: string, required: true}
       - {name: hypothesis, type: string, required: true}
       - {name: evidence, type: array, required: true}
