@@ -8,26 +8,27 @@ Stories implemented here: **US1.1** (the initial research and challenge of a nic
 
 ### W1 — Research a niche
 
-1. A run asks ResearchDesk for a niche.
-2. Research queries the search provider (primary SearXNG, supplementary DuckDuckGo) and records each `Source`.
-3. It builds the five sections (problems, demand, competitors, trends, gaps); any claim without a source is dropped (BR3.1).
-4. Affiliate candidates are collected with commission, payout terms, cookie window and source (BR3.3).
-5. If a section is empty the report is marked incomplete (BR3.2).
+1. A run creates a `ResearchReport` in `Running` and asks ResearchDesk for a niche.
+2. Every search is a `ProviderHub.complete` call with capability `search` and an `operationRef`; the hub selects the provider (configured order, quality rule), reserves and settles. The provider and model it returns are stored on the report and on each `Source` (BR3.4).
+3. Research builds the five sections (problems, demand, competitors, trends, gaps); any claim without a source is dropped (BR3.1).
+4. Affiliate candidates are collected with commission, payout terms, cookie window and source; an unknown term is null with a note (BR3.3).
+5. If a section is empty the report moves to `Incomplete` and names what was missing (BR3.2); otherwise `Complete`.
 6. The report is stored and returned.
 
-### W2 — Write the strategy
+### W2 — Write the strategy and the brief
 
-1. From a complete report, the Brain proposes at least two alternatives with trade-offs.
-2. It selects one, records the offer, audience, angle and its sources.
-3. The `Strategy` is stored; U4 reads it for briefs (C8).
+1. From a `Complete` report, a `ProviderHub.complete` call with capability `reasoning` proposes at least two alternatives with trade-offs.
+2. The Brain selects one, records the offer (C8 shape), audience, angle and its sources; the `Strategy` is stored with `reportId`, and the report moves to `StrategyReady`.
+3. U3 builds the `CreativeBrief` from the strategy in the exact C8 shape; U4 reads it (C8).
 
 ### W3 — Ask the Brain
 
 1. The owner asks a question about a project.
-2. The Brain reads `Strategy`, reports and — through `MetricsPort` — measured figures.
-3. Measured facts cite their source or number; estimates show assumptions and a range; hypotheses are labelled (BR3.6).
-4. If the port says `measured=false`, the answer says "not measured yet" (BR3.7).
-5. The answer is returned with its sources.
+2. The Brain reads `Strategy`, reports and — through `MetricsPort.readMetrics` with a default rolling 7-day range — measured figures.
+3. A `ProviderHub.complete` call with capability `reasoning` drafts the answer (BR3.4).
+4. **Grounding check before return:** every measured fact must carry its source or number, every estimate its assumptions and range, every hypothesis its label; an unlabelled claim is rewritten or dropped and the answer is refused if it cannot be grounded (BR3.6).
+5. If the port answers `measured=false`, the answer says "not measured yet" (BR3.7); if the port call fails or times out, the answer says the metrics are temporarily unavailable and is not presented as measured.
+6. The answer is returned with its sources; the provider and model are recorded on the `DecisionRecord` when the answer produces one.
 
 ### W4 — Record a decision
 
@@ -66,6 +67,7 @@ erDiagram
   ResearchReport ||--o{ AffiliateCandidate : suggests
   ResearchReport ||--o{ Source : cites
   ResearchReport ||--o| Strategy : leads_to
+  Strategy ||--o| CreativeBrief : briefs
   Strategy ||--o{ DecisionRecord : informs
 ```
 

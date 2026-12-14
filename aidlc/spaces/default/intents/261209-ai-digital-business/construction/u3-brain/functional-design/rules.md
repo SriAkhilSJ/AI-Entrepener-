@@ -30,12 +30,12 @@ rules:
     source: FR4.2
 
   - id: BR3.4
-    statement: Search runs through the provider interface.
+    statement: Every search and model call goes through ProviderHub with the matching capability.
     category: policy
-    applies_to: ResearchDesk
-    trigger: a research query
-    logic: IF the primary search provider is unavailable THEN fall back to the supplementary provider and record which one answered
-    violation: research never reads an unrecorded source
+    applies_to: ResearchDesk, Brain
+    trigger: a research query, strategy generation or answer generation
+    logic: IF a call is needed THEN call ProviderHub.complete with capability search or reasoning and an operationRef; the hub owns provider selection, the reservation and any ordered fallback; if the configured next provider scores lower it is used only under a quality_override; the provider and model the hub returns are stored on the Source, the report and the DecisionRecord
+    violation: no search or model call bypasses the hub, and no unrecorded provider answers
     source: FR4.4
 
   - id: BR3.5
@@ -79,7 +79,7 @@ rules:
     category: authorization
     applies_to: DecisionRecord
     trigger: the brain proposes a niche change
-    logic: IF the proposed change is a niche change THEN it is a proposal only; U7 turns it into a niche_change review item for the owner; U3 never writes the project niche
+    logic: IF the proposed change is a niche change THEN it is a proposal only, carried in DecisionRecord.proposedChange with isNicheChange true; U7 turns it into a niche_change review item for the owner; after the owner approves, u1-foundation (the Project record's owner) applies the niche. U3 never writes the project niche and never writes a PlanChange
     violation: a niche never changes here
     source: FR1.1
 
