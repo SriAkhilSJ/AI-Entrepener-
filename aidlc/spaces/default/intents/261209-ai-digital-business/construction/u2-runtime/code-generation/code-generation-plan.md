@@ -23,15 +23,15 @@
 
 ## Step 4 — Ledger tests
 
-- [ ] `tests/ledger/reserve.test.ts` — both rows or neither; portfolio-full-day-room → `CAP_REACHED`; first reserve of a new day
+- [ ] `tests/ledger/reserve.test.ts` — both rows or neither; portfolio-full-day-room → `CAP_REACHED`; first reserve of a new day; a settled or released operationRef is returned closed and never re-reserved
 - [ ] `tests/ledger/settle.test.ts` — a persisted Settlement is returned on replay; never double-book; overage books actual and pauses; hard-limit audit
 - [ ] `tests/ledger/expiry.test.ts` — hold returned once, late settle adds only spend, reserved never negative
 - [ ] `tests/ledger/concurrency.test.ts` — 50 parallel reserves never exceed ₹10/day; two reserves on one operationRef create one row
 - [ ] `tests/ledger/twin-last-room.test.ts` — two simultaneous reserves on one operationRef when only one estimate of room remains: both callers get the SAME reservation, never `CAP_REACHED`, and reserved moves once
-- [ ] `tests/ledger/correction.test.ts` — a released operation later charged books once with `correctsRelease`, no double booking
+- [ ] `tests/ledger/correction.test.ts` — a released operation later charged books once with `correctsRelease`, no double booking; **a charge confirmed more than 24 hours after release, outside sweep eligibility, still books one Settlement and spends once**
 - [ ] `tests/ledger/hold.test.ts` — an open exception holds the portfolio room; resolving settles and releases it
 - [ ] `tests/ledger/overcap.test.ts` — single-use authorization bound to one project operation; consumed once; **the matrix: portfolio-only overage (day still fits, day reserve moves exactly once), daily-only overage, both caps exceeded (refused with one authorization), authorization amount exceeded (refused), wrong project or operationRef (refused), unauthorized cap bypass (the other cap is still enforced)**
-- [ ] `tests/ledger/window.test.ts` — the reservation window is timeout × attempts + 5 min (BR2.10); the expired-and-swept renewal branch re-checks both caps (BR2.5)
+- [ ] `tests/ledger/window.test.ts` — the reservation window is capabilityTimeout x (maxAttempts + 1) + 5 min (BR2.10): video T=600s, N=2 gives 1805 s, checked at the exact boundary; the expired-and-swept renewal branch re-checks both caps (BR2.5)
 - [ ] `tests/ledger/identity.test.ts` — the same operationRef in two projects is two operations; a settle with the wrong project is refused
 
 ## Step 5 — Provider hub
@@ -42,8 +42,8 @@
 
 ## Step 6 — Provider tests
 
-- [ ] `tests/provider/selection.test.ts` — never a lower score; cold start; override required
-- [ ] `tests/provider/hub.test.ts` — no reservation, no call; actual recorded; typed failures; no silent downgrade
+- [ ] `tests/provider/selection.test.ts` — never a lower score; cold start follows order; override required; a score older than 30 days is treated as unknown and the provider falls back to its configured position
+- [ ] `tests/provider/hub.test.ts` — no reservation, no call; every response records provider, model, quality evidence, actual cost and usage; typed failures; no silent downgrade; the key travels only in an Authorization header and never appears in a log
 - [ ] `tests/provider/ssrf.test.ts` — redirect to another host refused
 
 ## Step 7 — Jobs
@@ -75,6 +75,7 @@
 
 - [ ] `tests/reconcile/sweep.test.ts` — crashed process settled; unreadable cost opens an exception and blocks reserves; a wrong release is corrected; settling an operation with an open exception closes the exception and releases the OpsHold in the same transaction
 - [ ] `tests/ledger/exception-race.test.ts` — two concurrent settlements of one operation where an exception is open: both return the same Settlement, the exception closes once, the hold releases once, and another project's reserve is refused while the exception is open and admitted after
+- [ ] `tests/ledger/sweep-vs-exception.test.ts` — the expiry sweep and an exception opening race on one reservation: whichever takes the row lock first, after both finish reserved is never negative and the portfolio hold stands until resolution
 
 ## Step 13 — Routes
 

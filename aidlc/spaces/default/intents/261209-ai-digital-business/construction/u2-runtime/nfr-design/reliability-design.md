@@ -137,7 +137,7 @@ A release is a statement that no charge happened; it is not infallible. When the
 
 An unreadable cost is not project-local: the ₹500 lifetime cap is shared. The arithmetic, exactly:
 
-1. The exception records an `OpsHold` carrying the **same two row anchors** as the reservation and `heldMinor` = the reserved amount (or the estimate when the hold already expired).
+1. Opening an exception locks the reservation row with `SELECT ... FOR UPDATE` and reads `expiredAt`, `settledAt`, `releasedAt` under that lock, then records an `OpsHold` carrying the **same two row anchors** as the reservation and `heldMinor` = the reserved amount (or the estimate when the hold already expired). Because the expiry sweep takes the same lock, the two cannot interleave.
 2. **Reservation still holding its own hold** — open, or expired but not yet swept, which includes the window between the reservation's expiry and the exception's eligibility; the sweep now skips reservations with an open exception, so this state persists: the OpsHold reclassifies it and adds nothing to `reserved_minor`.
 3. **Reservation expired and swept** (or **released**): its hold was returned, so the OpsHold re-applies the full `heldMinor` to those same two rows — `reserved_minor = reserved_minor + heldMinor` — which is what actually reduces the room other projects can use.
 4. `resolveException(exceptionId, actual, note)` runs **one transaction** that:
@@ -155,10 +155,10 @@ A test opens an exception on day D, resolves it on D+1, and asserts both the por
 
 ## Expiry (NFR4.5)
 
-- The sweep sets `expired_at` only on reservations where `expired_at IS NULL AND settled_at IS NULL AND released_at IS NULL` **and no open money exception references them**, and returns `reserved_minor` to `drawn_portfolio_row` and `drawn_project_day` **once**.
-- A released reservation's hold was already returned at release; the `released_at IS NULL` guard is what stops the sweep subtracting it a second time and pushing `reserved` below zero.
-- A reservation carrying an open exception is skipped: its hold is the conservative reserve against an unknown charge, so the sweep must not hand that room back while the charge is still unknown.
-- A later settle on an expired reservation sees `expired_at` set, adds only the actual, and never returns the hold a second time. `reserved_minor` never goes below zero, and the portfolio spend still equals the settled actuals.
+- Each sweep candidate is taken with `SELECT ... FOR UPDATE` on its reservation row, and **after the lock** the sweep re-checks `expired_at IS NULL AND settled_at IS NULL AND released_at IS NULL AND no open money exception`. Only then does it set `expired_at` and return `reserved_minor` to `drawn_portfolio_row` and `drawn_project_day` **once**.
+- Exception opening takes the same `SELECT ... FOR UPDATE` lock before reading `expired_at`, so a sweep and an exception-open on one reservation are serialised: either the sweep wins and the exception sees `expired_at` set (and re-applies the hold), or the exception wins and the sweep sees the open exception (and skips). `reserved_minor` can never go negative from this race.
+- A released reservation's hold was already returned at release; the `released_at IS NULL` guard stops the sweep subtracting it a second time.
+- A later settle on an expired reservation sees `expired_at` set, adds only the actual, and never returns the hold a second time.
 
 ## Crash (NFR4.7) and outage (NFR4.8)
 

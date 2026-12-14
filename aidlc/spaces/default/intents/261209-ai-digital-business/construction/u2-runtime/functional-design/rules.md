@@ -97,7 +97,7 @@ rules:
     category: policy
     applies_to: Reservation, CapState, OverCapAuthorization
     trigger: CAP_REACHED
-    logic: IF the owner authorizes one over-cap operation THEN store an OverCapAuthorization naming its projectId, operationRef, capKind and amount; a reservation may use it only after rolling back its failed standard attempt to a savepoint, only when projectId and operationRef match and the estimate is within amount, and only the cap named by capKind may exceed its limit — the other cap must still pass its own test. Consumption sets consumedAt in the same transaction; a second attempt is refused. IF the owner raises the cap THEN audit CAP_RAISED and move the limit
+    logic: IF the owner authorizes one over-cap operation THEN store an OverCapAuthorization naming its projectId, operationRef, capKind and amount; a reservation may use it only after rolling back its failed standard attempt to a savepoint, only when projectId and operationRef match, and only on the cap named by capKind, where the resulting excess (spent + reserved + estimate − limit) must be at most amount — the other cap must still pass its own limit. Example: limit 500, spent+reserved 450, estimate 100, authorized 60 → excess 50 ≤ 60 is allowed; authorized 40 → excess 50 > 40 is refused. Consumption sets consumedAt in the same transaction; a second attempt is refused. IF the owner raises the cap THEN audit CAP_RAISED and move the limit
     violation: an over-cap authorization cannot be reused and cannot authorize two operations
     source: FR8.3
 
