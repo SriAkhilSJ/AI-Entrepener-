@@ -102,7 +102,7 @@ entities:
       - {name: decisionId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
       - {name: strategyId, type: identifier, required: true}
-      - {name: state, type: enum, required: true, values: [Open, Proposed, Decided]}
+      - {name: state, type: enum, required: true, values: [Open, Proposed, Decided, Withdrawn]}
       - {name: objective, type: string, required: true}
       - {name: hypothesis, type: string, required: true}
       - {name: evidence, type: array, required: true}

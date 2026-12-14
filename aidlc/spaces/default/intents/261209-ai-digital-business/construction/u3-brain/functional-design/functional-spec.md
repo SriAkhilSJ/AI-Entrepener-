@@ -47,6 +47,7 @@ stateDiagram-v2
   Running --> Complete : all five sections with sources
   Running --> Incomplete : a section is empty
   Complete --> StrategyReady : strategy written
+  Incomplete --> [*] : terminal - a new run starts a new report
 ```
 
 ### Decision record
@@ -57,6 +58,9 @@ stateDiagram-v2
   Open --> Proposed : one proposedChange attached
   Open --> Decided : actual and evaluation recorded
   Proposed --> Decided : actual and evaluation recorded
+  Proposed --> Withdrawn : proposal abandoned or rejected (no change applied)
+  Withdrawn --> [*] : terminal
+  Decided --> [*] : terminal - a later decision is a new record
 ```
 
 ## Derived ER diagram
