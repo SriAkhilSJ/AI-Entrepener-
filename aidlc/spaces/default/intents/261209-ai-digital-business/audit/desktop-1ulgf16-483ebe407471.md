@@ -66618,3 +66618,21 @@
 **Context**: construction > u6-commerce > functional-design > functional-spec.md
 
 ---
+
+## Unit Started
+**Timestamp**: 2026-12-15T17:22:26Z
+**Event**: UNIT_STARTED
+**Stage**: functional-design
+**Unit**: u6-commerce
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Unit Completed
+**Timestamp**: 2026-12-15T17:22:33Z
+**Event**: UNIT_COMPLETED
+**Stage**: functional-design
+**Unit**: u6-commerce
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
