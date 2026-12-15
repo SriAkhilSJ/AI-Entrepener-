@@ -1,0 +1,12 @@
+# Performance Requirements — U7 Learning
+
+Derived from `functional-design/functional-spec.md`, `rules.md`, and contracts C7/C9/C13/C14.
+
+| ID | Requirement | Target | Verified by |
+|---|---|---|---|
+| NFR35.1 | C7 `MetricsPort.recordFact` write | p95 <= 500 ms per fact including validation, `learning_metric_fact` insert and same-transaction `learning_metric_daily` rollup update; replay of an existing `(projectId, factId)` returns p95 <= 100 ms with no fact/rollup write; no external network call | timing test on PGlite with 100k-fact fixture and duplicate replay |
+| NFR35.2 | C7 `MetricsPort.readMetrics` read | p95 <= 300 ms for a 7-day and 30-day inclusive range over 100k facts using `learning_metric_daily` rollup; `measured:false` empty read p95 <= 50 ms; never scans another project | timing test with indexed projection fixtures |
+| NFR35.3 | Weekly analysis job (`learning_weekly_analysis`) | one project analysis over its rolling 7-day window p95 <= 3 s and hard-capped at 10 s including fact aggregation, playbook/pattern update, due experiment evaluation and at most one `proposePlanChange` call (no paid provider/model call; U4 `submitReviewItem` local DB write); dedicated tick `POST /api/learning/tick` maxDuration 60 s, bounded to <= 20 Active projects or 45 s elapsed whichever comes first, remaining deferred to next tick | job timing test with stubbed clock and PGlite fixture |
+| NFR35.4 | PlanChange proposal/approval sync | `proposePlanChange` p95 <= 500 ms including U3 DecisionRecord read, PlanChange + U4 `submitReviewItem` same-transaction write and audit; `syncPlanChangeApproval` p95 <= 500 ms including U4 `getReviewItem`/`getApprovalForItem`/`getApproval` reads, U1 `applyApprovedNicheChange` local write when niche, and Experiment creation; no provider network call | timing test with real U3/U4 modules on PGlite |
+| NFR35.5 | Owner learning routes | p95 <= 500 ms for project-scoped GET/POST under `/api/learning/*` including owner session + CSRF check and strict Zod validation; list routes use cursor/limit <= 50; no PII/secrets in response or logs | route timing tests |
+| NFR35.6 | Quality measured independently of cost | weekly analysis, weakest-gate computation, pattern selection, pivot generation and experiment evaluation are deterministic in-repo arithmetic/text with zero paid model/search/provider calls and zero spend reservation; results depend only on recorded MetricFact/U3 DecisionRecord/U7 records and injected clock | module-graph/network-spy test and deterministic repeat-run test |
