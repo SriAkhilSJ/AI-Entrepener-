@@ -61,7 +61,7 @@ rules:
     category: authorization
     applies_to: ReviewItem, Approval, Authorization
     trigger: approving an item or authorizing an external action
-    logic: IF approve is called THEN require itemId, version and contentHash to equal the current ReviewItem exactly; record an Approval Active for that exact tuple; only that version is approved; IF authorize or any consumer compares an old hash or version THEN refuse APPROVAL_STALE
+    logic: IF approve is called THEN lock lifecycle_state -> content_item (when referenced) -> review_item -> approval in that order, verify ContentItem current version/contentHash equals ReviewItem after locks, require itemId, version and contentHash to equal the current ReviewItem exactly; record an Approval Active for that exact tuple; only that version is approved; IF authorize or any consumer compares an old hash or version THEN refuse APPROVAL_STALE
     violation: no changed version or hash is ever approved or authorized by another version's approval
     source: FR10.6
 
@@ -70,7 +70,7 @@ rules:
     category: constraint
     applies_to: ReviewItem, Approval, ContentItem
     trigger: editing caption, disclosure, price, link, listing or DM response
-    logic: IF any of those fields changes THEN increment ReviewItem.version by one, recompute contentHash from the canonical payload, mark any Active Approval Invalidated (keeping it in history), clear rejection state and set state Waiting; the edited item cannot be approved or authorized under the old hash
+    logic: IF any of those fields changes THEN lock lifecycle_state -> content_item (kind content) -> review_item -> approval in that order, increment ReviewItem.version by one, recompute contentHash from the canonical payload, mark any Active Approval Invalidated (keeping it in history), clear rejection state and set state Waiting; the edited item cannot be approved or authorized under the old hash
     violation: an edited item never publishes on the old approval
     source: FR10.6
 
@@ -115,7 +115,7 @@ rules:
     category: constraint
     applies_to: ContentItem, ReviewItem, Approval, Authorization
     trigger: approve, edit, reject, submit, authorize, consume, pause or resume
-    logic: IF a transaction touches any of lifecycle_state (project), content_item, review_item, approval or authorization THEN acquire locks only in the order lifecycle_state (project row) -> content_item (ordered by contentItemId) -> review_item (ordered by itemId) -> approval (ordered by approvalId) -> authorization (ordered by authorizationId); never lock a later record before an earlier one; retries from a deadlock or serialization failure restart the whole transaction and repeat every check rather than reusing an earlier validation
+    logic: IF a transaction touches any of lifecycle_state (project), content_item, review_item, approval or authorization THEN acquire locks only in the order lifecycle_state (project row) -> content_item (ordered by contentItemId) -> review_item (ordered by itemId) -> approval (ordered by approvalId) -> authorization (ordered by authorizationId); approve, edit, reject and submit lock the applicable prefix through content_item before review_item and approval and verify the ContentItem current version/hash against ReviewItem after locks; authorize and consume lock the applicable prefix through content_item before review_item and approval, consume locks authorization last; never lock a later record before an earlier one; retries from a deadlock or serialization failure restart the whole transaction and repeat every check rather than reusing an earlier validation
     violation: no U4 transaction waits on a lock held by another in the opposite order; a retried consume never acts on a stale validation
     source: FR10.6
 
