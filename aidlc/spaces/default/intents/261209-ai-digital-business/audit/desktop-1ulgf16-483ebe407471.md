@@ -68684,3 +68684,21 @@
 **Context**: construction > u6-commerce > infrastructure-design > monitoring-design.md
 
 ---
+
+## Unit Started
+**Timestamp**: 2026-12-15T18:08:20Z
+**Event**: UNIT_STARTED
+**Stage**: infrastructure-design
+**Unit**: u6-commerce
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Unit Completed
+**Timestamp**: 2026-12-15T18:08:29Z
+**Event**: UNIT_COMPLETED
+**Stage**: infrastructure-design
+**Unit**: u6-commerce
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
