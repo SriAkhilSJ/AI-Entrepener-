@@ -14,6 +14,7 @@ Derived from `nfr-design/observability-design.md`, `security-design.md` and `rel
 | webhook duplicate replay count | structured log outcome `duplicate` | spike vs accepted | provider retry storm; confirm no duplicate rows |
 | connection not `Connected` while items pending | U1 InstagramConnection + pending Publication/DmMessage | age > 15 min | reconnect banner ageing; owner action needed |
 | `TOKEN_REVOKED` / BlockedReconnect count | structured log / Publication/DmMessage state | any increase | token expired/revoked; rotate/reconnect |
+| ManualReview count | Publication/DmMessage state | any ManualReview | uncertain publish/DM outcome needs owner resolution; never auto-resend, show banner with instructions |
 | `WINDOW_EXPIRED` refusal count | structured log | any spike | DM 24-hour window; expected after window passes, spike signals stale replies |
 | failed Publication/DmMessage at attempt 3 | state tables | any | terminal failures need owner attention |
 | insight pull rows/duplicates | structured log `instagram.insights` | chunk > 500 rows or duplicates > accepted | chunk bound breach or dedupeKey issue |
