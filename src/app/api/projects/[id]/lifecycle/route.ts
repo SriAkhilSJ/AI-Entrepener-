@@ -11,7 +11,7 @@
 import { z } from 'zod';
 
 import { readJson, jsonResponse } from '@/foundation/auth/request';
-import { onProjectPaused, onProjectResumed } from '@/foundation/content/reviewDesk';
+import { applyLifecycleHooksInTransaction } from '@/foundation/content/reviewDesk';
 import { lifecycleStateSchema, projectRepo } from '@/foundation/project/repo';
 import { guard, refusalFor } from '../../shared';
 
@@ -45,21 +45,19 @@ export async function POST(
 
   try {
     const repo = projectRepo(access.owner.ownerId, { db: access.db });
-    const before = await repo.get(id as never);
     const project = await repo.setLifecycle(
       id as never,
       parsed.data.state,
       parsed.data.reason ?? '',
+      {
+        // Atomic with the lifecycle_state commit: if this hook fails, the
+        // transition rolls back too. Pausing holds items; every transition into
+        // Active (including Paused -> Error -> Active) resumes/cleans holds.
+        onTransition: async (tx, transition) => {
+          await applyLifecycleHooksInTransaction(tx, id, transition);
+        },
+      },
     );
-    // U4 content approval surface hooks (BR4.11): a real pause holds items and
-    // blocks decisions; resuming from Paused returns approved-unscheduled items
-    // to Waiting with their approvals invalidated. The lifecycle move itself is
-    // already committed; the hook runs in its own transaction.
-    if (parsed.data.state === 'Paused') {
-      await onProjectPaused(access.db, id);
-    } else if (before?.lifecycle === 'Paused' && parsed.data.state === 'Active') {
-      await onProjectResumed(access.db, id);
-    }
     return jsonResponse({ ok: true, project });
   } catch (error) {
     return refusalFor(error, 'u1.projects.lifecycle_failed');

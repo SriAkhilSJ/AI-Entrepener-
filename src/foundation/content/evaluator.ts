@@ -12,9 +12,12 @@
  * caption or a provider key.
  */
 
+import { and, eq, inArray } from 'drizzle-orm';
+
 import { appendAudit } from '../audit/writer';
 import { transaction, type Db, type Tx } from '../db/client';
 import type { AuditActor } from '../db/schema';
+import { approvals, reviewItems } from '../db/u4-schema';
 import { scope } from '../db/tenancy';
 import type { ProviderHub } from '../provider/hub';
 import { ProviderError } from '../provider/types';
@@ -32,6 +35,51 @@ import {
 } from './contentRepo';
 
 type Handle = Db | Tx;
+
+/**
+ * A failed evaluation of the current version/hash supersedes any Waiting or
+ * Approved ReviewItem for that exact version/hash and invalidates its active
+ * approvals, so the item leaves the queue and states stay coherent (item Draft,
+ * review Superseded, approval Invalidated).
+ */
+async function supersedeReviewItemsForFailedEvaluation(
+  tx: Handle,
+  projectId: string,
+  item: { contentItemId: string; version: number; contentHash: string },
+  at: Date,
+): Promise<void> {
+  const rows = await tx
+    .select({ itemId: reviewItems.itemId })
+    .from(reviewItems)
+    .where(
+      and(
+        eq(reviewItems.projectId, projectId),
+        eq(reviewItems.kind, 'content'),
+        eq(reviewItems.subjectId, item.contentItemId),
+        eq(reviewItems.version, item.version),
+        eq(reviewItems.contentHash, item.contentHash),
+        inArray(reviewItems.state, ['Waiting', 'Approved']),
+      ),
+    )
+    .orderBy(reviewItems.itemId)
+    .for('update');
+  if (rows.length === 0) return;
+  const ids = rows.map((row) => row.itemId);
+  await tx
+    .update(reviewItems)
+    .set({ state: 'Superseded', held: false, rejectionReason: null, updatedAt: at })
+    .where(and(eq(reviewItems.projectId, projectId), inArray(reviewItems.itemId, ids)));
+  await tx
+    .update(approvals)
+    .set({ state: 'Invalidated', invalidatedAt: at })
+    .where(
+      and(
+        eq(approvals.projectId, projectId),
+        inArray(approvals.itemId, ids),
+        eq(approvals.state, 'Active'),
+      ),
+    );
+}
 
 export { CONTENT_RUBRIC_VERSION, DEFAULT_EVALUATION_THRESHOLD };
 export const RUBRIC_VERSION = CONTENT_RUBRIC_VERSION;
@@ -185,6 +233,7 @@ export async function evaluateItem(
             audit: false,
           });
         }
+        await supersedeReviewItemsForFailedEvaluation(tx, projectId, item, now());
         await appendAudit(tx, {
           projectId,
           actor,
@@ -234,6 +283,7 @@ export async function evaluateItem(
             audit: false,
           });
         }
+        await supersedeReviewItemsForFailedEvaluation(tx, projectId, item, now());
         await appendAudit(tx, {
           projectId,
           actor,
@@ -321,6 +371,9 @@ export async function evaluateItem(
       passed ? 'Ready' : 'Draft',
       { now, actor, audit: false },
     );
+    if (!passed) {
+      await supersedeReviewItemsForFailedEvaluation(tx, projectId, item, now());
+    }
     await appendAudit(tx, {
       projectId,
       actor,

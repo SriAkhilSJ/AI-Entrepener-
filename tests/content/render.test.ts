@@ -16,7 +16,7 @@ import { mediaObjects } from '../../src/foundation/db/u2-schema';
 import { reviewItems } from '../../src/foundation/db/u4-schema';
 import { eq } from 'drizzle-orm';
 import { getMedia, putMedia } from '../../src/foundation/media/store';
-import { getJobStatus } from '../../src/foundation/jobs/store';
+import { enqueue, getJobStatus } from '../../src/foundation/jobs/store';
 import { createLogger } from '../../src/shared/logger';
 import { publishContentHash, type ContentFormat, type MediaRef } from '../../src/shared/contracts/v1';
 import {
@@ -36,6 +36,7 @@ import {
   type RenderResult,
 } from '../../src/foundation/content/renderer';
 import {
+  runNextContentRenderJob,
   runRenderJob,
   startRender,
 } from '../../src/foundation/content/renderService';
@@ -730,6 +731,87 @@ describe('startRender and runRenderJob', () => {
       failureReason: 'RENDER_FAILED',
       mediaCount: 0,
     });
+  });
+
+  it('worker retries a failed render once through the U2 job runner and succeeds on the next attempt', async () => {
+    let calls = 0;
+    const flaky: ContentRenderer = {
+      async render(input) {
+        calls += 1;
+        if (calls === 1) throw new Error('first local render failed');
+        return localRenderer.render(input);
+      },
+    };
+    const item = await anItem('single_image');
+    const started = await startRender(db, fx.projectA, item.contentItemId, {
+      renderer: flaky,
+      now: () => NOW,
+    });
+    let nowMs = NOW.getTime();
+    const opts = {
+      renderer: flaky,
+      now: () => new Date(nowMs),
+      runner: { retryBaseMs: 1, retryJitterMs: 0, random: () => 0 },
+    };
+
+    const first = await runNextContentRenderJob(db, opts);
+    expect(first?.outcome).toBe('queued');
+    expect((await getJobStatus(db, fx.projectA, started.jobId))?.status).toBe('queued');
+    expect((await getRenderJob(db, fx.projectA, started.renderId))?.status).toBe('Queued');
+
+    nowMs += 5_000;
+    const second = await runNextContentRenderJob(db, opts);
+    expect(second?.outcome).toBe('succeeded');
+    expect((await getJobStatus(db, fx.projectA, started.jobId))?.status).toBe('succeeded');
+    expect((await getRenderJob(db, fx.projectA, started.renderId))?.status).toBe('Succeeded');
+    expect((await getItem(db, fx.projectA, item.contentItemId))?.state).toBe('Evaluating');
+  });
+
+  it('worker closes the U2 job failed after retry attempts are exhausted', async () => {
+    const failing: ContentRenderer = {
+      async render() {
+        throw new Error('always fails');
+      },
+    };
+    const item = await anItem('single_image');
+    const started = await startRender(db, fx.projectA, item.contentItemId, {
+      renderer: failing,
+      now: () => NOW,
+    });
+    let nowMs = NOW.getTime();
+    const opts = {
+      renderer: failing,
+      now: () => new Date(nowMs),
+      runner: { retryBaseMs: 1, retryJitterMs: 0, random: () => 0 },
+    };
+    const outcomes: Array<string | undefined> = [];
+    for (let index = 0; index < 3; index += 1) {
+      outcomes.push((await runNextContentRenderJob(db, opts))?.outcome);
+      nowMs += 5_000;
+    }
+    expect(outcomes).toEqual(['queued', 'queued', 'failed']);
+    const job = await getJobStatus(db, fx.projectA, started.jobId);
+    expect(job?.status).toBe('failed');
+    expect(job?.attempt).toBe(3);
+    expect((await getRenderJob(db, fx.projectA, started.renderId))?.status).toBe('Failed');
+    expect((await getItem(db, fx.projectA, item.contentItemId))?.state).toBe('Draft');
+  });
+
+  it('worker fails a malformed content_render payload non-retryably', async () => {
+    const enqueued = await enqueue(
+      db,
+      fx.projectA,
+      { kind: 'content_render', payload: {} },
+      { now: () => NOW },
+    );
+    const result = await runNextContentRenderJob(db, {
+      now: () => NOW,
+      runner: { retryBaseMs: 0, retryJitterMs: 0, random: () => 0 },
+    });
+    expect(result?.outcome).toBe('failed');
+    const job = await getJobStatus(db, fx.projectA, enqueued.jobId);
+    expect(job?.status).toBe('failed');
+    expect(job?.attempt).toBe(1);
   });
 
   it('keeps rendered media project-scoped in MediaStore and refuses a read from another project', async () => {

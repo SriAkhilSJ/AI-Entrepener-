@@ -5,7 +5,7 @@
  * One module owns the canonical bytes for every hash-bound approval:
  *
  * - publish (kind `content`): `sha256("publish:v1:" + JSON.stringify(canonicalPublishInput))`
- * - DM reply: `sha256("dm:v1:" + canonical sorted JSON of {to, text})`
+ * - DM reply: `sha256("dm:v1:" + JSON.stringify({to, text}))` with literal to-then-text order (not sorted)
  * - refund: `sha256("refund:" + saleId + ":" + amountMinor)`
  * - other review kinds: `sha256(kind + ":v1:" + canonical sorted JSON of preview)`
  *
@@ -227,7 +227,8 @@ export function publishContentHash(input: PublishInput | ContentPublishInput): s
 }
 
 /**
- * C10 DM reply hash: `sha256("dm:v1:" + canonical sorted JSON of {to, text})`.
+ * C10 DM reply hash: `sha256("dm:v1:" + JSON.stringify({to, text}))` with the
+ * literal to-then-text key order required by the contract (not sorted keys).
  * The whole response text and recipient are covered, not only a link.
  */
 export function dmContentHash(input: DmReplyInput): string {

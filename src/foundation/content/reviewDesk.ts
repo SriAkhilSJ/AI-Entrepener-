@@ -13,7 +13,7 @@
  * and codes only — never caption, DM text, preview payloads or media bytes.
  */
 
-import { and, asc, desc, eq, exists, inArray, lt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm';
 
 import { appendAudit } from '../audit/writer';
 import { transaction, type Db, type Tx } from '../db/client';
@@ -28,7 +28,7 @@ import {
   type ContentItemRow,
   type ReviewItemRow,
 } from '../db/u4-schema';
-import { scope } from '../db/tenancy';
+import { scope, type ProjectId } from '../db/tenancy';
 import {
   dmContentHash,
   publishContentHash,
@@ -1126,23 +1126,24 @@ export async function listApprovalQueue(
   const now = options.now ?? (() => new Date());
   const cursor = options.cursor === undefined ? null : decodeCursor(options.cursor);
 
-  const passedEvaluation = exists(
-    db
-      .select({ evaluationId: contentEvaluations.evaluationId })
-      .from(contentEvaluations)
-      .where(
-        and(
-          eq(contentEvaluations.projectId, reviewItems.projectId),
-          sql`${contentEvaluations.contentItemId}::text = ${reviewItems.subjectId}`,
-          eq(contentEvaluations.version, reviewItems.version),
-          eq(contentEvaluations.contentHash, reviewItems.contentHash),
-          eq(contentEvaluations.passed, true),
-        ),
-      ),
-  );
+  // Same rule as approve/authorize/consume: the LATEST evaluation for the
+  // current version/hash must have passed. A newer failed re-evaluation hides
+  // the item even if an older passed evaluation exists.
+  const latestEvaluationPassed = sql`EXISTS (
+    SELECT 1 FROM "content_evaluation" AS "ce_latest"
+    WHERE "ce_latest"."evaluation_id" = (
+      SELECT "ce_pick"."evaluation_id" FROM "content_evaluation" AS "ce_pick"
+      WHERE "ce_pick"."project_id" = ${reviewItems.projectId}
+        AND "ce_pick"."content_item_id"::text = ${reviewItems.subjectId}
+        AND "ce_pick"."version" = ${reviewItems.version}
+        AND "ce_pick"."content_hash" = ${reviewItems.contentHash}
+      ORDER BY "ce_pick"."created_at" DESC, "ce_pick"."evaluation_id" DESC
+      LIMIT 1
+    ) AND "ce_latest"."passed" = true
+  )`;
   const queueCondition = and(
     eq(reviewItems.state, 'Waiting'),
-    or(ne(reviewItems.kind, 'content'), passedEvaluation),
+    or(ne(reviewItems.kind, 'content'), latestEvaluationPassed),
   );
   const cursorCondition =
     cursor === null
@@ -1823,69 +1824,177 @@ export type ResumeResult = {
   invalidatedCount: number;
 };
 
+async function pauseInTransaction(
+  tx: Handle,
+  projectId: ProjectId,
+  options: ReviewOptions,
+): Promise<PauseResult> {
+  const now = options.now ?? (() => new Date());
+  const actor = options.actor ?? 'system';
+  const items = await tx
+    .select()
+    .from(reviewItems)
+    .where(eq(reviewItems.projectId, projectId))
+    .orderBy(asc(reviewItems.itemId))
+    .for('update');
+  const approvalRows = await tx
+    .select()
+    .from(approvals)
+    .where(eq(approvals.projectId, projectId))
+    .orderBy(asc(approvals.approvalId))
+    .for('update');
+
+  const activeByItem = new Map<string, ApprovalRow>();
+  for (const row of approvalRows) {
+    if (row.state === 'Active') activeByItem.set(row.itemId, row);
+  }
+
+  const at = now();
+  let heldCount = 0;
+  for (const item of items) {
+    let shouldHold = false;
+    if (item.state === 'Waiting') shouldHold = true;
+    if (item.state === 'Approved') {
+      const active = activeByItem.get(item.itemId);
+      if (active && active.scheduledAt === null) shouldHold = true;
+    }
+    if (shouldHold) {
+      await tx
+        .update(reviewItems)
+        .set({ held: true, updatedAt: at })
+        .where(
+          and(
+            eq(reviewItems.projectId, projectId),
+            eq(reviewItems.itemId, item.itemId),
+          ),
+        );
+      heldCount += 1;
+    }
+  }
+
+  await appendAudit(tx, {
+    projectId,
+    actor,
+    action: 'review.project_paused',
+    subjectKind: 'project',
+    subjectId: projectId,
+    details: { heldCount },
+    occurredAt: at,
+  });
+  return { heldCount };
+}
+
+async function resumeInTransaction(
+  tx: Handle,
+  projectId: ProjectId,
+  options: ReviewOptions,
+): Promise<ResumeResult> {
+  const now = options.now ?? (() => new Date());
+  const actor = options.actor ?? 'system';
+
+  // Lock in the global order (BR4.15): content_item before review_item/approval.
+  await tx
+    .select({ contentItemId: contentItems.contentItemId })
+    .from(contentItems)
+    .where(eq(contentItems.projectId, projectId))
+    .orderBy(asc(contentItems.contentItemId))
+    .for('update');
+
+  const items = await tx
+    .select()
+    .from(reviewItems)
+    .where(eq(reviewItems.projectId, projectId))
+    .orderBy(asc(reviewItems.itemId))
+    .for('update');
+  const approvalRows = await tx
+    .select()
+    .from(approvals)
+    .where(eq(approvals.projectId, projectId))
+    .orderBy(asc(approvals.approvalId))
+    .for('update');
+
+  const activeByItem = new Map<string, ApprovalRow>();
+  for (const row of approvalRows) {
+    if (row.state === 'Active') activeByItem.set(row.itemId, row);
+  }
+
+  const at = now();
+  let releasedCount = 0;
+  let returnedToWaiting = 0;
+  let invalidatedCount = 0;
+
+  for (const item of items) {
+    if (!item.held) continue;
+    const active = activeByItem.get(item.itemId);
+    if (
+      item.state === 'Approved' &&
+      (active === undefined || active.scheduledAt === null)
+    ) {
+      await tx
+        .update(reviewItems)
+        .set({
+          state: 'Waiting',
+          held: false,
+          rejectionReason: null,
+          updatedAt: at,
+        })
+        .where(
+          and(
+            eq(reviewItems.projectId, projectId),
+            eq(reviewItems.itemId, item.itemId),
+          ),
+        );
+      const invalidated = await invalidateActiveApprovals(tx, projectId, item.itemId, at);
+      invalidatedCount += invalidated.length;
+      if (item.kind === 'content') {
+        await tx
+          .update(contentItems)
+          .set({ state: 'InReview', updatedAt: at })
+          .where(
+            and(
+              eq(contentItems.projectId, projectId),
+              eq(contentItems.contentItemId, item.subjectId),
+            ),
+          );
+      }
+      returnedToWaiting += 1;
+      releasedCount += 1;
+    } else {
+      await tx
+        .update(reviewItems)
+        .set({ held: false, updatedAt: at })
+        .where(
+          and(
+            eq(reviewItems.projectId, projectId),
+            eq(reviewItems.itemId, item.itemId),
+          ),
+        );
+      releasedCount += 1;
+    }
+  }
+
+  await appendAudit(tx, {
+    projectId,
+    actor,
+    action: 'review.project_resumed',
+    subjectKind: 'project',
+    subjectId: projectId,
+    details: { releasedCount, returnedToWaiting, invalidatedCount },
+    occurredAt: at,
+  });
+  return { releasedCount, returnedToWaiting, invalidatedCount };
+}
+
 export async function onProjectPaused(
   db: Handle,
   rawProjectId: string,
   options: ReviewOptions = {},
 ): Promise<PauseResult> {
   const projectId = scope(rawProjectId).projectId;
-  const now = options.now ?? (() => new Date());
-  const actor = options.actor ?? 'system';
-
   return runWithRetry(async () =>
     transaction(async (tx) => {
       await lockLifecycleUpdate(tx, projectId);
-      const items = await tx
-        .select()
-        .from(reviewItems)
-        .where(eq(reviewItems.projectId, projectId))
-        .orderBy(asc(reviewItems.itemId))
-        .for('update');
-      const approvalRows = await tx
-        .select()
-        .from(approvals)
-        .where(eq(approvals.projectId, projectId))
-        .orderBy(asc(approvals.approvalId))
-        .for('update');
-
-      const activeByItem = new Map<string, ApprovalRow>();
-      for (const row of approvalRows) {
-        if (row.state === 'Active') activeByItem.set(row.itemId, row);
-      }
-
-      const at = now();
-      let heldCount = 0;
-      for (const item of items) {
-        let shouldHold = false;
-        if (item.state === 'Waiting') shouldHold = true;
-        if (item.state === 'Approved') {
-          const active = activeByItem.get(item.itemId);
-          if (active && active.scheduledAt === null) shouldHold = true;
-        }
-        if (shouldHold) {
-          await tx
-            .update(reviewItems)
-            .set({ held: true, updatedAt: at })
-            .where(
-              and(
-                eq(reviewItems.projectId, projectId),
-                eq(reviewItems.itemId, item.itemId),
-              ),
-            );
-          heldCount += 1;
-        }
-      }
-
-      await appendAudit(tx, {
-        projectId,
-        actor,
-        action: 'review.project_paused',
-        subjectKind: 'project',
-        subjectId: projectId,
-        details: { heldCount },
-        occurredAt: at,
-      });
-      return { heldCount };
+      return pauseInTransaction(tx, projectId, options);
     }, db),
   );
 }
@@ -1896,97 +2005,35 @@ export async function onProjectResumed(
   options: ReviewOptions = {},
 ): Promise<ResumeResult> {
   const projectId = scope(rawProjectId).projectId;
-  const now = options.now ?? (() => new Date());
-  const actor = options.actor ?? 'system';
-
   return runWithRetry(async () =>
     transaction(async (tx) => {
       await lockLifecycleUpdate(tx, projectId);
-      const items = await tx
-        .select()
-        .from(reviewItems)
-        .where(eq(reviewItems.projectId, projectId))
-        .orderBy(asc(reviewItems.itemId))
-        .for('update');
-      const approvalRows = await tx
-        .select()
-        .from(approvals)
-        .where(eq(approvals.projectId, projectId))
-        .orderBy(asc(approvals.approvalId))
-        .for('update');
-
-      const activeByItem = new Map<string, ApprovalRow>();
-      for (const row of approvalRows) {
-        if (row.state === 'Active') activeByItem.set(row.itemId, row);
-      }
-
-      const at = now();
-      let releasedCount = 0;
-      let returnedToWaiting = 0;
-      let invalidatedCount = 0;
-
-      for (const item of items) {
-        if (!item.held) continue;
-        const active = activeByItem.get(item.itemId);
-        if (
-          item.state === 'Approved' &&
-          (active === undefined || active.scheduledAt === null)
-        ) {
-          await tx
-            .update(reviewItems)
-            .set({
-              state: 'Waiting',
-              held: false,
-              rejectionReason: null,
-              updatedAt: at,
-            })
-            .where(
-              and(
-                eq(reviewItems.projectId, projectId),
-                eq(reviewItems.itemId, item.itemId),
-              ),
-            );
-          const invalidated = await invalidateActiveApprovals(tx, projectId, item.itemId, at);
-          invalidatedCount += invalidated.length;
-          if (item.kind === 'content') {
-            await tx
-              .update(contentItems)
-              .set({ state: 'InReview', updatedAt: at })
-              .where(
-                and(
-                  eq(contentItems.projectId, projectId),
-                  eq(contentItems.contentItemId, item.subjectId),
-                ),
-              );
-          }
-          returnedToWaiting += 1;
-          releasedCount += 1;
-        } else {
-          await tx
-            .update(reviewItems)
-            .set({ held: false, updatedAt: at })
-            .where(
-              and(
-                eq(reviewItems.projectId, projectId),
-                eq(reviewItems.itemId, item.itemId),
-              ),
-            );
-          releasedCount += 1;
-        }
-      }
-
-      await appendAudit(tx, {
-        projectId,
-        actor,
-        action: 'review.project_resumed',
-        subjectKind: 'project',
-        subjectId: projectId,
-        details: { releasedCount, returnedToWaiting, invalidatedCount },
-        occurredAt: at,
-      });
-      return { releasedCount, returnedToWaiting, invalidatedCount };
+      return resumeInTransaction(tx, projectId, options);
     }, db),
   );
+}
+
+/**
+ * Atomic lifecycle hook for the U1 setLifecycle transaction: assumes the
+ * lifecycle_state row is already locked by the caller. Pausing holds items;
+ * every transition into Active clears holds and invalidates approved-but-
+ * unscheduled items (including Paused -> Error -> Active), so no pre-pause
+ * authorization can be consumed after resume.
+ */
+export async function applyLifecycleHooksInTransaction(
+  tx: Handle,
+  rawProjectId: string,
+  transition: { from: string; to: string },
+  options: ReviewOptions = {},
+): Promise<{ paused?: PauseResult; resumed?: ResumeResult }> {
+  const projectId = scope(rawProjectId).projectId;
+  if (transition.to === 'Paused') {
+    return { paused: await pauseInTransaction(tx, projectId, options) };
+  }
+  if (transition.to === 'Active') {
+    return { resumed: await resumeInTransaction(tx, projectId, options) };
+  }
+  return {};
 }
 
 /* -------------------------------------------------------------------------- *

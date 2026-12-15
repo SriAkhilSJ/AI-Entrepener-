@@ -42,6 +42,7 @@ import {
 import { POST as tickPost } from '../../src/app/api/tick/route';
 import { POST as changeLifecycle } from '../../src/app/api/projects/[id]/lifecycle/route';
 import { putMedia } from '../../src/foundation/media/store';
+import { projectRepo } from '../../src/foundation/project/repo';
 import { sessionStore } from '../../src/foundation/session/store';
 import { createLogger } from '../../src/shared/logger';
 import { auditRows } from '../fixtures/u1';
@@ -811,6 +812,165 @@ describe('/api/review', () => {
     expect(['APPROVAL_STALE', 'APPROVAL_NOT_ACTIVE']).toContain(
       (resumedConsume as { code?: string }).code,
     );
+    expect((await getAuthorization(db, PROJECT_A, auth.authorizationId))?.consumedAt).toBeNull();
+  });
+
+  it('rolls back the lifecycle transition when the atomic hook fails, leaving state and holds unchanged', async () => {
+    const { review } = await waitingItem('Atomic rollback item');
+    const repo = projectRepo(OWNER_ID, { db, now: () => NOW });
+    const before = await repo.get(PROJECT_A as never);
+    expect(before?.lifecycle).toBe('Active');
+
+    await expect(
+      repo.setLifecycle(PROJECT_A as never, 'Paused', 'pause attempt', {
+        onTransition: async () => {
+          throw new Error('hook failed');
+        },
+      }),
+    ).rejects.toThrow('hook failed');
+
+    const after = await repo.get(PROJECT_A as never);
+    expect(after?.lifecycle).toBe('Active');
+    expect((await getReviewItem(db, PROJECT_A, review.itemId))?.held).toBe(false);
+  });
+
+  it('clears holds and invalidates approved-unscheduled items on Paused -> Error -> Active, refusing the old authorization', async () => {
+    const waiting = await waitingItem('Error path waiting');
+    const unscheduled = await waitingItem('Error path unscheduled');
+    const cookie = await cookieFor();
+    const approveResponse = await postReview(
+      request('/api/review', {
+        method: 'POST',
+        cookie,
+        body: {
+          action: 'approve',
+          projectId: PROJECT_A,
+          itemId: unscheduled.review.itemId,
+          version: unscheduled.review.version,
+          contentHash: unscheduled.review.contentHash,
+        },
+      }),
+    );
+    expect(approveResponse.status).toBe(200);
+    const approveBody = await jsonOf<{ approval: { approvalId: string } }>(approveResponse);
+    const auth = await authorize(
+      db,
+      OWNER_ID,
+      {
+        projectId: PROJECT_A,
+        approvalId: approveBody.approval.approvalId,
+        contentHash: unscheduled.review.contentHash,
+        action: 'publish',
+        subjectId: unscheduled.item.contentItemId,
+      },
+      { now: () => NOW },
+    );
+    const tuple = {
+      projectId: PROJECT_A,
+      approvalId: approveBody.approval.approvalId,
+      contentHash: unscheduled.review.contentHash,
+      action: 'publish' as const,
+      subjectId: unscheduled.item.contentItemId,
+      version: unscheduled.review.version,
+    };
+    const lifecycleCall = (state: string, reason?: string) =>
+      changeLifecycle(
+        request(`/api/projects/${PROJECT_A}/lifecycle`, {
+          method: 'POST',
+          cookie,
+          body: { state, ...(reason === undefined ? {} : { reason }) },
+        }),
+        { params: Promise.resolve({ id: PROJECT_A }) },
+      );
+
+    expect((await lifecycleCall('Paused', 'owner paused')).status).toBe(200);
+    expect((await lifecycleCall('Error', 'clock handler failed')).status).toBe(200);
+    expect((await getReviewItem(db, PROJECT_A, waiting.review.itemId))?.held).toBe(true);
+    expect((await lifecycleCall('Active', 'owner retried')).status).toBe(200);
+
+    expect((await getReviewItem(db, PROJECT_A, waiting.review.itemId))?.held).toBe(false);
+    const after = await getReviewItem(db, PROJECT_A, unscheduled.review.itemId);
+    expect(after?.held).toBe(false);
+    expect(after?.state).toBe('Waiting');
+    expect((await getItem(db, PROJECT_A, unscheduled.item.contentItemId))?.state).toBe('InReview');
+    expect((await getApproval(db, PROJECT_A, approveBody.approval.approvalId))?.state).toBe(
+      'Invalidated',
+    );
+    const refused = await consumeAuthorization(db, OWNER_ID, auth.authorizationId, tuple, {
+      now: () => new Date(NOW.getTime() + 60_000),
+    }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(['APPROVAL_STALE', 'APPROVAL_NOT_ACTIVE']).toContain((refused as { code?: string }).code);
+    expect((await getAuthorization(db, PROJECT_A, auth.authorizationId))?.consumedAt).toBeNull();
+  });
+
+  it('a consume racing the resume route never succeeds on the pre-pause authorization', async () => {
+    const unscheduled = await waitingItem('Race resume unscheduled');
+    const cookie = await cookieFor();
+    const approveResponse = await postReview(
+      request('/api/review', {
+        method: 'POST',
+        cookie,
+        body: {
+          action: 'approve',
+          projectId: PROJECT_A,
+          itemId: unscheduled.review.itemId,
+          version: unscheduled.review.version,
+          contentHash: unscheduled.review.contentHash,
+        },
+      }),
+    );
+    expect(approveResponse.status).toBe(200);
+    const approveBody = await jsonOf<{ approval: { approvalId: string } }>(approveResponse);
+    const auth = await authorize(
+      db,
+      OWNER_ID,
+      {
+        projectId: PROJECT_A,
+        approvalId: approveBody.approval.approvalId,
+        contentHash: unscheduled.review.contentHash,
+        action: 'publish',
+        subjectId: unscheduled.item.contentItemId,
+      },
+      { now: () => NOW },
+    );
+    const tuple = {
+      projectId: PROJECT_A,
+      approvalId: approveBody.approval.approvalId,
+      contentHash: unscheduled.review.contentHash,
+      action: 'publish' as const,
+      subjectId: unscheduled.item.contentItemId,
+      version: unscheduled.review.version,
+    };
+    const lifecycleCall = (state: string, reason?: string) =>
+      changeLifecycle(
+        request(`/api/projects/${PROJECT_A}/lifecycle`, {
+          method: 'POST',
+          cookie,
+          body: { state, ...(reason === undefined ? {} : { reason }) },
+        }),
+        { params: Promise.resolve({ id: PROJECT_A }) },
+      );
+    expect((await lifecycleCall('Paused', 'owner paused')).status).toBe(200);
+
+    const [resumeResult, consumeResult] = await Promise.allSettled([
+      lifecycleCall('Active', 'owner resumed'),
+      consumeAuthorization(db, OWNER_ID, auth.authorizationId, tuple, {
+        now: () => new Date(NOW.getTime() + 60_000),
+      }),
+    ]);
+    expect(resumeResult.status).toBe('fulfilled');
+    if (resumeResult.status === 'fulfilled') {
+      expect(resumeResult.value.status).toBe(200);
+    }
+    expect(consumeResult.status).toBe('rejected');
+    if (consumeResult.status === 'rejected') {
+      expect(['PROJECT_PAUSED', 'APPROVAL_STALE', 'APPROVAL_NOT_ACTIVE']).toContain(
+        (consumeResult.reason as { code?: string }).code,
+      );
+    }
     expect((await getAuthorization(db, PROJECT_A, auth.authorizationId))?.consumedAt).toBeNull();
   });
 

@@ -54,20 +54,47 @@ export async function POST(request: Request): Promise<Response> {
     ensureMindRegistered(registry());
     // u4's one handler: `manufacture`. Same guard, same reason.
     ensureShopRegistered(registry());
-    const result = await tick({ db, registry: registry(), now: new Date() });
-    if (!result.ok) {
-      logger.error('tick.failed', { code: result.error.code, message: result.error.message });
-      return failureResponse(result.error, result.error.retryable ? 503 : 500);
+    let result: Awaited<ReturnType<typeof tick>> | null = null;
+    try {
+      result = await tick({ db, registry: registry(), now: new Date() });
+    } catch (error) {
+      logger.error('tick.crashed', { error });
     }
-    // u4-content's async render worker: claim and run at most a few queued
-    // content_render jobs per tick through the U2 job runner (success and
-    // retry/failure states stay on the U2 job row).
+    // u4-content's async render worker is independent of the clock: it drains
+    // queued content_render jobs even when a clock handler failed or tick
+    // returned an error, and records the count alongside any tick error.
     const deps = resolveContentDeps(db);
     let contentRenderJobs = 0;
     for (let index = 0; index < 5; index += 1) {
-      const ran = await runNextContentRenderJob(db, deps.renderDeps);
-      if (!ran) break;
-      contentRenderJobs += 1;
+      try {
+        const ran = await runNextContentRenderJob(db, deps.renderDeps);
+        if (!ran) break;
+        contentRenderJobs += 1;
+      } catch (error) {
+        logger.error('tick.content_render_worker_failed', { error, contentRenderJobs });
+        break;
+      }
+    }
+    if (result === null) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: { code: 'ENGINE_ERROR', message: 'The clock could not run.', retryable: true },
+          contentRenderJobs,
+        },
+        500,
+      );
+    }
+    if (!result.ok) {
+      logger.error('tick.failed', {
+        code: result.error.code,
+        message: result.error.message,
+        contentRenderJobs,
+      });
+      return jsonResponse(
+        { ok: false, error: result.error, contentRenderJobs },
+        result.error.retryable ? 503 : 500,
+      );
     }
     return jsonResponse({ ok: true, ...result.value, contentRenderJobs });
   } catch (error) {

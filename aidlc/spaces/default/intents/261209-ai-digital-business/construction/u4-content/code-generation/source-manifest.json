@@ -9,6 +9,7 @@
     { "path": "src/shared/logger.ts" },
     { "path": "drizzle/0009_u4_content.sql" },
     { "path": "src/foundation/db/u4-schema.ts" },
+    { "path": "src/foundation/project/repo.ts" },
     { "path": "src/db/schema.ts" },
     { "path": "src/foundation/db/schema.ts" },
     { "path": "src/foundation/content/" },
@@ -20,6 +21,7 @@
     { "path": "tests/setup.ts" },
     { "path": "tests/content/" },
     { "path": "tests/api/u4-content.test.ts" },
+    { "path": "tests/api/u4-tick-worker.test.ts" },
     { "path": "README.md" }
   ]
 }

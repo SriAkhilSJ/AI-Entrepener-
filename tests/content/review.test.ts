@@ -631,6 +631,37 @@ describe('editReviewItem', () => {
     expect(approval.contentHash).toBe(edited.contentHash);
   });
 
+  it('a newer failed evaluation supersedes the Waiting/Approved review item, invalidates approval and leaves item Draft', async () => {
+    const { item, review, approvalId } = await approvedItem({ caption: 'Re-evaluate me' });
+    const failingHub = stubHub(() =>
+      hubResponse('openai', 'gpt-eval', {
+        hook: 0.1,
+        relevance: 0.8,
+        brand: 0.8,
+        quality: 0.8,
+        cta: 0.8,
+      }),
+    );
+    await expectContentError(
+      evaluateItem(db, fx.projectA, item.contentItemId, failingHub, {
+        now: () => new Date(NOW.getTime() + 5000),
+      }),
+      'EVALUATION_FAILED',
+    );
+    const queue = await listApprovalQueue(db, OWNER_ID, { limit: 50 });
+    expect(queue.items.find((entry) => entry.itemId === review.itemId)).toBeUndefined();
+    const afterReview = await getReviewItem(db, fx.projectA, review.itemId);
+    expect(afterReview?.state).toBe('Superseded');
+    expect((await requireItem(db, fx.projectA, item.contentItemId)).state).toBe('Draft');
+    const approvalsForItem = await db
+      .select()
+      .from(approvals)
+      .where(eq(approvals.itemId, review.itemId));
+    expect(approvalsForItem.find((row) => row.approvalId === approvalId)?.state).toBe(
+      'Invalidated',
+    );
+  });
+
   it('clears rejection on edit and keeps an affiliate disclosure valid', async () => {
     const affiliate = await submittedItem({
       caption: '#ad\nOriginal affiliate',

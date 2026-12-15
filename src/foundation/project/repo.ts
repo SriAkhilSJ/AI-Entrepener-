@@ -27,7 +27,7 @@ import { z } from 'zod';
 
 import { withAudit } from '../audit/unit-of-work';
 import { appendAudit } from '../audit/writer';
-import { getDb, transaction, type Db } from '../db/client';
+import { getDb, transaction, type Db, type Tx } from '../db/client';
 import {
   businessModelValue,
   autonomyModeValue,
@@ -78,12 +78,30 @@ export type ProjectSettingsPatch = {
   businessModel?: BusinessModel;
 };
 
+export type LifecycleTransitionHook = (
+  tx: Tx,
+  transition: { from: LifecycleStateValue; to: LifecycleStateValue },
+) => Promise<void>;
+
+export type SetLifecycleOptions = {
+  /**
+   * Optional side effects that must commit or roll back with the lifecycle
+   * transition itself (for example U4 pause/resume holds and invalidations).
+   */
+  onTransition?: LifecycleTransitionHook;
+};
+
 export interface ProjectRepo {
   get(projectId: ProjectId): Promise<Project | null>;
   list(): Promise<Project[]>;
   create(input: CreateProjectInput): Promise<Project>;
   updateSettings(projectId: ProjectId, patch: ProjectSettingsPatch): Promise<Project>;
-  setLifecycle(projectId: ProjectId, state: LifecycleStateValue, reason: string): Promise<Project>;
+  setLifecycle(
+    projectId: ProjectId,
+    state: LifecycleStateValue,
+    reason: string,
+    options?: SetLifecycleOptions,
+  ): Promise<Project>;
 }
 
 export type ProjectRepoOptions = { db?: Db; now?: () => Date };
@@ -396,7 +414,7 @@ export function projectRepo(ownerId: string, options: ProjectRepoOptions = {}): 
       });
     },
 
-    async setLifecycle(rawProjectId, state, reason) {
+    async setLifecycle(rawProjectId, state, reason, options = {}) {
       const guard = scope(rawProjectId);
       parseWith(lifecycleStateSchema, state);
       const cleanReason = typeof reason === 'string' ? reason.trim() : '';
@@ -447,6 +465,10 @@ export function projectRepo(ownerId: string, options: ProjectRepoOptions = {}): 
           details: { from, to: state, reason: cleanReason },
           occurredAt: at,
         });
+
+        if (options.onTransition !== undefined) {
+          await options.onTransition(tx, { from, to: state });
+        }
 
         return { project: compose(projectRow, next), refusedFrom: null };
       }, db);
