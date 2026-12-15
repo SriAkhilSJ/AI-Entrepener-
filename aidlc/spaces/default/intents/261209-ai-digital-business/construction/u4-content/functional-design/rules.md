@@ -25,8 +25,8 @@ rules:
     category: policy
     applies_to: RenderJob, ContentItem
     trigger: rendering an item for review
-    logic: IF Canva OAuth, API entitlement and export testing pass THEN Canva may be attempted as the preferred renderer; IF Canva is disabled, unavailable or export fails THEN the renderer falls back to local rendering for the same item (availability fallback, not a cost downgrade); IF Gemini Omni is chosen for video THEN only after owner budget approval and through ProviderHub/Ledger; the renderer actually used is recorded on RenderJob
-    violation: an item without a successful render from an allowed renderer is never submitted for approval
+    logic: IF Canva OAuth, API entitlement and export testing pass THEN Canva may be attempted as the preferred renderer; IF Canva is disabled, unavailable or export fails THEN the renderer falls back to local rendering for the same item (availability fallback, not a cost downgrade); the local renderer produces real PNG for image/carousel and a Reel-compatible MP4 video (H.264/AVC avc1 in MP4, vertical frames) for reel, never an animated GIF labelled as a reel; IF Gemini Omni is chosen for video THEN only after owner budget approval and through ProviderHub/Ledger; the renderer actually used is recorded on RenderJob
+    violation: an item without a successful render from an allowed renderer, or a reel without valid MP4/H.264 media metadata, is never submitted for approval
     source: FR5.3
 
   - id: BR4.4
@@ -106,8 +106,8 @@ rules:
     category: authorization
     applies_to: Authorization, Approval, ReviewItem
     trigger: a unit requests permission for publish, sell, reply, refund, quality_override or over_cap
-    logic: IF authorize is called THEN re-read the ReviewItem and require state Approved with matching version and contentHash; bind Authorization to (projectId, approvalId, contentHash, action, subjectId, version, amountMinor) with singleUse true and expiresAt 15 minutes; refuse APPROVAL_SCOPE_MISMATCH on project/action/subject/amount mismatch, APPROVAL_NOT_ACTIVE unless Approved, APPROVAL_STALE on hash/version mismatch; for refund require amountMinor and recompute the refund contentHash sha256('refund:<saleId>:<amountMinor>'); the receiving unit consumes the Authorization atomically once and a consumed or expired Authorization is refused
-    violation: no external action runs on an unbound, reused, expired or mismatched authorization
+    logic: IF authorize is called THEN re-read the ReviewItem and require state Approved with matching version and contentHash; bind Authorization to (projectId, approvalId, contentHash, action, subjectId, version, amountMinor) with singleUse true and expiresAt 15 minutes; refuse APPROVAL_SCOPE_MISMATCH on project/action/subject/amount mismatch, APPROVAL_NOT_ACTIVE unless Approved, APPROVAL_STALE on hash/version mismatch; for refund require amountMinor and recompute the refund contentHash sha256('refund:<saleId>:<amountMinor>'); IF consume is called THEN in one transaction lock Authorization, Approval and ReviewItem and revalidate the exact tuple, Approval still Active, ReviewItem still Approved at the same version/hash, project not Paused, consumedAt null and expiresAt in the future before setting consumedAt once; a previously issued authorization whose item was edited, approval invalidated or project paused is refused
+    violation: no external action runs on an unbound, stale, reused, expired or mismatched authorization
     source: FR10.6
 
   - id: BR4.13

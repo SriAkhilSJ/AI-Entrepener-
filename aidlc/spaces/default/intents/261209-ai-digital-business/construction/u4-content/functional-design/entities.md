@@ -47,7 +47,9 @@ entities:
       - "single_image has exactly one media entry; carousel has two or more media entries with unique contiguous order starting at 0; reel has at least one rendered video media entry, never a script or URL-only placeholder"
       - "an affiliate item has a non-blank disclosure and caption line 1 equal to that disclosure (its own #ad disclosure); a non-affiliate item has disclosure null"
       - "every mediaId is a MediaObject key from U2 MediaStore for the same project; no media from another project"
-      - "contentHash is sha256 over the canonical public payload: publish:v1: canonical JSON of {kind, caption, media sorted by order (including altText), firstComment?, locationId?} (C10); any edit to a public field recomputes it and increments version"
+      - "format maps explicitly to C10 PublishInput.kind: single_image -> image, carousel -> carousel, reel -> reel; never pass single_image to C10"
+      - "contentHash is sha256('publish:v1:' + canonical JSON) over exactly the C10 PublishInput: kind (mapped), caption, media sorted by order with mediaId, order and altText only when present, firstComment only when present, locationId only when present; object keys sorted at every level and absent optional fields omitted; U5 must recompute identical bytes and hash from the same payload"
+      - "any edit to a public field recomputes contentHash and increments version"
       - "version increments by one on every edit; contentHash changes whenever the public payload changes"
 
   - name: RenderJob
@@ -65,8 +67,9 @@ entities:
       - {name: finishedAt, type: timestamp, required: false}
     constraints:
       - "local rendering is always available and is the guaranteed production path; Canva is attempted only when OAuth, API entitlement and export testing pass; Gemini Omni is used only with owner budget approval through ProviderHub/Ledger"
+      - "the local renderer produces PNG media (contentType image/png) for image and carousel slides, and a real Reel-compatible MP4 video (contentType video/mp4, H.264/AVC avc1 video stream, vertical 9:16 frames) for reel; an animated GIF is never labelled or stored as a Reel"
       - "when Canva is disabled, unavailable or its export fails, the attempt falls back to local rendering for the same item; this is an availability fallback, never a quality downgrade to save money"
-      - "Succeeded requires at least one outputMediaId for the format (reel one video media, carousel ordered slide medias, image one PNG); Failed carries a non-blank failureReason and no outputMediaIds"
+      - "Succeeded requires at least one outputMediaId for the format (reel one video media with MP4/H.264 metadata, carousel ordered PNG slide medias, image one PNG); Failed carries a non-blank failureReason and no outputMediaIds"
       - "the renderer actually used is recorded; a render failure leaves the item out of review"
 
   - name: ContentEvaluation
@@ -148,6 +151,7 @@ entities:
       - "valid only for the exact tuple (projectId, approvalId, contentHash, action, subjectId, version, amountMinor); amountMinor equality is checked when present and is required for refund and over_cap"
       - "issued only when the ReviewItem referenced by approvalId is Approved and its current version/contentHash match; otherwise refused with APPROVAL_STALE, APPROVAL_SCOPE_MISMATCH or APPROVAL_NOT_ACTIVE"
       - "singleUse is always true; expiresAt is 15 minutes after issue; the receiving unit consumes it atomically by setting consumedAt once and cannot reuse it"
+      - "consume revalidates in the same transaction that locks the authorization, approval and review item: the presented tuple matches the stored Authorization exactly, the underlying Approval is still Active, the ReviewItem is still Approved at the same version and contentHash, the project is not Paused, consumedAt is null and expiresAt is in the future; any mismatch refuses (APPROVAL_STALE, APPROVAL_NOT_ACTIVE, APPROVAL_SCOPE_MISMATCH or PROJECT_PAUSED) and leaves consumedAt null"
       - "for refund the approval contentHash is sha256('refund:<saleId>:<amountMinor>'); refund recomputes and compares it before any provider call"
 ```
 

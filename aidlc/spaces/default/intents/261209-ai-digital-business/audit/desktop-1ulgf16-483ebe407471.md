@@ -56808,3 +56808,492 @@
 **Context**: construction > u4-content > code-generation > unit-test-instructions.md
 
 ---
+
+## Question Asked
+**Timestamp**: 2026-12-14T22:55:55Z
+**Event**: QUESTION_ASKED
+**Question Id**: c2fe2d49
+**Question Type**: plan-approval
+**Question Chat**: ses_da46e606affe6a11VzqR7xxyRZ
+**Question Shows**: sha256:3f6b60529745c4b595526f6ff6fb34fc82af83d6e6c91855f77ced8172480b80
+**Stage**: code-generation
+**Unit**: u4-content
+**Ask Id**: 867f7df7e632d633bd73c9bbb2b0e048
+**Options**: ["Approve Plan","Request Changes","I'll edit the files"]
+**Question Text SHA-256**: f3cf957be871f64aa1d7c80063806c07f49544409261e252a895b908c3f0d29e
+**Questions File**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/code-generation-questions.md
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-15T03:34:47Z
+**Event**: HUMAN_TURN
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Origin**: person
+**Source**: typed
+**Message Id**: c04ec94f
+**Open Questions**: cb386885, c2fe2d49
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/code-generation-questions.md","entries":{"Plan Approval":"b403480e494610b5"}}
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-15T03:37:54Z
+**Event**: QUESTION_ANSWERED
+**Stage**: code-generation
+**Details**: Request Changes
+**Checkpoint**: plan-approval
+**Plan Target**: unit:u4-content
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Asked By**: engine
+**User Input**: 1. A GIF is not a rendered Instagram Reel. The local renderer must produce actual Reel-compatible video media with a supported container and codec, and tests must verify the output format and media metadata. If that cannot be guaranteed, do not label GIF output as a Reel. 2. Authorization can become stale after issuance. At consumption, verify the exact tuple and revalidate that the underlying approval is still Active, the item is still Approved at the same version and hash, and the project is not Paused. Perform validation and consumption transactionally with concurrency-safe behavior, and add regression tests for stale authorization after edit and after pause. 3. Make the shared publish hash mapping explicit. U4 uses single_image while C10 PublishInput uses image. The shared hashing contract must define this mapping explicitly, and ensure the exact canonical payload includes all C10 fields including altText, firstComment and locationId when present, with regression tests for exact cross-unit hash compatibility. Everything else can remain as planned.
+**Person Reply**: Worked for 15s\n\nRequest Changes\n\nI reviewed commit [`c31a08a`](https://github.com/SriAkhilSJ/AI-Entrepener-/commit/c31a08a6facc62cf0eb2d53e108ce17f6fdf8414?utm_source=chatgpt.com), including the actual U4 plan, entities, functional specification, business rules, NFR designs, infrastructure specification and C9/C10 contracts.\n\nThe architecture and scope are disciplined, but I found two implementation blockers and one contract detail to tighten before approval.\n\n### 1\. A GIF is not a rendered Instagram Reel\n\nThe plan specifies:\n\n* Local renderer produces PNG slides for images/carousels.\n\n* Local renderer produces an animated GIF for reels.\n\n* The entity definition requires a reel to contain rendered video media.\n\nThose requirements contradict each other. An animated GIF is not a valid substitute for an Instagram Reel video.\n\nChange required: The local renderer must produce actual Reel-compatible video media, with a supported container and codec, and tests must verify the output format and media metadata. If that cannot be guaranteed, don't label the GIF output as a Reel.\n\n### 2\. Authorization can become stale after issuance\n\nThe plan correctly binds authorization to the approval tuple and consumes it atomically. However, the described consume operation only atomically updates `consumedAt` when it is null and unexpired.\n\nConsider this sequence:\n\n* Owner approves content version 1.\n\n* U4 issues an authorization.\n\n* Owner edits the content; the approval is invalidated.\n\n* A receiving unit attempts to consume the previously issued authorization.\n\nThe consume operation must not allow the old authorization to remain usable.\n\nChange required: At consumption, verify the exact tuple and revalidate that the underlying approval is still Active, the item is still Approved at the same version/hash, and the project is not Paused. Perform validation and consumption transactionally, with concurrency-safe behavior.\n\n### 3\. Make the shared publish hash mapping explicit\n\nU4 uses `single_image`, while C10's `PublishInput` uses `image`. The shared hashing contract must define this mapping explicitly.\n\nAlso ensure the exact canonical payload includes all C10 fields, including `altText`, `firstComment` and `locationId` when present. U5 must calculate identical bytes and hashes.\n\n### What to request\n\nEverything else can remain as planned: seven tables, ReviewDesk, five-criteria evaluation, owner approvals, project isolation, local rendering architecture, and no public actions in U4.\n\nMy requested changes are limited to these three points. Add regression tests for stale authorization after edit/pause and exact cross-unit hash compatibility, alongside the actual Reel media validation.\n\nDecision: Option 2 — Request Changes.\n\nI would not approve U4 until those boundaries are explicit. They protect the actual product, not just the test count.
+**Message Id**: c04ec94f
+**Unit**: u4-content
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:38:28Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\functional-design\entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:38:28Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\functional-design\entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:38:28Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\functional-design\entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:38:29Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\functional-design\rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:38:29Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\functional-design\rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:38:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/functional-design/entities.md
+**Context**: construction > u4-content > functional-design > entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:38:32Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/functional-design/entities.md
+**Context**: construction > u4-content > functional-design > entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:38:32Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/functional-design/rules.md
+**Context**: construction > u4-content > functional-design > rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:38:32Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/functional-design/entities.md
+**Context**: construction > u4-content > functional-design > entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:38:32Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/functional-design/rules.md
+**Context**: construction > u4-content > functional-design > rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:38:51Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\functional-design\functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:38:51Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\functional-design\functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:38:51Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\functional-design\functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:38:51Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\functional-design\functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:38:53Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/functional-design/functional-spec.md
+**Context**: construction > u4-content > functional-design > functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:38:54Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/functional-design/functional-spec.md
+**Context**: construction > u4-content > functional-design > functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:38:54Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/functional-design/functional-spec.md
+**Context**: construction > u4-content > functional-design > functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:38:54Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/functional-design/functional-spec.md
+**Context**: construction > u4-content > functional-design > functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:39:25Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-requirements
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\nfr-requirements\tech-stack-decisions.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:39:25Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-requirements
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\nfr-requirements\reliability-requirements.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:39:25Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-requirements
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\nfr-requirements\security-requirements.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:39:25Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\nfr-design\reliability-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:39:25Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\nfr-design\security-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:39:25Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\nfr-design\reliability-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T03:39:25Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: infrastructure-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u4-content\infrastructure-design\infrastructure-specification.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:39:28Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/nfr-requirements/security-requirements.md
+**Context**: construction > u4-content > nfr-requirements > security-requirements.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:39:29Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/nfr-requirements/reliability-requirements.md
+**Context**: construction > u4-content > nfr-requirements > reliability-requirements.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:39:29Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/nfr-requirements/tech-stack-decisions.md
+**Context**: construction > u4-content > nfr-requirements > tech-stack-decisions.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:39:29Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/nfr-design/reliability-design.md
+**Context**: construction > u4-content > nfr-design > reliability-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:39:29Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/nfr-design/security-design.md
+**Context**: construction > u4-content > nfr-design > security-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:39:29Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/nfr-design/reliability-design.md
+**Context**: construction > u4-content > nfr-design > reliability-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:39:29Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/infrastructure-design/infrastructure-specification.md
+**Context**: construction > u4-content > infrastructure-design > infrastructure-specification.md
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-15T03:40:02Z
+**Event**: HUMAN_TURN
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Origin**: person
+**Source**: typed
+**Message Id**: 64ba14eb
+**Open Questions**: cb386885
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/code-generation-questions.md","entries":{"Plan Approval":"b403480e494610b5"}}
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:41:17Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/code-generation-plan.md
+**Context**: construction > u4-content > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:41:18Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/unit-test-instructions.md
+**Context**: construction > u4-content > code-generation > unit-test-instructions.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:41:18Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/code-generation-plan.md
+**Context**: construction > u4-content > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:41:18Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/unit-test-instructions.md
+**Context**: construction > u4-content > code-generation > unit-test-instructions.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:41:18Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/code-generation-plan.md
+**Context**: construction > u4-content > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:41:18Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/code-generation-plan.md
+**Context**: construction > u4-content > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:41:18Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/code-generation-plan.md
+**Context**: construction > u4-content > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:41:18Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/unit-test-instructions.md
+**Context**: construction > u4-content > code-generation > unit-test-instructions.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T03:41:19Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u4-content/code-generation/code-generation-plan.md
+**Context**: construction > u4-content > code-generation > code-generation-plan.md
+
+---

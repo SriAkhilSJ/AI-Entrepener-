@@ -7,7 +7,8 @@ Derived from `nfr-design/performance-design.md`, `security-design.md`, `scalabil
 - **No new service, host or storage.** U4 runs inside the same Next.js deployable on the free host, against the same Postgres/PGlite.
 - **One additive migration** `drizzle/0009_u4_content.sql` for seven tables: `content_plan`, `content_item`, `render_job`, `content_evaluation`, `review_item`, `approval`, `authorization`, with the indexes named in performance-design and partial unique active approval `(item_id, version, content_hash) WHERE state='Active'`.
 - **Async rendering** uses U2's Job runner (`kind = content_render`) with lease/retry; a request returns 202 with job id, and the render runs through the local built-in renderer or Canva when entitled. No browser, no external queue, no paid render service.
-- **Media** is stored only through U2 MediaStore (C6) under `projects/<projectId>/...`; local renderer bytes use Node's built-in zlib (PNG) and a pure TypeScript GIF encoder for reel frames.
+- **Renderer dependencies:** `h264-mp4-encoder` (free npm package, bundled WASM H.264/MP4 encoder, no outbound call) is added to encode the local Reel as MP4/AVC (`video/mp4`); Node's built-in zlib encodes PNG slides. GIF is not accepted as a reel.
+- **Media** is stored only through U2 MediaStore (C6) under `projects/<projectId>/...`; MediaObject contentType is `video/mp4` for reel and `image/png` for image/carousel slides.
 - **Environment:** none new. Canva/Gemini/model evaluation keys stay in U1 secret store and are used only through U2 ProviderHub; no Canva subscription is required.
 - **Hooks:** U4 exposes `onProjectPaused(projectId)` / `onProjectResumed(projectId)` for the U1 lifecycle handler; pause/resume idempotent.
 
