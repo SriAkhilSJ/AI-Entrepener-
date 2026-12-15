@@ -1,5 +1,7 @@
 # Unit Test Instructions — u6-commerce
 
+> Revision 3 after Request Changes: exact Razorpay refund mapping, stale `Requested` crash recovery, non-authoritative `NotFound`/manual reconciliation, and required tests.
+>
 > Review copy: this file is committed and pushed on branch `u6-commerce` under `aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/code-generation/` alongside `code-generation-plan.md` for end-to-end review on GitHub. Revised after Request Changes with exact Razorpay refund mapping, stale-Requested crash recovery, non-authoritative NotFound/manual reconciliation, and refund recovery tests.
 
 ## Framework and environment

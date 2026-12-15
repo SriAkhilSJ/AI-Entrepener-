@@ -1,5 +1,7 @@
 # Code Generation Plan — u6-commerce
 
+> Revision 3 after Request Changes: exact Razorpay refund mapping (`X-Refund-Idempotency` + `receipt`, payment refund-list exact match, no direct GET-by-idempotency-key), stale `Requested` recovery, non-authoritative `NotFound` with owner manual resolution, and required tests.
+>
 > Review copy: this plan and `unit-test-instructions.md` are committed and pushed on branch `u6-commerce` under `aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/code-generation/` for end-to-end review on GitHub. Revised after Request Changes: durable refund operation record (Requested -> Dispatching -> Uncertain/Processing -> Succeeded/Failed), stable persisted operation_key, exact Razorpay mapping (`X-Refund-Idempotency` + `receipt` + payment refund-list exact match; no direct GET-by-idempotency-key), stale-Requested crash recovery, NotFound never auto-releases (manual owner reconciliation), lookupRefund/getRefund reconciliation for lost-response and crash-after-acceptance outcomes with no resend, atomic single refundedMinor increment, unresolved-refund blocking, and required recovery tests.
 
 ## Summary
