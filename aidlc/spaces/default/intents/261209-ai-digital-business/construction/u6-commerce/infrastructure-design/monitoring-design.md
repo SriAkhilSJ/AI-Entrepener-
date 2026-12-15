@@ -14,7 +14,7 @@ Derived from `nfr-design/observability-design.md`, `security-design.md`, `reliab
 | `payment.webhook` outcome counts | structured log `payment.webhook` | any `bad_signature`/`invalid_body`/`unknown_ref`; spike in `duplicate` vs `accepted`; any `amount_mismatch` | bad secret/forged traffic/misconfigured checkout or provider mismatch |
 | `shop.sale` count vs accepted payment events | logs + Sale rows | accepted confirmed payment with no Sale beyond 1 tick | webhook handling/transaction defect or duplicate suppression issue |
 | refund `Processing` backlog | `commerce_refund` state / `shop.refund` | any Processing older than 10 min; batch capped at 100 | uncertain refund awaiting webhook/getRefund reconciliation |
-| `getRefund` reconciliation outcome | `shop.refund` / tick log | failures/Processing/NotFound without resolution; elapsed tick near 35 s cutoff | provider lookup unavailable or slow; remaining rows next tick |
+| `getRefund` reconciliation outcome | `shop.refund` / tick log | failures/Processing/NotFound without resolution; refund reconcile elapsed near the 15 s claim cutoff or tick near 45 s budget | provider lookup unavailable or slow; remaining rows next tick |
 | delivery expired/exhausted counts | `shop.delivery` / Delivery state | sustained rise vs issued count | normal limit/expiry or abuse; check link expiry logic |
 | `DELIVERY_UNAVAILABLE` (deliveryLink timeout/error) count | `shop.delivery` / audit `delivery.link_failed` | any occurrence | MediaStore outage or 60 s timeout; paid-undelivered customer impact |
 | outbox Pending/failed count | `commerce_fact_outbox` + `shop.fact_drain` | Pending `attempts >= 3` or oldest Pending > 15 min | C7 fact delivery failure/backlog; facts not reaching U7 |
@@ -36,7 +36,7 @@ Derived from `nfr-design/observability-design.md`, `security-design.md`, `reliab
 | Retention sweep missed | last `privacy.retention`/audit sweep older than 48 h | Medium | `npm run ops -- status` + U8 owner banner; check tick runner |
 | Approval/listing refusal burst | repeated `LISTING_NOT_APPROVED`/`APPROVAL_*`/`PROJECT_PAUSED` | Medium | U8 owner console + U1 audit; verify U4 approval binding |
 | Storage/DB unhappy | `StoreUnavailable` on U6 read/write or `/api/ready` non-200 | High | `/api/ready` non-200 consumed by free uptime monitor + U2/U9 shared readiness alert + `npm run ops -- status` |
-| U6 tick drain lag | U6 tick jobs overdue beyond next scheduled tick or dedicated tick hits 35 s cutoff repeatedly | Medium | `/api/ready` generic details + `npm run ops -- status` + U8 owner banner |
+| U6 tick drain lag | U6 tick jobs overdue beyond next scheduled tick or dedicated tick hits the 15 s refund cutoff / 35 s local claim cutoff repeatedly | Medium | `/api/ready` generic details + `npm run ops -- status` + U8 owner banner |
 
 ## SLIs / SLOs
 

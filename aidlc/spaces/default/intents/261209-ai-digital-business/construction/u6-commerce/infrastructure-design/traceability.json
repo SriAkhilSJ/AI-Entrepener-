@@ -16,7 +16,7 @@
     { "id": "NFR29.4", "status": "OK", "target": "infrastructure-specification.md Infrastructure Services public /go route + sizing: redirect p95 <= 300 ms with ClickOut/outbox transaction" },
     { "id": "NFR29.5", "status": "OK", "target": "infrastructure-specification.md Infrastructure Services U2 MediaStore: delivery checks p95 <= 300 ms excluding bytes, 60 s deliveryLink timeout" },
     { "id": "NFR29.6", "status": "OK", "target": "infrastructure-specification.md Deployment resource sizing: commission import streaming <= 500 rows/tx within 10 s, no inline C7" },
-    { "id": "NFR29.7", "status": "OK", "target": "infrastructure-specification.md Infrastructure Services payment provider + sizing: refund p95 <= 500 ms excl 30 s provider call; getRefund 30 s; reconcile stops claiming at 35 s" },
+    { "id": "NFR29.7", "status": "OK", "target": "infrastructure-specification.md Infrastructure Services payment provider + sizing: refund request p95 <= 500 ms excl 30 s provider call; getRefund 30 s; reconcile stops starting getRefund calls at 15 s elapsed with AbortController min(30 s, 45 s - elapsed), worst-case tick <= 45 s" },
     { "id": "NFR29.8", "status": "OK", "target": "infrastructure-specification.md Background jobs + resource sizing: commerce_fact_drain <= 200 facts per tick, C7 5 s timeout" },
     { "id": "NFR30.1", "status": "OK", "target": "infrastructure-specification.md Storage strategy: commerce_offer/commerce_listing indexes, cursor pagination <= 50 rows/page" },
     { "id": "NFR30.2", "status": "OK", "target": "infrastructure-specification.md Storage strategy: commerce_click_out (project_id, occurred_at desc) and (project_id, link_id, occurred_at) no-PII indexes" },
