@@ -325,6 +325,38 @@ describe('submitForReview', () => {
     expect(() => validateContentItemPreview(badLink)).toThrow(/link/i);
   });
 
+  it('requires a listing preview to include disclosure (null or valid affiliate line-1 disclosure)', async () => {
+    const basePreview = {
+      caption: 'Budget planner listing',
+      linkUrl: '/buy/planner',
+      price: 199,
+      whatBuyerReceives: 'A printable budget planner',
+    };
+    await expectContentError(
+      submitReviewItem(db, fx.projectA, {
+        kind: 'listing',
+        subjectId: 'listing-missing-disclosure',
+        preview: basePreview,
+      }),
+      'INVALID_INPUT',
+    );
+    const listing = await submitReviewItem(db, fx.projectA, {
+      kind: 'listing',
+      subjectId: 'listing-with-disclosure',
+      preview: { ...basePreview, disclosure: null },
+    });
+    expect(listing.kind).toBe('listing');
+
+    await expectContentError(
+      submitReviewItem(db, fx.projectA, {
+        kind: 'listing',
+        subjectId: 'listing-bad-affiliate-disclosure',
+        preview: { ...basePreview, isAffiliate: true, disclosure: null },
+      }),
+      'INVALID_INPUT',
+    );
+  });
+
   it('enforces the 200 KB preview limit (accepting a 100 KB preview)', async () => {
     const hundredKb = 'x'.repeat(100_000);
     const accepted = await submittedItem({ caption: hundredKb });
@@ -546,6 +578,57 @@ describe('editReviewItem', () => {
       audits.some((row) => row.action === 'review.edited' && row.subjectId === review.itemId),
     ).toBe(true);
     expect(JSON.stringify(audits)).not.toContain('Edited caption');
+  });
+
+  it('keeps an edited content version out of the queue and refuses approval until it is re-evaluated', async () => {
+    const { item, review } = await approvedItem({ caption: 'Original before edit' });
+    const edited = await editReviewItem(db, OWNER_ID, fx.projectA, review.itemId, {
+      caption: 'Edited needs evaluation',
+    });
+    expect(edited.state).toBe('Waiting');
+
+    const queue = await listApprovalQueue(db, OWNER_ID, { limit: 50 });
+    expect(queue.items.find((entry) => entry.itemId === review.itemId)).toBeUndefined();
+
+    await expectContentError(
+      approveItem(
+        db,
+        OWNER_ID,
+        fx.projectA,
+        review.itemId,
+        edited.version,
+        edited.contentHash,
+      ),
+      'EVALUATION_REQUIRED',
+    );
+
+    const hub = stubHub(() =>
+      hubResponse('openai', 'gpt-eval', {
+        hook: 0.8,
+        relevance: 0.8,
+        brand: 0.8,
+        quality: 0.8,
+        cta: 0.8,
+      }),
+    );
+    await evaluateItem(db, fx.projectA, item.contentItemId, hub, {
+      now: () => new Date(NOW.getTime() + 5000),
+    });
+    const queueAfter = await listApprovalQueue(db, OWNER_ID, { limit: 50 });
+    expect(queueAfter.items.find((entry) => entry.itemId === review.itemId)).toBeDefined();
+    const approval = await approveItem(
+      db,
+      OWNER_ID,
+      fx.projectA,
+      review.itemId,
+      edited.version,
+      edited.contentHash,
+      undefined,
+      { now: () => new Date(NOW.getTime() + 6000) },
+    );
+    expect(approval.state).toBe('Active');
+    expect(approval.version).toBe(edited.version);
+    expect(approval.contentHash).toBe(edited.contentHash);
   });
 
   it('clears rejection on edit and keeps an affiliate disclosure valid', async () => {
@@ -864,6 +947,12 @@ describe('pause and resume hold semantics', () => {
     const unscheduledAfter = await getReviewItem(db, fx.projectA, unscheduled.review.itemId);
     expect(unscheduledAfter?.state).toBe('Waiting');
     expect(unscheduledAfter?.held).toBe(false);
+    expect((await requireItem(db, fx.projectA, unscheduled.item.contentItemId)).state).toBe(
+      'InReview',
+    );
+    expect((await requireItem(db, fx.projectA, scheduled.item.contentItemId)).state).toBe(
+      'Approved',
+    );
     const unscheduledApprovals = await db
       .select()
       .from(approvals)

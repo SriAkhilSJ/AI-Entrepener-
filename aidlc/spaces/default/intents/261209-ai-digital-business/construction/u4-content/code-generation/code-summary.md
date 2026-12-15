@@ -31,6 +31,8 @@ Methodology: **test-after** (team contract), scope `mvp`, strategy `standard`. E
 | `src/foundation/content/runtime.ts` | Route dependency seam (hub/evaluator/renderer/canvaHealth/now/logger) with test configure/reset. |
 | `src/app/api/content/route.ts` | Owner-only POST `create_plan`/`create_item`/`render`/`evaluate`/`submit`, GET project plans/items; shared guard, strict Zod, project ownership, 401/403/404/400 mapping. |
 | `src/app/api/review/route.ts` | Owner-only GET cross-project queue (cursor/limit), POST `approve`/`reject`/`edit`; strict Zod, refusal-code mapping, audit/log safe metadata. |
+| `src/app/api/tick/route.ts`, `src/foundation/jobs/runner.ts` | Production worker path: `runNextContentRenderJob` claims only `content_render` U2 jobs (optional kind filter in runner), runs `runRenderJob`, requeues Failed RenderJobs on retryable attempts, marks U2 job succeeded/failed through `runNext`; `POST /api/tick` drains up to 5 queued render jobs per tick. |
+| `src/app/api/projects/[id]/lifecycle/route.ts` | Real lifecycle transitions invoke `onProjectPaused` when moving to Paused and `onProjectResumed` when moving Paused -> Active, preserving existing U1 route behavior. |
 | `src/shared/logger.ts` | One-line redaction regex boundary fix so safe fields like `passed`/`authorizationId` are visible while password/token/secret/key remain masked. |
 
 ### Tests
@@ -40,20 +42,23 @@ Methodology: **test-after** (team contract), scope `mvp`, strategy `standard`. E
 | `tests/content/hash.test.ts` | 22 | C10/C9 vectors, format mapping, all C10 fields, optional absent/present, sorted keys, media order, determinism, timing |
 | `tests/content/schema.test.ts` | 16 | seven tables/enums/indexes/checks/partial unique active approval/guard trigger |
 | `tests/content/contentRepo.test.ts` | 22 | plans/items/formats/affiliate disclosure/edit hashing/isolation/render transitions/evaluation storage/redraft |
-| `tests/content/render.test.ts` | 12 | real PNG and MP4/H.264 reel bytes and metadata, carousel slides, Canva fallback AT38, Gemini budget, GIF/script rejection, failure leaves Draft, MediaStore isolation |
+| `tests/content/render.test.ts` | 13 | real PNG and MP4/H.264 reel bytes and metadata, carousel slides, Canva fallback AT38, Gemini budget, GIF/script rejection, landscape/too-short MP4 rejection, failure leaves Draft, MediaStore isolation |
 | `tests/content/evaluation.test.ts` | 10 | five criteria, threshold, failure reasons, stale version, provider/model/cost logs, no leak |
-| `tests/content/review.test.ts` | 17 | submit gate/preview/disclosure, approve exact tuple, edit invalidation/history, reject reason/redraft, DM approval/edit, pause/resume hold, queue isolation/pagination, XSS/preview cap |
-| `tests/content/authorization.test.ts` | 11 | authorize/consume tuple checks, refund hash, 15m expiry, stale-after-edit, stale-after-pause, concurrent single-use consume, edit-vs-consume deterministic and Promise.all races, retry revalidation, audit/logs |
-| `tests/content/nfr-verification.test.ts` | 23 | NFR17 timing, NFR18 scalability fixtures, NFR19 edge cases, NFR20/21 structural/security/module-graph/leak tests, NFR22 all log shapes/refusal codes, cross-unit vectors, Reel MP4 validation |
-| `tests/api/u4-content.test.ts` | 6 | no session/CSRF/validation, full flow, cross-project queue/isolation, review edit/reject, route logger |
+| `tests/content/review.test.ts` | 19 | submit gate/preview/disclosure, approve exact tuple, edit invalidation/history, edited version cannot queue/approve until re-evaluated, reject reason/redraft, DM approval/edit, pause/resume hold + ContentItem state, queue isolation/pagination, XSS/preview cap |
+| `tests/content/authorization.test.ts` | 12 | authorize/consume tuple checks, refund hash, over_cap approved-amount binding, 15m expiry, stale-after-edit, stale-after-pause, concurrent single-use consume, edit-vs-consume deterministic and Promise.all races, retry revalidation, audit/logs; PGlite single-connection limitation documented |
+| `tests/content/nfr-verification.test.ts` | 23 | NFR17 timing, NFR18 scalability fixtures, NFR19 edge cases incl. edit re-evaluation gate, NFR20/21 structural/security/module-graph/leak tests, NFR22 all log shapes/refusal codes, cross-unit vectors, Reel MP4 validation |
+| `tests/api/u4-content.test.ts` | 7 | no session/CSRF/validation, full flow through POST render + POST /api/tick worker, cross-project queue/isolation, review edit/reject, real lifecycle pause/resume route wiring + stale authorization, route logger |
 | `tests/content/helpers.ts` | fixture | owner/two projects/second owner, strategy+brief fixtures, stub hub/renderer seams |
 
-Unit run: `npx vitest run tests/content tests/api/u4-content.test.ts` — **9 files, 139 tests passed**.
+Unit run: `npx vitest run tests/content tests/api/u4-content.test.ts` — **9 files, 144 tests passed**.
 
 ## 2. Key implementation decisions
 
-- **Canonical bytes are shared:** one module in `src/shared/contracts/v1.ts` maps `single_image -> image`, includes every C10 field when present, omits absent optionals, sorts keys at every level and media by order; fixed vectors pin U5/U6 compatibility. Refund and DM hashes follow C9/C10 exactly.
-- **Reel is real video:** local renderer produces MP4 with H.264/AVC `avc1` via the free bundled `h264-mp4-encoder` WASM module (1080x1920, 24 frames, 24fps); tests parse `ftyp`/`moov`/`avc1`/track metadata and verify `video/mp4` in MediaStore. PNG slides use Node zlib. GIF or script for a reel is refused at render.
+- **Canonical bytes are shared:** one module in `src/shared/contracts/v1.ts` maps `single_image -> image`, includes every C10 field when present, omits absent optionals, sorts keys at every level and media by order; fixed vectors pin U5/U6 compatibility. Refund hash follows C9 and DM hash follows the C10 literal `JSON.stringify({to, text})` order (to then text, not sorted); tests assert the literal bytes and digest.
+- **Reel is real video:** local renderer produces MP4 with H.264/AVC `avc1` via the free bundled `h264-mp4-encoder` WASM module (1080x1920, 24 frames, 24fps); render validation requires `video/mp4` with `avc1`, exact 1080x1920 dimensions, duration >=1s and frameCount >=24, so landscape/too-short provider media is refused; tests parse `ftyp`/`moov`/`avc1`/track metadata and verify `video/mp4` in MediaStore. PNG slides use Node zlib. GIF or script for a reel is refused at render.
+- **Edited content needs fresh evaluation:** editReviewItem bumps version/hash and returns Waiting, but listApprovalQueue excludes content items without a passed evaluation for the exact new version/hash; approveItem, authorize and consume re-check that evaluation after locks and refuse EVALUATION_REQUIRED/EVALUATION_FAILED. Re-evaluating the edited version restores queue/approval/authorization.
+- **Production render worker and lifecycle hooks:** `POST /api/tick` calls `runNextContentRenderJob` (U2 runner optional kind filter) which runs queued `content_render` jobs, requeues Failed RenderJobs while U2 attempts remain and marks U2 job succeeded/retry/failed; the real `/api/projects/[id]/lifecycle` route invokes `onProjectPaused`/`onProjectResumed`, and resume moves linked ContentItems of approved-unscheduled items back to InReview.
+- **over_cap and listing preview guards:** over_cap authorization requires the approved ReviewItem preview to carry a numeric non-negative integer `amountMinor` equal to the request (missing/non-numeric/unequal => APPROVAL_SCOPE_MISMATCH; submit validates when present/over_cap); listing previews require a `disclosure` field (null or valid affiliate line-1 disclosure).
 - **Global lock order BR4.15:** `lifecycle_state` -> `content_item` -> `review_item` -> `approval` -> `authorization`; approve/edit/reject/submit/authorize/consume lock the applicable prefix through `content_item` before `review_item` and `approval` and verify ContentItem version/hash against ReviewItem after locks; consume locks authorization last and revalidates every field before setting `consumedAt`. Retry wrapper restarts the whole transaction and repeats all validation.
 - **Stale authorizations are unusable:** consume checks exact tuple, Approval Active, item Approved at same version/hash, ContentItem current version/hash, project not Paused, consumedAt null and unexpired in one transaction; edit and pause make previously issued authorizations fail closed. Concurrency tests cover deterministic and unordered edit-vs-consume races.
 - **Approval is hash-bound:** approve checks exact version/contentHash after locks, creates an Approval Active bound to the tuple (idempotent replay) and marks item Approved; edit increments version, recomputes the right hash, invalidates approvals (kept in history) and returns Waiting.
@@ -62,12 +67,16 @@ Unit run: `npx vitest run tests/content tests/api/u4-content.test.ts` — **9 fi
 
 ## 3. Deviations from the plan
 
-- `tests/content/authorization.test.ts` has 11 tests and `review.test.ts` 17; overall 139 tests vs the "about 80" estimate, because the required concurrency/race, NFR scalability fixtures, structural tests and log-shape tests were added.
+- `tests/content/authorization.test.ts` has 12 tests and `review.test.ts` 19; overall 144 tests vs the "about 80" estimate, because the required concurrency/race, NFR scalability fixtures, structural tests and log-shape tests were added.
+- **PGlite concurrency limitation:** tests use the single-process in-memory PGlite instance (one connection). Race tests verify serialisation order, stale refusals, retry revalidation and no deadlock errors; true multi-session row-lock waits are a deployment-check item against Postgres. The global lock order is enforced by construction and verified by inspection.
+- `src/foundation/jobs/runner.ts` gained an optional `kind` filter on `RunnerOptions` (default unchanged) so the U4 worker claims only `content_render` jobs. `src/app/api/tick/route.ts` drains up to 5 queued render jobs per tick and returns `contentRenderJobs` count.
+- `src/app/api/projects/[id]/lifecycle/route.ts` now invokes U4 pause/resume hooks after the committed lifecycle transition; U1 behavior and tests remain green.
 - `src/shared/logger.ts` received a one-line regex boundary fix so safe keys like `passed` and `authorizationId` are logged (not treated as secrets); secret masking still covers password/token/secret/key variants.
-- `contentRepo.ts` exports retry helpers used by approvalGate; `reviewDesk.ts` has a non-content `submitReviewItem` seam for listing/plan/niche/refund/quality items from later units.
+- `contentRepo.ts` exports retry helpers used by approvalGate and `requeueRenderJob`; `reviewDesk.ts` has a non-content `submitReviewItem` seam for listing/plan/niche/refund/quality items from later units.
 - `approval_immutable_guard` trigger is in migration 0009 (the plan named the partial unique active index; the trigger protects immutable approval identity/version/hash fields).
+- DM hash uses the C10 literal `JSON.stringify({to, text})` order (not sorted keys) with updated vector and cross-unit test; refund uses C9 formula.
 - Step 10 README note is the U4 section added to root README.md (no separate src/foundation/content/README).
 
 ## 4. Tests written but not executed in this stage
 
-None. All 139 U4 tests were run and passed; `npm run typecheck` and `npx eslint` on new/modified files are clean. Full coverage floor and production build are verified by the unit checkpoint command (`npm run typecheck && npm run lint && npm run test:coverage && npm run build`) at Build and Test.
+None. All 144 U4 tests were run and passed; `npm run typecheck` and `npx eslint` on new/modified files are clean. Full coverage floor and production build are verified by the unit checkpoint command (`npm run typecheck && npm run lint && npm run test:coverage && npm run build`) at Build and Test.

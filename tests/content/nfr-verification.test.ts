@@ -1113,6 +1113,42 @@ describe('NFR19 reliability and security edges', () => {
     );
     expect((await getAuthorization(db, PROJECT_A, firstAuth.authorizationId))?.consumedAt).toBeNull();
 
+    // An edited content version needs a fresh passed evaluation for its new
+    // version/hash before it can be queued, approved, authorized or consumed.
+    const queueBeforeEval = await listApprovalQueue(db, OWNER_ID, { limit: 50 });
+    expect(
+      queueBeforeEval.items.find((entry) => entry.itemId === review.itemId),
+    ).toBeUndefined();
+    await expectContentError(
+      approveItem(
+        db,
+        OWNER_ID,
+        PROJECT_A,
+        review.itemId,
+        edited.version,
+        edited.contentHash,
+        undefined,
+        { now: () => new Date(NOW.getTime() + 2500) },
+      ),
+      'EVALUATION_REQUIRED',
+    );
+    const reEvalHub = stubHub(() =>
+      hubResponse('openai', 'gpt-eval', {
+        hook: 0.8,
+        relevance: 0.8,
+        brand: 0.8,
+        quality: 0.8,
+        cta: 0.8,
+      }),
+    );
+    await evaluateItem(db, PROJECT_A, item.contentItemId, reEvalHub, {
+      now: () => new Date(NOW.getTime() + 2600),
+    });
+    const queueAfterEval = await listApprovalQueue(db, OWNER_ID, { limit: 50 });
+    expect(
+      queueAfterEval.items.find((entry) => entry.itemId === review.itemId),
+    ).toBeDefined();
+
     const approval2 = await approveItem(
       db,
       OWNER_ID,
@@ -2565,7 +2601,7 @@ describe('Cross-unit publish hash compatibility', () => {
     expect(PUBLISH_SINGLE_IMAGE_HASH_VECTOR_V1.canonical).not.toContain('single_image');
 
     expect(DM_HASH_VECTOR_V1.hash).toBe(
-      '0b6d4db55a6251a1db9732dc1ec6bab01c614f59ced86c14fe433ca481fa02a4',
+      '676698b04b4bdaddf5fcda81141e3d4c57d7826f85352cd72a687a73f90effbf',
     );
     expect(dmContentHash(DM_HASH_VECTOR_V1.input)).toBe(DM_HASH_VECTOR_V1.hash);
     expect(REFUND_HASH_VECTOR_V1.hash).toBe(

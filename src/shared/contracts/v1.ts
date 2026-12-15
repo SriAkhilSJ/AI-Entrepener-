@@ -231,7 +231,9 @@ export function publishContentHash(input: PublishInput | ContentPublishInput): s
  * The whole response text and recipient are covered, not only a link.
  */
 export function dmContentHash(input: DmReplyInput): string {
-  return sha256Hex(`dm:v1:${canonicalStringify({ to: input.to, text: input.text })}`);
+  // Contract C10 literal: JSON.stringify({ to, text }), keys in "to" then "text"
+  // order (not sorted), so U5 computes the identical bytes and digest.
+  return sha256Hex(`dm:v1:${JSON.stringify({ to: input.to, text: input.text })}`);
 }
 
 /**
@@ -304,8 +306,9 @@ export const PUBLISH_SINGLE_IMAGE_HASH_VECTOR_V1: PublishHashVector = {
 
 export const DM_HASH_VECTOR_V1 = {
   input: { to: 'ig-user-1', text: 'Here is the link: /go/abc' },
-  canonical: '{"text":"Here is the link: /go/abc","to":"ig-user-1"}',
-  hash: '0b6d4db55a6251a1db9732dc1ec6bab01c614f59ced86c14fe433ca481fa02a4',
+  // C10 literal JSON.stringify({ to, text }) order: to then text.
+  canonical: '{"to":"ig-user-1","text":"Here is the link: /go/abc"}',
+  hash: '676698b04b4bdaddf5fcda81141e3d4c57d7826f85352cd72a687a73f90effbf',
 } as const;
 
 export const REFUND_HASH_VECTOR_V1 = {

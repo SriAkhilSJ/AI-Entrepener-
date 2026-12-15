@@ -1678,6 +1678,64 @@ export async function listRejectedForRedraft(
   return out;
 }
 
+/**
+ * Re-queues a Failed render job for the U2 job runner's retry attempt. Only a
+ * Failed row can return to Queued; all other states are refused so a running or
+ * succeeded render is never replayed.
+ */
+export async function requeueRenderJob(
+  db: Handle,
+  rawProjectId: string,
+  renderId: string,
+  options: RepoOptions = {},
+): Promise<RenderJob> {
+  const projectId = scope(rawProjectId).projectId;
+  if (!isUuid(renderId)) {
+    throw new ContentError('NOT_FOUND', 'That render job was not found in this project.', {
+      field: 'renderId',
+    });
+  }
+  const now = options.now ?? (() => new Date());
+  const actor = options.actor ?? 'worker';
+  return transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(renderJobs)
+      .where(and(eq(renderJobs.projectId, projectId), eq(renderJobs.renderId, renderId)))
+      .for('update')
+      .limit(1);
+    if (!existing) {
+      throw new ContentError('NOT_FOUND', 'That render job was not found in this project.', {
+        field: 'renderId',
+      });
+    }
+    if (existing.status !== 'Failed') {
+      throw new ContentError(
+        'INVALID_STATE',
+        `Only a Failed render job can be re-queued (this one is ${existing.status}).`,
+        { field: 'status' },
+      );
+    }
+    const at = now();
+    const [row] = await tx
+      .update(renderJobs)
+      .set({ status: 'Queued', failureReason: null, finishedAt: null })
+      .where(and(eq(renderJobs.projectId, projectId), eq(renderJobs.renderId, renderId)))
+      .returning();
+    if (!row) throw new Error('the render_job update wrote no row');
+    await appendAudit(tx, {
+      projectId,
+      actor,
+      action: 'content.render_requeued',
+      subjectKind: 'render_job',
+      subjectId: renderId,
+      details: { renderId, contentItemId: row.contentItemId },
+      occurredAt: at,
+    });
+    return renderJobFromRow(row);
+  }, db);
+}
+
 /* -------------------------------------------------------------------------- *
  * Transaction retry for deadlock / serialization failures (BR4.15).
  *

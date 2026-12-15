@@ -42,6 +42,8 @@ export type RunnerOptions = {
   retryBaseMs?: number;
   retryJitterMs?: number;
   timeoutMs?: number;
+  /** Optional kind filter for workers that claim only their own jobs. */
+  kind?: string;
 };
 
 export type JobFailure = {
@@ -96,6 +98,8 @@ export async function claimNext(db: Handle, options: RunnerOptions = {}): Promis
   const at = now();
   const leaseMs = positiveMs(options.leaseMs, DEFAULT_LEASE_MS);
   const leasedUntil = new Date(at.getTime() + leaseMs);
+  const kind = typeof options.kind === 'string' && options.kind.trim() !== '' ? options.kind.trim() : null;
+  const kindFilter = kind === null ? sql`TRUE` : sql`kind = ${kind}`;
 
   const rows = await queryRows<JobDbRow>(
     db,
@@ -110,8 +114,9 @@ export async function claimNext(db: Handle, options: RunnerOptions = {}): Promis
             finished_at = NULL
         WHERE job_id = (
           SELECT job_id FROM job
-          WHERE (status = 'queued' AND (leased_until IS NULL OR leased_until <= ${at}))
-             OR (status = 'running' AND leased_until IS NOT NULL AND leased_until < ${at})
+          WHERE ${kindFilter}
+            AND ((status = 'queued' AND (leased_until IS NULL OR leased_until <= ${at}))
+              OR (status = 'running' AND leased_until IS NOT NULL AND leased_until < ${at}))
           ORDER BY created_at
           FOR UPDATE SKIP LOCKED
           LIMIT 1

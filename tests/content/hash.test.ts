@@ -245,18 +245,21 @@ describe('fixed cross-unit hash vectors (U4, U5, U6 must agree)', () => {
     );
   });
 
-  it('C10 DM reply vector hashes the whole sorted {to, text} response', () => {
+  it('C10 DM reply vector hashes JSON.stringify({to, text}) literally in to then text order', () => {
     expect(DM_HASH_VECTOR_V1.canonical).toBe(
-      '{"text":"Here is the link: /go/abc","to":"ig-user-1"}',
+      '{"to":"ig-user-1","text":"Here is the link: /go/abc"}',
     );
-    expect(canonicalStringify(DM_HASH_VECTOR_V1.input)).toBe(DM_HASH_VECTOR_V1.canonical);
+    expect(JSON.stringify(DM_HASH_VECTOR_V1.input)).toBe(DM_HASH_VECTOR_V1.canonical);
     expect(dmContentHash(DM_HASH_VECTOR_V1.input)).toBe(
-      '0b6d4db55a6251a1db9732dc1ec6bab01c614f59ced86c14fe433ca481fa02a4',
+      '676698b04b4bdaddf5fcda81141e3d4c57d7826f85352cd72a687a73f90effbf',
     );
     expect(dmContentHash(DM_HASH_VECTOR_V1.input)).toBe(DM_HASH_VECTOR_V1.hash);
     expect(CONTRACT_HASH_VECTORS_V1.dm.hash).toBe(
-      '0b6d4db55a6251a1db9732dc1ec6bab01c614f59ced86c14fe433ca481fa02a4',
+      '676698b04b4bdaddf5fcda81141e3d4c57d7826f85352cd72a687a73f90effbf',
     );
+    expect(
+      sha256Hex('dm:v1:' + JSON.stringify({ to: DM_HASH_VECTOR_V1.input.to, text: DM_HASH_VECTOR_V1.input.text })),
+    ).toBe(DM_HASH_VECTOR_V1.hash);
   });
 
   it('C9 refund vector hashes saleId and amountMinor', () => {
@@ -286,7 +289,7 @@ describe('formula details and edge cases', () => {
       sha256Hex(`publish:v1:${JSON.stringify(canonical)}`),
     );
     expect(dmContentHash({ to: 'u', text: 't' })).toBe(
-      sha256Hex('dm:v1:' + canonicalStringify({ to: 'u', text: 't' })),
+      sha256Hex('dm:v1:' + JSON.stringify({ to: 'u', text: 't' })),
     );
     expect(refundContentHash('sale-9', 250)).toBe(
       createHash('sha256').update('refund:sale-9:250', 'utf8').digest('hex'),

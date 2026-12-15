@@ -25,16 +25,22 @@ import {
 } from '../../src/foundation/content/contentRepo';
 import { evaluateItem } from '../../src/foundation/content/evaluator';
 import {
+  getApproval,
   getReviewItem,
   submitForReview,
   type ReviewItem,
 } from '../../src/foundation/content/reviewDesk';
-import { authorize, consumeAuthorization } from '../../src/foundation/content/approvalGate';
+import {
+  authorize,
+  consumeAuthorization,
+  getAuthorization,
+} from '../../src/foundation/content/approvalGate';
 import {
   configureContentDepsForTests,
   type ContentRuntimeDeps,
 } from '../../src/foundation/content/runtime';
-import { runRenderJob } from '../../src/foundation/content/renderService';
+import { POST as tickPost } from '../../src/app/api/tick/route';
+import { POST as changeLifecycle } from '../../src/app/api/projects/[id]/lifecycle/route';
 import { putMedia } from '../../src/foundation/media/store';
 import { sessionStore } from '../../src/foundation/session/store';
 import { createLogger } from '../../src/shared/logger';
@@ -328,12 +334,21 @@ describe('/api/content', () => {
     const renderBody = await jsonOf<{ renderId: string; jobId: string }>(renderResponse);
     expect(renderBody.renderId).toBeTruthy();
     expect(renderBody.jobId).toBeTruthy();
-    const rendered = await runRenderJob(db, PROJECT_A, renderBody.renderId, {
-      renderer: runtimeRenderer,
-      now: () => NOW,
-      logger: runtimeLogger,
-    });
-    expect(rendered.status).toBe('Succeeded');
+    // The production cron path (POST /api/tick) claims the queued content_render
+    // U2 job and runs it through runNextContentRenderJob -> runRenderJob.
+    const tickResponse = await tickPost(
+      new Request('http://127.0.0.1:3100/api/tick', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-tick-token': process.env.TICK_SECRET ?? 'test-tick-secret-0123456789abcdef',
+        },
+      }),
+    );
+    expect(tickResponse.status).toBe(200);
+    const tickBody = await jsonOf<{ ok: boolean; contentRenderJobs: number }>(tickResponse);
+    expect(tickBody.ok).toBe(true);
+    expect(tickBody.contentRenderJobs).toBeGreaterThanOrEqual(1);
 
     const evaluateResponse = await postContent(
       request('/api/content', {
@@ -712,6 +727,91 @@ describe('/api/review', () => {
     expect(events).toContain('review.rejected');
     expect(JSON.stringify(captured)).not.toContain('ROUTE_SECRET_EDIT_CAPTION');
     expect(JSON.stringify(captured)).not.toContain('ROUTE_SECRET_REASON');
+  });
+
+  it('wires real lifecycle pause/resume route into ReviewDesk holds, approval invalidation and ContentItem state', async () => {
+    const waiting = await waitingItem('Real pause waiting');
+    const unscheduled = await waitingItem('Real pause approved unscheduled');
+    const cookie = await cookieFor();
+    const approveResponse = await postReview(
+      request('/api/review', {
+        method: 'POST',
+        cookie,
+        body: {
+          action: 'approve',
+          projectId: PROJECT_A,
+          itemId: unscheduled.review.itemId,
+          version: unscheduled.review.version,
+          contentHash: unscheduled.review.contentHash,
+        },
+      }),
+    );
+    expect(approveResponse.status).toBe(200);
+    const approveBody = await jsonOf<{ approval: { approvalId: string } }>(approveResponse);
+    const auth = await authorize(
+      db,
+      OWNER_ID,
+      {
+        projectId: PROJECT_A,
+        approvalId: approveBody.approval.approvalId,
+        contentHash: unscheduled.review.contentHash,
+        action: 'publish',
+        subjectId: unscheduled.item.contentItemId,
+      },
+      { now: () => NOW },
+    );
+    const tuple = {
+      projectId: PROJECT_A,
+      approvalId: approveBody.approval.approvalId,
+      contentHash: unscheduled.review.contentHash,
+      action: 'publish' as const,
+      subjectId: unscheduled.item.contentItemId,
+      version: unscheduled.review.version,
+    };
+    const lifecycleCall = (state: string, reason?: string) =>
+      changeLifecycle(
+        request(`/api/projects/${PROJECT_A}/lifecycle`, {
+          method: 'POST',
+          cookie,
+          body: { state, ...(reason === undefined ? {} : { reason }) },
+        }),
+        { params: Promise.resolve({ id: PROJECT_A }) },
+      );
+
+    const paused = await lifecycleCall('Paused', 'owner paused');
+    expect(paused.status).toBe(200);
+    expect((await getReviewItem(db, PROJECT_A, waiting.review.itemId))?.held).toBe(true);
+    expect((await getReviewItem(db, PROJECT_A, unscheduled.review.itemId))?.held).toBe(true);
+    expect((await getItem(db, PROJECT_A, unscheduled.item.contentItemId))?.state).toBe('Approved');
+
+    const pausedConsume = await consumeAuthorization(db, OWNER_ID, auth.authorizationId, tuple, {
+      now: () => new Date(NOW.getTime() + 60_000),
+    }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect((pausedConsume as { code?: string }).code).toBe('PROJECT_PAUSED');
+
+    const resumed = await lifecycleCall('Active', 'owner resumed');
+    expect(resumed.status).toBe(200);
+    const after = await getReviewItem(db, PROJECT_A, unscheduled.review.itemId);
+    expect(after?.state).toBe('Waiting');
+    expect(after?.held).toBe(false);
+    expect((await getItem(db, PROJECT_A, unscheduled.item.contentItemId))?.state).toBe('InReview');
+    expect((await getApproval(db, PROJECT_A, approveBody.approval.approvalId))?.state).toBe(
+      'Invalidated',
+    );
+
+    const resumedConsume = await consumeAuthorization(db, OWNER_ID, auth.authorizationId, tuple, {
+      now: () => new Date(NOW.getTime() + 120_000),
+    }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(['APPROVAL_STALE', 'APPROVAL_NOT_ACTIVE']).toContain(
+      (resumedConsume as { code?: string }).code,
+    );
+    expect((await getAuthorization(db, PROJECT_A, auth.authorizationId))?.consumedAt).toBeNull();
   });
 
   it('refuses approving a paused project with PROJECT_PAUSED through the route', async () => {

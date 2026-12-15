@@ -13,6 +13,8 @@ import { tick } from '@/foundation/clock/tick';
 import { ensureMindRegistered } from '@/foundation/mind/registration';
 import { ensureShopRegistered } from '@/foundation/shop/registration';
 import { ensureVoiceRegistered } from '@/foundation/voice/registration';
+import { runNextContentRenderJob } from '@/foundation/content/renderService';
+import { resolveContentDeps } from '@/foundation/content/runtime';
 import { assertTokenEncryptionKey } from '@/shared/env';
 import { logger } from '@/shared/logger';
 
@@ -57,7 +59,17 @@ export async function POST(request: Request): Promise<Response> {
       logger.error('tick.failed', { code: result.error.code, message: result.error.message });
       return failureResponse(result.error, result.error.retryable ? 503 : 500);
     }
-    return jsonResponse({ ok: true, ...result.value });
+    // u4-content's async render worker: claim and run at most a few queued
+    // content_render jobs per tick through the U2 job runner (success and
+    // retry/failure states stay on the U2 job row).
+    const deps = resolveContentDeps(db);
+    let contentRenderJobs = 0;
+    for (let index = 0; index < 5; index += 1) {
+      const ran = await runNextContentRenderJob(db, deps.renderDeps);
+      if (!ran) break;
+      contentRenderJobs += 1;
+    }
+    return jsonResponse({ ok: true, ...result.value, contentRenderJobs });
   } catch (error) {
     logger.error('tick.crashed', { error });
     return failureResponse(

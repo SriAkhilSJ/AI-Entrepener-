@@ -18,6 +18,7 @@ import type { AuditActor } from '../db/schema';
 import type { RendererKind } from '../db/u4-schema';
 import { scope } from '../db/tenancy';
 import { enqueue, type Job } from '../jobs/store';
+import { MAX_JOB_ATTEMPTS, runNext, type RunnerOptions, type RunResult } from '../jobs/runner';
 import { putMedia, type MediaStore } from '../media/store';
 import type { MediaStorage } from '../media/storage';
 import type { ProviderHub } from '../provider/hub';
@@ -31,6 +32,7 @@ import {
   editItem,
   finishRenderJob,
   getItem,
+  requeueRenderJob,
   updateItemState,
   type RenderJob,
 } from './contentRepo';
@@ -236,6 +238,24 @@ function validateRenderedResult(format: ContentFormat, result: RenderResult): Re
       throw new ContentError(
         'RENDER_FAILED',
         'A reel must be a real MP4 video with an H.264/AVC (avc1) track, never a GIF or script.',
+      );
+    }
+    if (info.width !== 1080 || info.height !== 1920) {
+      throw new ContentError(
+        'RENDER_FAILED',
+        'A reel must be vertical 1080x1920 (9:16) MP4 video.',
+      );
+    }
+    if (info.durationMs === null || info.durationMs < 1000) {
+      throw new ContentError(
+        'RENDER_FAILED',
+        'A reel must be at least 1 second long with duration metadata.',
+      );
+    }
+    if (info.frameCount === null || info.frameCount < 24) {
+      throw new ContentError(
+        'RENDER_FAILED',
+        'A reel must have at least 24 rendered frames at 24fps.',
       );
     }
     return [{ ...entry, kind: 'reel' }];
@@ -667,6 +687,99 @@ export async function runRenderJob(
     });
     return failed;
   }
+}
+
+/**
+ * Executes one claimed U2 `content_render` job. runRenderJob claims the
+ * RenderJob and records Succeeded or Failed; on Failed, the RenderJob is
+ * re-queued while the U2 job has attempts left (throwing a retryable error so
+ * the runner queues a retry with backoff), and a non-retryable error closes the
+ * U2 job as failed when attempts are exhausted. Any exception escaping
+ * runRenderJob is treated as a non-retryable job failure unless it is a
+ * retryable transaction error.
+ */
+export async function executeContentRenderJob(
+  db: Db,
+  job: Job,
+  options: RenderServiceDeps = {},
+): Promise<RenderJob> {
+  if (job.kind !== 'content_render') {
+    const error = new Error(`Unsupported content render job kind: ${job.kind}`) as Error & {
+      retryable?: boolean;
+    };
+    error.retryable = false;
+    throw error;
+  }
+  const renderId =
+    typeof job.payload?.['renderId'] === 'string' ? job.payload['renderId'].trim() : '';
+  if (renderId === '') {
+    const error = new Error('content_render job payload is missing renderId') as Error & {
+      retryable?: boolean;
+    };
+    error.retryable = false;
+    throw error;
+  }
+
+  let renderJob: RenderJob;
+  try {
+    renderJob = await runRenderJob(db, job.projectId, renderId, {
+      ...options,
+      actor: 'worker',
+    });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    const withFlag = err as Error & { retryable?: boolean };
+    if (typeof withFlag.retryable !== 'boolean') withFlag.retryable = false;
+    throw err;
+  }
+
+  if (renderJob.status === 'Succeeded') return renderJob;
+
+  const retryable = job.attempt < MAX_JOB_ATTEMPTS;
+  if (retryable) {
+    try {
+      await requeueRenderJob(db, job.projectId, renderId, {
+        now: options.now,
+        actor: 'worker',
+      });
+    } catch {
+      // Re-queue failed; do not pretend a retry is possible.
+      const error = new Error(renderJob.failureReason ?? 'RENDER_FAILED') as Error & {
+        retryable?: boolean;
+      };
+      error.retryable = false;
+      throw error;
+    }
+  }
+  const error = new Error(renderJob.failureReason ?? 'RENDER_FAILED') as Error & {
+    retryable?: boolean;
+  };
+  error.retryable = retryable;
+  throw error;
+}
+
+/**
+ * Production worker for U2 `content_render` jobs: claims only jobs of that
+ * kind, runs them under the U2 timeout/retry/backoff state machine, and marks
+ * the U2 job succeeded/failed through runNext. Called by the shared cron path
+ * (POST /api/tick) and tests.
+ */
+export async function runNextContentRenderJob(
+  db: Db,
+  options: RenderServiceDeps & { runner?: RunnerOptions } = {},
+): Promise<RunResult<RenderJob> | null> {
+  const { runner, ...renderOptions } = options;
+  const now = renderOptions.now;
+  const runnerOptions: RunnerOptions = {
+    ...(runner ?? {}),
+    kind: 'content_render',
+    ...(now === undefined ? {} : { now }),
+  };
+  return runNext<RenderJob>(
+    db,
+    (job) => executeContentRenderJob(db, job, renderOptions),
+    runnerOptions,
+  );
 }
 
 // Kept for callers that want an explicit audit of a render refusal without a

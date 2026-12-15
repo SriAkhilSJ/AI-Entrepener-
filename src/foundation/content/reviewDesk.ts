@@ -13,7 +13,7 @@
  * and codes only — never caption, DM text, preview payloads or media bytes.
  */
 
-import { and, asc, desc, eq, inArray, lt, or } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, lt, ne, or, sql } from 'drizzle-orm';
 
 import { appendAudit } from '../audit/writer';
 import { transaction, type Db, type Tx } from '../db/client';
@@ -351,6 +351,39 @@ function validateGenericPreview(kind: ReviewKind, preview: ReviewPreview): strin
 
   if (kind === 'listing') {
     nonBlank(preview['caption'], 'preview.caption', 2200);
+    if (!Object.prototype.hasOwnProperty.call(preview, 'disclosure')) {
+      throw new ContentError('INVALID_INPUT', 'A listing preview needs a disclosure field.', {
+        field: 'preview.disclosure',
+      });
+    }
+    const disclosure = preview['disclosure'];
+    if (
+      disclosure !== null &&
+      (typeof disclosure !== 'string' || disclosure.trim() === '')
+    ) {
+      throw new ContentError(
+        'INVALID_INPUT',
+        'A listing preview disclosure must be null or a non-blank string.',
+        { field: 'preview.disclosure' },
+      );
+    }
+    if (preview['isAffiliate'] === true) {
+      if (typeof disclosure !== 'string' || disclosure.trim() === '') {
+        throw new ContentError(
+          'INVALID_INPUT',
+          'An affiliate listing preview needs its disclosure.',
+          { field: 'preview.disclosure' },
+        );
+      }
+      const line1 = String(preview['caption']).split(/\r?\n/)[0] ?? '';
+      if (line1 !== disclosure) {
+        throw new ContentError(
+          'INVALID_INPUT',
+          'An affiliate listing must carry its disclosure on caption line 1.',
+          { field: 'preview.disclosure' },
+        );
+      }
+    }
     const link = preview['linkUrl'] ?? preview['url'];
     if (!isRealishLink(link)) {
       throw new ContentError(
@@ -411,6 +444,24 @@ function validateGenericPreview(kind: ReviewKind, preview: ReviewPreview): strin
       throw new ContentError('INVALID_INPUT', 'A quality override preview needs its detail.', {
         field: 'preview',
       });
+    }
+    const amount = preview['amountMinor'];
+    const needsAmount =
+      Object.prototype.hasOwnProperty.call(preview, 'amountMinor') ||
+      preview['action'] === 'over_cap' ||
+      preview['scope'] === 'over_cap';
+    if (needsAmount) {
+      if (
+        typeof amount !== 'number' ||
+        !Number.isInteger(amount) ||
+        amount < 0
+      ) {
+        throw new ContentError(
+          'INVALID_INPUT',
+          'An over_cap preview needs a non-negative integer amountMinor.',
+          { field: 'preview.amountMinor' },
+        );
+      }
     }
     return reviewContentHash('quality_override', preview);
   }
@@ -571,6 +622,46 @@ function assertContentMatchesReview(
     );
   }
   return contentRow;
+}
+
+/**
+ * BR4.4: an edited content version must pass a fresh evaluation for the exact
+ * version/contentHash before it can be queued, approved, authorized or consumed.
+ */
+async function requireContentEvaluationPassed(
+  tx: Handle,
+  projectId: string,
+  contentItemId: string,
+  version: number,
+  contentHash: string,
+): Promise<void> {
+  const [row] = await tx
+    .select({ passed: contentEvaluations.passed })
+    .from(contentEvaluations)
+    .where(
+      and(
+        eq(contentEvaluations.projectId, projectId),
+        eq(contentEvaluations.contentItemId, contentItemId),
+        eq(contentEvaluations.version, version),
+        eq(contentEvaluations.contentHash, contentHash),
+      ),
+    )
+    .orderBy(desc(contentEvaluations.createdAt), desc(contentEvaluations.evaluationId))
+    .limit(1);
+  if (!row) {
+    throw new ContentError(
+      'EVALUATION_REQUIRED',
+      'The current content version needs a passed quality evaluation before review.',
+      { field: 'evaluation' },
+    );
+  }
+  if (!row.passed) {
+    throw new ContentError(
+      'EVALUATION_FAILED',
+      'The current content version did not pass quality evaluation.',
+      { field: 'evaluation' },
+    );
+  }
 }
 
 async function invalidateActiveApprovals(
@@ -1035,7 +1126,24 @@ export async function listApprovalQueue(
   const now = options.now ?? (() => new Date());
   const cursor = options.cursor === undefined ? null : decodeCursor(options.cursor);
 
-  const queueCondition = eq(reviewItems.state, 'Waiting');
+  const passedEvaluation = exists(
+    db
+      .select({ evaluationId: contentEvaluations.evaluationId })
+      .from(contentEvaluations)
+      .where(
+        and(
+          eq(contentEvaluations.projectId, reviewItems.projectId),
+          sql`${contentEvaluations.contentItemId}::text = ${reviewItems.subjectId}`,
+          eq(contentEvaluations.version, reviewItems.version),
+          eq(contentEvaluations.contentHash, reviewItems.contentHash),
+          eq(contentEvaluations.passed, true),
+        ),
+      ),
+  );
+  const queueCondition = and(
+    eq(reviewItems.state, 'Waiting'),
+    or(ne(reviewItems.kind, 'content'), passedEvaluation),
+  );
   const cursorCondition =
     cursor === null
       ? undefined
@@ -1169,6 +1277,15 @@ export async function approveItem(
           throw new ContentError(
             'APPROVAL_STALE',
             'The presented version and contentHash do not match the current review item.',
+          );
+        }
+        if (reviewRow.kind === 'content') {
+          await requireContentEvaluationPassed(
+            tx,
+            projectId,
+            reviewRow.subjectId,
+            reviewRow.version,
+            reviewRow.contentHash,
           );
         }
         if (reviewRow.state === 'Approved') {
@@ -1831,6 +1948,17 @@ export async function onProjectResumed(
             );
           const invalidated = await invalidateActiveApprovals(tx, projectId, item.itemId, at);
           invalidatedCount += invalidated.length;
+          if (item.kind === 'content') {
+            await tx
+              .update(contentItems)
+              .set({ state: 'InReview', updatedAt: at })
+              .where(
+                and(
+                  eq(contentItems.projectId, projectId),
+                  eq(contentItems.contentItemId, item.subjectId),
+                ),
+              );
+          }
           returnedToWaiting += 1;
           releasedCount += 1;
         } else {

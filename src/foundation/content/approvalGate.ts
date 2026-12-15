@@ -19,7 +19,7 @@
  * refunds.
  */
 
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 
 import { appendAudit } from '../audit/writer';
 import { transaction, type Db, type Tx } from '../db/client';
@@ -28,6 +28,7 @@ import { lifecycleStates, projects } from '../db/schema';
 import {
   approvals,
   authorizations,
+  contentEvaluations,
   contentItems,
   reviewItems,
   type ApprovalRow,
@@ -88,6 +89,41 @@ export type ApprovalGateOptions = {
 export const AUTHORIZATION_TTL_MS = 15 * 60 * 1000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function requireContentEvaluationPassedForGate(
+  tx: Handle,
+  projectId: string,
+  reviewRow: ReviewItemRow,
+): Promise<void> {
+  if (reviewRow.kind !== 'content') return;
+  const [row] = await tx
+    .select({ passed: contentEvaluations.passed })
+    .from(contentEvaluations)
+    .where(
+      and(
+        eq(contentEvaluations.projectId, projectId),
+        eq(contentEvaluations.contentItemId, reviewRow.subjectId),
+        eq(contentEvaluations.version, reviewRow.version),
+        eq(contentEvaluations.contentHash, reviewRow.contentHash),
+      ),
+    )
+    .orderBy(desc(contentEvaluations.createdAt), desc(contentEvaluations.evaluationId))
+    .limit(1);
+  if (!row) {
+    throw new ContentError(
+      'EVALUATION_REQUIRED',
+      'The current content version needs a passed quality evaluation before authorization.',
+      { field: 'evaluation' },
+    );
+  }
+  if (!row.passed) {
+    throw new ContentError(
+      'EVALUATION_FAILED',
+      'The current content version did not pass quality evaluation.',
+      { field: 'evaluation' },
+    );
+  }
+}
 
 function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID.test(value);
@@ -455,6 +491,9 @@ export async function authorize(
             field: 'action',
           });
         }
+        if (reviewRow.kind === 'content') {
+          await requireContentEvaluationPassedForGate(tx, projectId, reviewRow);
+        }
         if (req.subjectId !== reviewRow.subjectId) {
           throw new ContentError(
             'APPROVAL_SCOPE_MISMATCH',
@@ -497,13 +536,16 @@ export async function authorize(
             );
           }
           const preview = reviewRow.preview as Record<string, unknown>;
+          const approvedAmount = preview['amountMinor'];
           if (
-            typeof preview['amountMinor'] === 'number' &&
-            preview['amountMinor'] !== req.amountMinor
+            typeof approvedAmount !== 'number' ||
+            !Number.isInteger(approvedAmount) ||
+            approvedAmount < 0 ||
+            approvedAmount !== req.amountMinor
           ) {
             throw new ContentError(
               'APPROVAL_SCOPE_MISMATCH',
-              'The over-cap amount does not match the approved amount.',
+              'The over-cap amount must match the approved numeric amountMinor.',
               { field: 'amountMinor' },
             );
           }
@@ -787,6 +829,9 @@ export async function consumeAuthorization(
               'The content item has changed since this authorization was issued.',
             );
           }
+        }
+        if (reviewRow.kind === 'content') {
+          await requireContentEvaluationPassedForGate(tx, projectId, reviewRow);
         }
         if (reviewRow.subjectId !== authorizationRow.subjectId) {
           throw new ContentError(

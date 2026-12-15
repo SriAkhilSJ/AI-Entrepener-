@@ -2,6 +2,14 @@
  * ApprovalGate (plan Step 7): authorization tuple/single-use/expiry/refund and
  * transactional consume revalidation, stale-after-edit, stale-after-pause,
  * concurrent consume, edit-racing-consume, unordered race and retry validation.
+ *
+ * Concurrency limitation: the suite uses the single-process PGlite instance
+ * from tests/setup.ts (one connection), so the race tests verify serialisation
+ * order, stale refusals, retry revalidation and the absence of deadlock errors
+ * rather than true multi-session row-lock waits. The global lock order itself
+ * (lifecycle_state -> content_item -> review_item -> approval -> authorization)
+ * is enforced by construction in reviewDesk/approvalGate and verified by code
+ * inspection; a real multi-connection Postgres race is a deployment-check item.
  */
 
 import { and, asc, eq } from 'drizzle-orm';
@@ -408,6 +416,91 @@ describe('authorize', () => {
       }),
       'APPROVAL_STALE',
     );
+  });
+
+  it('binds over_cap authorization to a numeric approved amountMinor and refuses missing, non-numeric or unequal amounts', async () => {
+    await expectContentError(
+      submitReviewItem(db, fx.projectA, {
+        kind: 'quality_override',
+        subjectId: 'op-overcap-missing-submit',
+        preview: { action: 'over_cap' },
+      }),
+      'INVALID_INPUT',
+    );
+    await expectContentError(
+      submitReviewItem(db, fx.projectA, {
+        kind: 'quality_override',
+        subjectId: 'op-overcap-string-submit',
+        preview: { action: 'over_cap', amountMinor: '500' },
+      }),
+      'INVALID_INPUT',
+    );
+
+    // An approved item whose preview lacks amountMinor can never authorize over_cap.
+    const missingReview = await submitReviewItem(db, fx.projectA, {
+      kind: 'quality_override',
+      subjectId: 'op-overcap-missing',
+      preview: { detail: 'no amount field' },
+    });
+    const missingApproval = await approveItem(
+      db,
+      OWNER_ID,
+      fx.projectA,
+      missingReview.itemId,
+      missingReview.version,
+      missingReview.contentHash,
+    );
+    await expectContentError(
+      authorize(db, OWNER_ID, {
+        projectId: fx.projectA,
+        approvalId: missingApproval.approvalId,
+        contentHash: missingApproval.contentHash,
+        action: 'over_cap',
+        subjectId: 'op-overcap-missing',
+        amountMinor: 500,
+      }),
+      'APPROVAL_SCOPE_MISMATCH',
+    );
+
+    const overReview = await submitReviewItem(db, fx.projectA, {
+      kind: 'quality_override',
+      subjectId: 'op-overcap-exact',
+      preview: { action: 'over_cap', amountMinor: 500 },
+    });
+    const overApproval = await approveItem(
+      db,
+      OWNER_ID,
+      fx.projectA,
+      overReview.itemId,
+      overReview.version,
+      overReview.contentHash,
+    );
+    await expectContentError(
+      authorize(db, OWNER_ID, {
+        projectId: fx.projectA,
+        approvalId: overApproval.approvalId,
+        contentHash: overApproval.contentHash,
+        action: 'over_cap',
+        subjectId: 'op-overcap-exact',
+        amountMinor: 600,
+      }),
+      'APPROVAL_SCOPE_MISMATCH',
+    );
+    const exact = await authorize(
+      db,
+      OWNER_ID,
+      {
+        projectId: fx.projectA,
+        approvalId: overApproval.approvalId,
+        contentHash: overApproval.contentHash,
+        action: 'over_cap',
+        subjectId: 'op-overcap-exact',
+        amountMinor: 500,
+      },
+      { now: () => NOW },
+    );
+    expect(exact.action).toBe('over_cap');
+    expect(exact.amountMinor).toBe(500);
   });
 });
 

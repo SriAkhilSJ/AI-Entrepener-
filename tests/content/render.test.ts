@@ -168,6 +168,40 @@ async function cachedReelResult(): Promise<RenderResult> {
   return cachedReel;
 }
 
+type TestH264Encoder = {
+  outputFilename: string;
+  width: number;
+  height: number;
+  frameRate: number;
+  initialize(): void;
+  addFrameRgba(buffer: Uint8Array): void;
+  finalize(): void;
+  delete(): void;
+  FS: { readFile(path: string): Uint8Array };
+};
+
+async function testMp4(width: number, height: number, frames: number): Promise<Uint8Array> {
+  const mod = (await import('h264-mp4-encoder')) as unknown as {
+    createH264MP4Encoder?: () => Promise<TestH264Encoder>;
+    default?: { createH264MP4Encoder?: () => Promise<TestH264Encoder> };
+  };
+  const create = mod.createH264MP4Encoder ?? mod.default?.createH264MP4Encoder;
+  if (!create) throw new Error('h264-mp4-encoder unavailable');
+  const encoder = await create();
+  try {
+    encoder.width = width;
+    encoder.height = height;
+    encoder.frameRate = 24;
+    encoder.initialize();
+    const frame = new Uint8Array(width * height * 4).fill(180);
+    for (let index = 0; index < frames; index += 1) encoder.addFrameRgba(frame);
+    encoder.finalize();
+    return encoder.FS.readFile(encoder.outputFilename);
+  } finally {
+    encoder.delete();
+  }
+}
+
 describe('the built-in local renderer', () => {
   it('produces a real 1080x1080 PNG with a real signature and deterministic bytes', async () => {
     const renderer = createLocalRenderer();
@@ -506,6 +540,49 @@ describe('startRender and runRenderJob', () => {
       model: 'canva-export',
       status: 'Succeeded',
     });
+  });
+
+  it('rejects a landscape or too-short MP4 for a reel with RENDER_FAILED before storing it', async () => {
+    const landscape = await testMp4(320, 240, 24);
+    const shortVertical = await testMp4(1080, 1920, 1);
+    const landscapeStub: ContentRenderer = {
+      async render() {
+        return {
+          media: [{ bytes: landscape, contentType: 'video/mp4', kind: 'reel' }],
+          metadata: { width: 320, height: 240, fps: 24, frames: 24, durationMs: 1000 },
+        };
+      },
+    };
+    const shortStub: ContentRenderer = {
+      async render() {
+        return {
+          media: [{ bytes: shortVertical, contentType: 'video/mp4', kind: 'reel' }],
+          metadata: { width: 1080, height: 1920, fps: 24, frames: 1, durationMs: 42 },
+        };
+      },
+    };
+
+    for (const renderer of [landscapeStub, shortStub]) {
+      const item = await anItem('reel');
+      const started = await startRender(db, fx.projectA, item.contentItemId, {
+        renderer,
+        now: () => NOW,
+      });
+      const finished = await runRenderJob(db, fx.projectA, started.renderId, {
+        renderer,
+        now: () => NOW,
+      });
+      expect(finished.status).toBe('Failed');
+      expect(finished.failureReason).toBe('RENDER_FAILED');
+      expect(finished.outputMediaIds).toEqual([]);
+      const after = await getItem(db, fx.projectA, item.contentItemId);
+      expect(after?.state).toBe('Draft');
+      const reviews = await db
+        .select()
+        .from(reviewItems)
+        .where(eq(reviewItems.subjectId, item.contentItemId));
+      expect(reviews).toHaveLength(0);
+    }
   });
 
   it('requires owner budget approval for Gemini Omni and calls it only through ProviderHub', async () => {
