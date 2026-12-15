@@ -16,6 +16,7 @@ import { ensureVoiceRegistered } from '@/foundation/voice/registration';
 import { runNextContentRenderJob } from '@/foundation/content/renderService';
 import { resolveContentDeps } from '@/foundation/content/runtime';
 import { drainInstagramJobs } from '@/foundation/instagram/tick';
+import { drainCommerceTick } from '@/foundation/commerce/tick';
 import { assertTokenEncryptionKey } from '@/shared/env';
 import { logger } from '@/shared/logger';
 
@@ -33,10 +34,6 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  // The boot check u2 owes (security-design §5): in production, a missing
-  // TOKEN_ENCRYPTION_KEY stops the clock with one sentence naming the variable,
-  // rather than failing one publish at a time. Development and test keep working
-  // so the queue loads before the owner has connected anything.
   if (process.env.NODE_ENV === 'production') {
     try {
       assertTokenEncryptionKey();
@@ -50,10 +47,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const db = await openDb();
     ensureVoiceRegistered(registry());
-    // u3's two handlers: `run` and `missed_run`. Guarded per kind, so a test that
-    // registered its own stub keeps it.
     ensureMindRegistered(registry());
-    // u4's one handler: `manufacture`. Same guard, same reason.
     ensureShopRegistered(registry());
     let result: Awaited<ReturnType<typeof tick>> | null = null;
     try {
@@ -74,9 +68,7 @@ export async function POST(request: Request): Promise<Response> {
     } catch (error) {
       logger.error('tick.instagram_worker_failed', { error, instagramJobs });
     }
-    // u4-content's async render worker is independent of the clock: it drains
-    // queued content_render jobs even when a clock handler failed or tick
-    // returned an error, and records the count alongside any tick error.
+    // u4-content's async render worker is independent of the clock.
     const deps = resolveContentDeps(db);
     let contentRenderJobs = 0;
     for (let index = 0; index < 5; index += 1) {
@@ -89,6 +81,23 @@ export async function POST(request: Request): Promise<Response> {
         break;
       }
     }
+    // u6-commerce reserved slice: <=10 s wall clock after U5/U4 slices.
+    let commerceJobs = 0;
+    try {
+      const commerce = await drainCommerceTick(db, {
+        now: new Date(),
+        maxSliceMs: 10_000,
+        wallNow: () => Date.now(),
+      });
+      commerceJobs =
+        commerce.checkoutExpired +
+        commerce.staleRefundsFailed +
+        commerce.refundsProcessed +
+        commerce.factsProcessed +
+        commerce.retentionPolicies;
+    } catch (error) {
+      logger.error('tick.commerce_worker_failed', { error, commerceJobs });
+    }
     if (result === null) {
       return jsonResponse(
         {
@@ -96,6 +105,7 @@ export async function POST(request: Request): Promise<Response> {
           error: { code: 'ENGINE_ERROR', message: 'The clock could not run.', retryable: true },
           contentRenderJobs,
           instagramJobs,
+          commerceJobs,
         },
         500,
       );
@@ -106,13 +116,20 @@ export async function POST(request: Request): Promise<Response> {
         message: result.error.message,
         contentRenderJobs,
         instagramJobs,
+        commerceJobs,
       });
       return jsonResponse(
-        { ok: false, error: result.error, contentRenderJobs, instagramJobs },
+        { ok: false, error: result.error, contentRenderJobs, instagramJobs, commerceJobs },
         result.error.retryable ? 503 : 500,
       );
     }
-    return jsonResponse({ ok: true, ...result.value, contentRenderJobs, instagramJobs });
+    return jsonResponse({
+      ok: true,
+      ...result.value,
+      contentRenderJobs,
+      instagramJobs,
+      commerceJobs,
+    });
   } catch (error) {
     logger.error('tick.crashed', { error });
     return failureResponse(

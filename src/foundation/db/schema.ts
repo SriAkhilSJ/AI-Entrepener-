@@ -325,3 +325,4 @@ export type AuditActor = (typeof auditActorValue.enumValues)[number];
 export * from './u3-schema';
 export * from './u4-schema';
 export * from './u5-schema';
+export * from './u6-schema';

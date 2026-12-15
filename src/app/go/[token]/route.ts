@@ -1,20 +1,17 @@
 /**
- * GET /go/[token] — the address a post carries (u4-shop, BR3.1, BR4.4).
+ * GET /go/[token] — compatibility dispatcher (u6-commerce + retained u4-shop fallback).
  *
- * One click-out is recorded, then the browser is sent to a target this unit
- * stored: our own buy page for a buy token, the affiliate's https address for an
- * affiliate token. A query parameter is ignored entirely — nothing here reads a
- * URL from the request, which is the actual mechanism behind "`?url=` changes
- * nothing".
- *
- * Six a minute per address (S47), because this is the app's first unsigned public
- * write. A refusal is one plain sentence, never a redirect.
+ * U6 active affiliate links: one ClickOut + Pending outbox click in one
+ * transaction, then 302 to the stored targetUrl (query string ignored). Inactive
+ * U6 token: 404, no write. Tokens absent from the U6 table fall through to the
+ * existing retired-shop openLink path unchanged, so existing tests stay green.
  */
 
 import { openDb } from '@/db/client';
 import { clientAddress } from '@/foundation/auth/request';
 import { checkRateLimit } from '@/foundation/auth/rate-limit';
 import { openLink } from '@/foundation/shop/links';
+import { resolveGoRedirect } from '@/foundation/commerce/affiliate';
 import { logger } from '@/shared/logger';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +49,19 @@ export async function GET(
     });
     if (!limited.ok) return sentencePage(limited.error.message, 429);
 
-    // No query string is read, on purpose: the destination is the stored one.
+    // U6 active affiliate link branch first (query string is never read).
+    const u6 = await resolveGoRedirect(db, token, { now: () => now, logger });
+    if (u6.handled) {
+      if (u6.status === 302) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: u6.location, 'cache-control': 'no-store' },
+        });
+      }
+      return sentencePage('That affiliate link is not active.', 404);
+    }
+
+    // Retired-shop fallback, unchanged.
     const result = await openLink(db, { token, at: now, origin: process.env.APP_ORIGIN });
     if (!result.ok) {
       const status = result.error.code === 'NOT_FOUND' ? 404 : 500;

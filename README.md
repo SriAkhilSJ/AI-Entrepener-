@@ -679,3 +679,74 @@ because the retired foundation already owns `publication` and `comment`.
   DM flows, reconciliation/ManualReview, concurrency-safe claims, log/PII shape,
   10,000-row insight fixture, RBAC/CSRF routes and webhook ingress with a stubbed
   `InstagramClient` and test app secret; no live Instagram/Meta call is made.
+
+## The commerce unit: listings, checkout, delivery, refunds, privacy (u6-commerce)
+
+U6 is the commerce and customer-data unit. Migration `0011_u6_commerce.sql` adds
+fifteen additive `commerce_`-prefixed tables (offers, listings, affiliate links,
+click-outs, buyers, checkouts, sales, deliveries, durable refunds, commission
+imports, content deals, retention policies, data requests, webhook events and the
+transactional C7 fact outbox); retired tables (`sale`, `refund`, `delivery`,
+`click_out`, `publication`, `comment`) are untouched.
+
+- **Listings and public preview.** `src/foundation/commerce/listing.ts` creates
+  and edits listings, submits the listing preview to U4 ReviewDesk, and re-reads
+  the U4 ReviewItem/Approval accessors on every public preview and checkout.
+  `/buy/[token]` renders the U6 approved preview (title, price, what the buyer
+  receives, real `/buy/<id>` checkout path) and keeps the retired-shop buy page
+  as a fallback for legacy tokens. U6 never approves a ReviewItem itself.
+- **Checkout and signed sale confirmation.** `POST /api/buy/<token>/checkout`
+  is public, same-origin and rate-limited; it requests and consumes a
+  single-use U4 sell authorization before C11 `createCheckout`, writes only a
+  Checkout `Pending` row (30-minute expiry) and never a Sale. `POST
+  /api/webhooks/payment` is public; raw-body HMAC-SHA256 runs before parsing,
+  deterministic `pay:<event.id>` dedupe is written in the same transaction as the
+  Sale/outbox/audit, and 401/400/404 refusals are audited as portfolio events.
+- **Private delivery.** Owner `POST /api/commerce/sales/<saleId>/delivery` issues
+  one 7-day / 5-download delivery through U2 MediaStore (60 s timeout -> 503
+  `DELIVERY_UNAVAILABLE`, no mutation); public `GET
+  /api/commerce/delivery/<deliveryId>?t=<token>` serves the file with atomic
+  counters and refuses expired/exhausted/revoked/invalid tokens.
+- **Durable refunds.** Refunds consume only an existing U4 console
+  `authorizeRefund` authorization (`getAuthorization` + `consumeAuthorization`;
+  U6 never mints one). The durable operation row is committed as `Requested`
+  with stable `operation_key = "u6r-" + refundId` before auth/provider, claimed
+  `Dispatching` by a conditional single-row update before the provider call,
+  and reconciled read-only through Razorpay `GET /v1/refunds/{refundRef}` or the
+  payment refund-list exact `receipt`+payment+amount+currency match. `NotFound`
+  never auto-releases: only explicit owner `confirm_not_refunded` after a fresh
+  NotFound does, via `POST /api/commerce/refunds/<refundId>/resolve`
+  (`check` / `confirm_refund` / `confirm_not_refunded`).
+- **Affiliate links, clicks, commissions, deals.** Affiliate tokens are CSPRNG
+  base64url values; `/go/[token]` dispatches U6 active links first (302 stored
+  target, ClickOut + Pending outbox click in one transaction, query ignored) and
+  falls through to the retired `openLink` for legacy tokens. Commission imports
+  are validated/deduped in <=500-row chunks with deterministic confirmed
+  commission outbox facts. Content deals enforce deliverables approval and
+  explicit owner payment confirmation with no automated invoice.
+- **Privacy and retention.** Owner `/api/commerce/privacy/policies` and
+  `/api/commerce/privacy/requests` manage per-data-type retention and named
+  format (`json`/`csv`) export/deletion; export payloads are returned only to
+  the owner and never logged, deletion anonymizes Buyer contact fields and
+  revokes deliveries while retaining minimized financial rows. The retention
+  sweep clears aged `buyer_contact`/`click_meta`/delivery metadata and never
+  hard-deletes sale/refund financial rows; U5-owned data types are exported via
+  `getRetentionPolicy`.
+- **C7 outbox and tick.** Facts are enqueued in the same transaction as the
+  domain write and drained asynchronously (`<=200` facts, 40 s cutoff, C7 abort
+  `min(5 s, 45 s - elapsed)`). `POST /api/commerce/tick` is tick-token guarded
+  with `maxDuration = 60` and a 45 s budget (checkout expiry, refund reconcile,
+  fact drain, retention sweep); `POST /api/tick` runs the U6 reserved slice
+  (`<=10 s`) after the U5/U4 slices and keeps existing response keys.
+- **Config, hosting and secrets.** Payment credentials are read only from server
+  env: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
+  (rotate by updating the server env and the Razorpay webhook secret together;
+  never commit secrets). No new npm dependency, service, queue, object store or
+  paid hosting is added. Production v1 is pinned to a Render free web service
+  with a free keep-alive ping; Vercel Hobby is previews only.
+- **Tests and no live calls.** `npx vitest run tests/commerce tests/api/u6-commerce.test.ts tests/api/u6-webhook.test.ts tests/api/u6-public.test.ts tests/api/u6-tick.test.ts`
+  covers schema, repository, C11 adapter (mocked fetch), listing/U4 binding,
+  checkout, webhook, delivery, durable refund recovery, affiliate, commission,
+  deal, privacy, retention, outbox, tick, NFR verification, owner routes and
+  public surfaces with stub `PaymentClient`/`MediaStore`/`MetricsPort` seams and
+  a test webhook secret; no live payment/Instagram/Meta call is made.

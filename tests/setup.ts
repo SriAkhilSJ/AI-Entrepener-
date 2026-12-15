@@ -38,6 +38,10 @@ env.DATABASE_URL = env.DATABASE_URL ?? 'postgres://unused@localhost:5432/unused'
 // fixture calling `testStore()` are looking at the same directory. The default in
 // `src/foundation/shop/storage.ts` is untouched.
 env.PRODUCT_STORE_DIR = env.PRODUCT_STORE_DIR ?? 'test-results/product-store';
+// u6-commerce: test-only payment secrets for HMAC verification. Never production secrets.
+env.RAZORPAY_WEBHOOK_SECRET = env.RAZORPAY_WEBHOOK_SECRET ?? 'test-razorpay-webhook-secret-0123456789abcdef';
+env.RAZORPAY_KEY_ID = env.RAZORPAY_KEY_ID ?? 'rzp_test_key_fixture';
+env.RAZORPAY_KEY_SECRET = env.RAZORPAY_KEY_SECRET ?? 'test-razorpay-key-secret-fixture';
 
 let cached: Db | null = null;
 let client: PGlite | null = null;
@@ -75,8 +79,22 @@ export async function freshDb(db: Db, now: Date = NOW): Promise<SeedResult> {
   await clearU2Tables(db);
   await clearContentTables(db);
   await clearBrainTables(db);
+  await clearU6Tables(db);
   seedResult = await seed(db, now);
   return seedResult;
+}
+
+/** Empties the fifteen u6-commerce tables in FK-safe order. Test fixtures only. */
+export async function clearU6Tables(db: Db): Promise<void> {
+  await db.execute(
+    sql`TRUNCATE TABLE
+      commerce_fact_outbox, commerce_webhook_event, commerce_data_request,
+      commerce_retention_policy, commerce_content_deal, commerce_commission_import,
+      commerce_refund, commerce_delivery, commerce_sale, commerce_checkout,
+      commerce_buyer, commerce_click_out, commerce_affiliate_link,
+      commerce_listing, commerce_offer
+      RESTART IDENTITY CASCADE`,
+  );
 }
 
 /** Empties the fourteen u2-runtime tables. Test fixtures only. */

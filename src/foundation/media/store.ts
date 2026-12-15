@@ -459,7 +459,25 @@ async function hasDeliveredSale(db: Handle, row: MediaObjectRow): Promise<boolea
   const rows = Array.isArray(result)
     ? (result as unknown[])
     : ((result as { rows?: unknown[] }).rows ?? []);
-  return rows.length > 0;
+  if (rows.length > 0) return true;
+  // U6 Commerce: a product_file referenced by a delivered commerce_sale is
+  // refused deletion too (BR6.4 / C6).
+  try {
+    const u6Result = (await db.execute(
+      sql`SELECT 1 AS found
+          FROM commerce_sale cs
+          JOIN commerce_listing cl ON cl.listing_id = cs.listing_id
+          WHERE cs.state = 'Delivered'
+            AND cl.file_media_id = ${row.mediaId}
+          LIMIT 1`,
+    )) as unknown;
+    const u6Rows = Array.isArray(u6Result)
+      ? (u6Result as unknown[])
+      : ((u6Result as { rows?: unknown[] }).rows ?? []);
+    return u6Rows.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 export async function deleteMedia(

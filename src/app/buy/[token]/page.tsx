@@ -1,19 +1,19 @@
 /**
- * The buyer's page (u4-shop, frontend-components: BuyPage).
+ * The buyer's page: U6 approved listing preview branch with the retained
+ * retired-shop buy page fallback so existing shop/e2e tests stay green.
  *
- * Server-rendered from one row: the product and its price, and one pay action.
- * It holds no session, shows nothing about the buyer, and makes no provider call
- * while rendering — the payment page is the provider's, and this page only asks
- * for it when the buyer taps.
- *
- * `?paid=1` is the address the provider returns the buyer to. It says the truth:
- * the page is waiting for the provider's confirmation, which arrives by webhook.
+ * U6 preview always shows title, formatted price, what the buyer receives and
+ * the real checkout path. Unapproved/edited listings are refused with no
+ * purchasable display. No session, no provider call while rendering.
  */
 
 import type { ReactNode } from 'react';
 import { openDb } from '../../../db/client';
 import { productViewForToken, type ProductView } from '../../../foundation/shop/store';
+import { getPublicListingPreview } from '../../../foundation/commerce/listing';
+import { CommerceError } from '../../../foundation/commerce/errors';
 import { PayButton } from './pay-button';
+import { CommercePayButton } from './commerce-pay-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +38,24 @@ async function loadView(token: string): Promise<ProductView | null> {
   }
 }
 
+async function loadU6Preview(token: string) {
+  try {
+    const db = await openDb();
+    return { preview: await getPublicListingPreview(db, token), refused: null as string | null };
+  } catch (error) {
+    if (error instanceof CommerceError && error.code === 'NOT_FOUND') {
+      return { preview: null, refused: null };
+    }
+    if (error instanceof CommerceError && error.code === 'LISTING_NOT_APPROVED') {
+      return {
+        preview: null,
+        refused: 'This listing is not approved right now. If you were sent here, ask for a fresh link.',
+      };
+    }
+    return { preview: null, refused: null };
+  }
+}
+
 export default async function BuyPage({
   params,
   searchParams,
@@ -46,6 +64,49 @@ export default async function BuyPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<ReactNode> {
   const [{ token }, query] = await Promise.all([params, searchParams]);
+
+  const u6 = await loadU6Preview(token);
+  if (u6.preview !== null) {
+    const p = u6.preview;
+    return (
+      <div data-testid="u6-buy-page">
+        <h1 className="page-title">{p.title}</h1>
+        <section className="card" aria-labelledby="u6-product-heading">
+          <h2 className="label" id="u6-product-heading">
+            What you get
+          </h2>
+          <p className="headline" data-testid="what-buyer-receives">
+            {p.whatBuyerReceives}
+          </p>
+          <p className="metric" data-testid="price">
+            {p.priceFormatted}
+          </p>
+          <p className="muted">
+            Checkout:{' '}
+            <a href={p.checkoutPath} data-testid="checkout-path">
+              {p.checkoutPath}
+            </a>
+          </p>
+          <div className="actions">
+            <CommercePayButton token={token} priceFormatted={p.priceFormatted} />
+          </div>
+        </section>
+        <p className="muted">You pay on the payment provider’s page. Nothing is charged by this site.</p>
+      </div>
+    );
+  }
+  if (u6.refused !== null) {
+    return (
+      <>
+        <h1 className="page-title">That product</h1>
+        <p className="muted" data-testid="listing-refused">
+          {u6.refused}
+        </p>
+      </>
+    );
+  }
+
+  // Retired-shop branch, unchanged.
   const view = await loadView(token);
   const waiting = query.paid !== undefined;
 
