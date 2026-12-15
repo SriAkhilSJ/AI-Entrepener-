@@ -70830,3 +70830,80 @@
 **Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
 
 ---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T21:57:48Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: instruction
+**Grant**: none
+**Actor**: main
+**Stage**: code-generation
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u6-commerce\code-generation\code-summary.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T21:57:50Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/code-generation/code-summary.md
+**Context**: construction > u6-commerce > code-generation > code-summary.md
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-15T21:58:14Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u1-foundation
+**Checkpoint**: review-receipt
+**Changed**: drizzle/0001_u1_foundation.sql, playwright.config.ts, src/app/api/projects/[id]/secrets/route.ts, src/foundation/secret/store.ts, tests/api/download.test.ts, tests/api/u1-routes.test.ts, tests/db/u1-schema.test.ts, tests/fixtures/u1.ts, tests/ops/status.test.ts, tests/project/repo.test.ts (and 2 more)
+**Recorded**: sha256:738c1c0dc9972b613b1ca1c192e0256fa338b92352b458648fb2077c537c3561
+**Current**: sha256:3128e477faea8a5d7918bc01bf30c2d365f803e809b0c4f01bced80ecaa3b556
+**Details**: drizzle/0001_u1_foundation.sql, playwright.config.ts, src/app/api/projects/[id]/secrets/route.ts, src/foundation/secret/store.ts, tests/api/download.test.ts, tests/api/u1-routes.test.ts, tests/db/u1-schema.test.ts, tests/fixtures/u1.ts, tests/ops/status.test.ts, tests/project/repo.test.ts (and 2 more) changed after the foundation Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-15T21:58:14Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u6-commerce
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/code-generation/code-summary.md
+**Recorded**: sha256:de314b9ade0eeda7b946a97e6893a64849ce049c48976e72cd7e7e41538e0d67
+**Current**: sha256:485fc2efdf495b522810b7119d25130e8bcfc192a41bac06f9debb5bf5433da6
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/code-generation/code-summary.md changed after the commerce Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-15T21:58:14Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u6-commerce
+**Checkpoint**: review-receipt
+**Changed**: src/app/api/webhooks/payment/route.ts, src/app/go/[token]/route.ts, src/foundation/commerce/errors.ts, tests/api/u6-commerce.test.ts, tests/commerce/nfr-verification.test.ts, tests/commerce/repo.test.ts
+**Recorded**: sha256:7ba8452939d54a05dca6b36b6137c09f863351d8821d9b822c39099976461e02
+**Current**: sha256:f511358c8d8561b7b15ca0618ecb2cd3e1aa05944909f8d3d072baffbd1f64a5
+**Details**: src/app/api/webhooks/payment/route.ts, src/app/go/[token]/route.ts, src/foundation/commerce/errors.ts, tests/api/u6-commerce.test.ts, tests/commerce/nfr-verification.test.ts, tests/commerce/repo.test.ts changed after the commerce Unit was reviewed; carrying on.
+
+---
+
+## Checkpoint Verification Recorded
+**Timestamp**: 2026-12-15T22:12:08Z
+**Event**: CHECKPOINT_VERIFICATION_RECORDED
+**Unit**: u6-commerce
+**Kind**: unit
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Verification Id**: 620de130-5190-4b5c-baa2-6fb13275b0fa
+**Fingerprint**: sha256:48a4584b37989f252133b5b2538df5c614a324381f5e1b435bf917708917b442
+**Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Exit Code**: 1
+**Verified**: false
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---

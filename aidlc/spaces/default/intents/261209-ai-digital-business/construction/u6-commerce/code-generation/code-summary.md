@@ -88,7 +88,7 @@ tables; retired tables (`sale`, `refund`, `delivery`, `click_out`, `publication`
 ## Test coverage summary
 
 - Unit command: `npx vitest run tests/commerce tests/api/u6-commerce.test.ts tests/api/u6-webhook.test.ts tests/api/u6-public.test.ts tests/api/u6-tick.test.ts`
-  — 20 files, 144 tests passed on PGlite.
+  — 20 files, 145 tests passed on PGlite.
 - Covers schema/constraints/indexes, repository/project isolation/pagination,
   C11 adapter mocked fetch and lookup exact matching, listing/U4 binding, checkout
   authorization/expiry, webhook 401/400/404/200 + replay/concurrency + refund

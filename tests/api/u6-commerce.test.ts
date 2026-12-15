@@ -257,6 +257,82 @@ describe('owner /api/commerce routes', () => {
     expect(salesList.status).toBe(200);
     const salesForeign = await salesGet(request(`/api/commerce/sales?projectId=${PROJECT_OTHER}`));
     expect(salesForeign.status).toBe(404);
+
+    // Invalid cursors and optional create branches across list/detail routes.
+    for (const path of [
+      `/api/commerce/listings?projectId=${PROJECT_A}&cursor=bad`,
+      `/api/commerce/content-deals?projectId=${PROJECT_A}&cursor=bad`,
+      `/api/commerce/privacy/policies?projectId=${PROJECT_A}&cursor=bad`,
+      `/api/commerce/privacy/requests?projectId=${PROJECT_A}&cursor=bad`,
+      `/api/commerce/refunds?projectId=${PROJECT_A}&cursor=bad`,
+      `/api/commerce/affiliate-links?projectId=${PROJECT_A}&cursor=bad`,
+      `/api/commerce/commissions?projectId=${PROJECT_A}&cursor=bad`,
+      `/api/commerce/sales?projectId=${PROJECT_A}&cursor=bad`,
+    ]) {
+      const handler =
+        path.includes('/listings') ? listingsGet
+        : path.includes('/content-deals') ? dealsGet
+        : path.includes('/privacy/policies') ? policiesGet
+        : path.includes('/privacy/requests') ? requestsGet
+        : path.includes('/refunds') ? refundsGet
+        : path.includes('/affiliate-links') ? affiliateLinksGet
+        : path.includes('/commissions') ? commissionsGet
+        : salesGet;
+      const badCursor = await handler(request(path));
+      expect(badCursor.status).toBe(400);
+    }
+
+    const affNoProgram = await affiliateLinksPost(
+      request('/api/commerce/affiliate-links', {
+        method: 'POST',
+        body: {
+          projectId: PROJECT_A,
+          offerId: fx.affiliateOfferA,
+          targetUrl: 'https://merchant.example.org/deal-2',
+        },
+      }),
+    );
+    expect(affNoProgram.status).toBe(201);
+    const affBadTarget = await affiliateLinksPost(
+      request('/api/commerce/affiliate-links', {
+        method: 'POST',
+        body: {
+          projectId: PROJECT_A,
+          offerId: fx.affiliateOfferA,
+          targetUrl: 'javascript:alert(1)',
+        },
+      }),
+    );
+    expect(affBadTarget.status).toBe(400);
+    const affForeign = await affiliateLinksGet(
+      request(`/api/commerce/affiliate-links?projectId=${PROJECT_OTHER}`),
+    );
+    expect(affForeign.status).toBe(404);
+
+    const commRows = await commissionsPost(
+      request('/api/commerce/commissions', {
+        method: 'POST',
+        body: {
+          projectId: PROJECT_A,
+          offerId: fx.affiliateOfferA,
+          source: 'owner_csv',
+          rows: [{ rowRef: 'route-row-1', status: 'estimate', amountMinor: 500, currency: 'INR' }],
+        },
+      }),
+    );
+    expect(commRows.status).toBe(201);
+    const commCsv = await commissionsPost(
+      request('/api/commerce/commissions', {
+        method: 'POST',
+        body: {
+          projectId: PROJECT_A,
+          offerId: fx.affiliateOfferA,
+          source: 'program_report',
+          csv: 'rowRef,status,amountMinor,currency\nroute-row-2,confirmed,700,INR',
+        },
+      }),
+    );
+    expect(commCsv.status).toBe(201);
   });
 
   it('requires owner session and same-origin writes, rejects unknown fields and refuses foreign projects with 404', async () => {
