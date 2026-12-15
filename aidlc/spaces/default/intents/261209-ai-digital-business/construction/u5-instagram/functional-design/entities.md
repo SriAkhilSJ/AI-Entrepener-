@@ -1,0 +1,145 @@
+# Entities — U5 Instagram
+
+The records U5 owns: the idempotent publication intent/result, insight snapshots (account and media kept separate), comment intake, DM conversations and messages. U1 owns `InstagramConnection` and the encrypted token; U5 reads and updates connection state only through U1's repository. Every U5 record carries `projectId`.
+
+Sources: `inception/units-generation/unit-of-work.md` (U5 Instagram), `inception/requirements-analysis/requirements.md` (FR6, FR7.8, FR11.2-11.4), `inception/domain-design/components.md` (Publisher), and contracts C6, C9, C10, C12 in `inception/contract-design/contract-summary.md`.
+
+```yaml
+entities:
+  - name: Publication
+    description: The write-before-send intent row and result for one approved public post/carousel/reel.
+    attributes:
+      - {name: publicationId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: operationRef, type: string, required: true, unique: true, scope: project}
+      - {name: reviewItemId, type: identifier, required: true}
+      - {name: contentHash, type: string, required: true}
+      - {name: kind, type: enum, required: true, values: [image, carousel, reel]}
+      - {name: payload, type: map, required: true, shape: "C10 PublishInput canonical payload"}
+      - {name: operationMarker, type: string, required: true}
+      - {name: state, type: enum, required: true, values: [Pending, Publishing, Reconciling, RateLimited, Published, Failed, BlockedReconnect]}
+      - {name: attempt, type: integer, required: true, min: 1, max: 3}
+      - {name: platformPostId, type: string, required: false}
+      - {name: permalink, type: string, required: false}
+      - {name: failureCode, type: string, required: false}
+      - {name: failureReason, type: string, required: false}
+      - {name: nextAttemptAt, type: timestamp, required: false}
+      - {name: createdAt, type: timestamp, required: true}
+      - {name: updatedAt, type: timestamp, required: true}
+      - {name: publishedAt, type: timestamp, required: false}
+    constraints:
+      - "operationRef is unique per project and written before any Instagram publish call; every retry/reconciliation uses the same operationRef"
+      - "Published requires platformPostId, permalink and publishedAt; Failed requires non-blank failureCode and failureReason; BlockedReconnect requires failureCode TOKEN_REVOKED; RateLimited requires nextAttemptAt and failureCode RATE_LIMITED"
+      - "operationMarker is deterministically derived from projectId and operationRef (sha256('ig-publish-op:v1:' + projectId + ':' + operationRef) truncated to 24 hex chars) and passed with operationRef as provider media metadata; it never alters the approved caption, firstComment or media payload covered by contentHash, and a reconciliation read of recent media within 10 minutes matches it to the exact intent"
+      - "the contentHash is recomputed from the C10 payload via shared contracts/v1 before the first call and every retry; mismatch refuses APPROVAL_STALE and never calls Instagram"
+      - "every network call (first attempt, controlled retry, rate-limited retry, owner retry after Failed, and retry after reconnect) consumes its own fresh single-use U4 Authorization via ApprovalGate.authorize + consumeAuthorization for the same Active approval/version/hash; retry is permitted only while attempt < 3"
+      - "attempt starts at 1 and increments by one before each controlled retry network call, so attempt is at least 1 and at most 3; RateLimited sets nextAttemptAt = now + retryAfterSeconds, never busy-loops, and re-enters Publishing only after nextAttemptAt passes with a fresh authorization; once attempt 3 fails the publication is Failed with its recorded failureCode and failureReason and no further retry is allowed"
+      - "a published publication is terminal; a retry cannot create a second platform post"
+
+  - name: InsightSnapshot
+    description: One native Instagram insight reading, account-level or media-level, with its source kept separate.
+    attributes:
+      - {name: snapshotId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: level, type: enum, required: true, values: [account, media]}
+      - {name: publicationId, type: identifier, required: false}
+      - {name: providerObjectId, type: string, required: false}
+      - {name: source, type: enum, required: true, values: [instagram_native_insight, instagram_story_link_click]}
+      - {name: metrics, type: map, required: true, shape: "{reach?: integer, impressions?: integer, saves?: integer, likes?: integer, comments?: integer, shares?: integer, plays?: integer, linkClicks?: integer}"}
+      - {name: windowStart, type: timestamp, required: true}
+      - {name: windowEnd, type: timestamp, required: true}
+      - {name: fetchedAt, type: timestamp, required: true}
+      - {name: dedupeKey, type: string, required: true, unique: true}
+    constraints:
+      - "level account has publicationId null; level media requires publicationId; an account-level reading is never attributed to one publication without evidence"
+      - "source instagram_native_insight carries native reach/saves/comments/etc; source instagram_story_link_click carries Story link clicks only where the endpoint supports them; own /go/<token> redirect clicks are U6 ClickOut facts recorded by U6 through MetricsPort.recordFact and are never written into InsightSnapshot or merged into a universal per-post click metric"
+      - "dedupeKey is unique so a repeated fetch or webhook records no duplicate snapshot"
+      - "metrics values are non-negative integers; a missing metric is absent, never zero"
+
+  - name: Comment
+    description: One Instagram comment or mention received for a project's media.
+    attributes:
+      - {name: commentId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: providerCommentId, type: string, required: true, unique: true, scope: project}
+      - {name: providerMediaId, type: string, required: false}
+      - {name: publicationId, type: identifier, required: false}
+      - {name: authorRef, type: string, required: true}
+      - {name: text, type: string, required: true}
+      - {name: kind, type: enum, required: true, values: [comment, mention]}
+      - {name: postedAt, type: timestamp, required: true}
+      - {name: receivedAt, type: timestamp, required: true}
+      - {name: state, type: enum, required: true, values: [New, Reviewed, Replied, Ignored]}
+    constraints:
+      - "providerCommentId is unique per project so a replayed webhook or fetch records no second comment"
+      - "text is stored as plain data and escaped at render; never logged with authorRef"
+      - "a comment or mention is stored only from a signature-verified webhook or an authenticated Instagram read for the same project; no automatic public reply without an approved ReviewItem/Authorization"
+
+  - name: Conversation
+    description: One DM conversation with a participant, its messaging window, qualification and learning outcome.
+    attributes:
+      - {name: conversationId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: participantRef, type: string, required: true, unique: true, scope: project}
+      - {name: state, type: enum, required: true, values: [Open, WindowExpired, Closed]}
+      - {name: lastInboundAt, type: timestamp, required: true}
+      - {name: windowExpiresAt, type: timestamp, required: true}
+      - {name: qualified, type: boolean, required: true}
+      - {name: outcome, type: enum, required: true, values: [None, Qualified, NotQualified, LinkShared, Purchased, Declined]}
+      - {name: outcomeNote, type: string, required: false}
+      - {name: createdAt, type: timestamp, required: true}
+      - {name: updatedAt, type: timestamp, required: true}
+    constraints:
+      - "windowExpiresAt is exactly 24 hours after lastInboundAt; state Open only while now < windowExpiresAt; state WindowExpired when the window has passed without a new inbound message"
+      - "a new permitted inbound message updates lastInboundAt/windowExpiresAt and reopens an expired or closed conversation to Open; the owner may close an Open or WindowExpired conversation to Closed, after which outbound sends are refused until a new permitted inbound message reopens it"
+      - "outcome is recorded for learning (Qualified/NotQualified/LinkShared/Purchased/Declined) and never contains unredacted customer data in logs"
+      - "participantRef is project-scoped; another project's conversation is NotFound"
+
+  - name: DmMessage
+    description: One inbound or outbound DM, and the idempotent send intent/result for an approved reply.
+    attributes:
+      - {name: messageId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: conversationId, type: identifier, required: true}
+      - {name: direction, type: enum, required: true, values: [inbound, outbound]}
+      - {name: providerMessageId, type: string, required: true, unique: true, scope: project}
+      - {name: text, type: string, required: true}
+      - {name: operationRef, type: string, required: false, scope: project, unique: true}
+      - {name: operationMarker, type: string, required: false}
+      - {name: reviewItemId, type: identifier, required: false}
+      - {name: contentHash, type: string, required: false}
+      - {name: state, type: enum, required: true, values: [Received, Pending, Reconciling, RateLimited, Sent, Failed, BlockedReconnect]}
+      - {name: attempt, type: integer, required: false, min: 1, max: 3}
+      - {name: failureCode, type: string, required: false}
+      - {name: failureReason, type: string, required: false}
+      - {name: nextAttemptAt, type: timestamp, required: false}
+      - {name: createdAt, type: timestamp, required: true}
+      - {name: sentAt, type: timestamp, required: false}
+    constraints:
+      - "an inbound message requires providerMessageId from a signature-verified webhook; unique per project so a replay creates no second message"
+      - "an outbound DM is created only from an approved ReviewItem of kind dm_reply and a single-use Authorization action reply bound to the exact project/contentHash/subjectId/version, where subjectId is Conversation.conversationId and the full response hash is dm:v1 via shared contracts/v1"
+      - "outbound send requires the conversation state Open (now < windowExpiresAt, 24-hour window), an approved link/listing in the approved response, and a write-before-send operationRef unique per project"
+      - "outbound messages carry operationMarker deterministically derived from projectId and operationRef (sha256('ig-dm-op:v1:' + projectId + ':' + operationRef) truncated to 24 hex chars) and passed with operationRef as the client message reference metadata; it never alters the approved text covered by contentHash, and reconciliation of recent messages within 10 minutes matches it before any retry"
+      - "each outbound network call (first attempt, controlled retry, rate-limited retry, owner retry after Failed, and retry after reconnect) consumes its own fresh single-use U4 Authorization via ApprovalGate.authorize + consumeAuthorization for the same Active approval/version/hash; retry is permitted only while attempt < 3; attempt starts at 1 and increments by one per controlled retry; RateLimited sets nextAttemptAt = now + retryAfterSeconds and re-enters Pending only after nextAttemptAt passes with a fresh authorization"
+      - "rate-limit scheduling uses nextAttemptAt; failed attempts record failureCode and failureReason; Sent requires providerMessageId and sentAt; Failed requires non-blank failureCode and failureReason; BlockedReconnect on TOKEN_REVOKED; attempt 3 failure is terminal"
+      - "outbound send is idempotent/reconciled like Publication: timeout/unknown reconciles recent messages within 10 minutes by operation marker before one controlled retry using the same operationRef; never sends twice"
+
+  - name: WebhookEvent
+    description: The dedupe record for one verified Instagram webhook object.
+    attributes:
+      - {name: eventId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: providerEventId, type: string, required: true, unique: true, scope: project}
+      - {name: field, type: enum, required: true, values: [comments, messages, mentions]}
+      - {name: receivedAt, type: timestamp, required: true}
+      - {name: processedAt, type: timestamp, required: false}
+    constraints:
+      - "recorded only after X-Hub-Signature-256 verifies against the Meta app secret; an invalid/missing signature is refused 401 per C12 and audited while no Comment, DmMessage, InsightSnapshot or WebhookEvent row is written"
+      - "the project is resolved before any write from entry[].id through U1's InstagramConnection (unique providerAccountId); an account id that resolves to no project is refused 404 and audited with no domain row written"
+      - "providerEventId is unique per project; a replayed webhook returns acknowledged 200 with no duplicate comment/message/insight/WebhookEvent and no event emitted"
+      - "only Meta-permitted events are accepted; no ad-originated exceptions"
+```
+
+## Summary
+
+Six records. `Publication`, `InsightSnapshot`, `Comment`, `Conversation`, `DmMessage` and `WebhookEvent` make Instagram interaction idempotent, signature-verified, project-scoped and auditable. U5 is the only Instagram caller; it publishes only approved, hash-bound, authorized versions, keeps native account/media insights separate from Story and `/go` click sources, and respects the 24-hour DM window. U5 never approves, sells or charges.
