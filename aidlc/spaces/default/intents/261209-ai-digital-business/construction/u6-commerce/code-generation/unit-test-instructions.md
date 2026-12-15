@@ -1,5 +1,7 @@
 # Unit Test Instructions — u6-commerce
 
+> Review copy: this file is committed and pushed on branch `u6-commerce` under `aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/code-generation/` alongside `code-generation-plan.md` for end-to-end review on GitHub.
+
 ## Framework and environment
 
 - Vitest 3 (`npx vitest`), Node 22, one fork, PGlite in-process Postgres for tests, same helpers as U1–U5 (`tests/setup.ts` `freshDb` + new `clearU6Tables`).

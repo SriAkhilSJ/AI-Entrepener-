@@ -1,5 +1,7 @@
 # Code Generation Plan — u6-commerce
 
+> Review copy: this plan and `unit-test-instructions.md` are committed and pushed on branch `u6-commerce` under `aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/code-generation/` for end-to-end review on GitHub.
+
 ## Summary
 
 - Builds: the U6 Commerce unit — project-scoped offers/listings, affiliate tracking links with `/go/<token>` redirects, checkout intents with signed payment webhook sale confirmation, private 7-day/5-download deliveries, consume-only owner-authorized refunds with provider reconciliation, commission imports, content deals, customer data export/deletion/retention, transactional C7 outbox and bounded tick jobs. No screens for the owner console (U8), no learning analysis (U7), no paid service.
