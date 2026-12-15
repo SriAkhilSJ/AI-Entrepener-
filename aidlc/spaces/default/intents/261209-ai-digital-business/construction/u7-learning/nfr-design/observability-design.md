@@ -19,7 +19,19 @@ Every log line is structured JSON carrying exactly the fields listed in NFR39.1�
 - `learning.job_failed`: `{ job: "learning_weekly_analysis", reasonCode: LearningRefusalCode }` — exact two-field shape, no free-text message, no PII/secrets.
 - `learning.request_failed`: `{ route: "learning_tick" | "learning_owner_route", reasonCode: LearningRefusalCode }` — exact two-field shape; no free-text message; responses use closed coded refusal only, no stack/secret/PII.
 
-`LearningRefusalCode` is exactly the 9-code set: `INVALID_INPUT`, `NOT_FOUND`, `CONFLICT`, `INVALID_STATE_TRANSITION`, `OWNER_INPUT_REQUIRED`, `APPROVAL_NOT_ACTIVE`, `APPROVAL_STALE`, `PROJECT_PAUSED`, `TICK_UNAUTHORIZED`. Every refusal/failure logs its `reasonCode` from this set; no alternate spellings or other-unit codes.
+`LearningRefusalCode` is exactly the 9-code set: `INVALID_INPUT`, `NOT_FOUND`, `CONFLICT`, `INVALID_STATE_TRANSITION`, `OWNER_INPUT_REQUIRED`, `APPROVAL_NOT_ACTIVE`, `APPROVAL_STALE`, `PROJECT_PAUSED`, `TICK_UNAUTHORIZED`. Every refusal/failure logs its `reasonCode` from this set; no alternate spellings or other-unit codes. Exact trigger-to-code mapping (aligned with NFR39.4):
+
+| Code | Trigger |
+|---|---|
+| `INVALID_INPUT` | missing/malformed request body, bad field validation, metric payload bounds/forbidden key/numeric bound failure, malformed owner answer (>500 chars or blank), malformed tick body with valid token |
+| `NOT_FOUND` | missing or foreign project, U3 DecisionRecord, U4 ReviewItem/Approval, or U7 fact/playbook/analysis/plan/experiment record |
+| `CONFLICT` | active PlanChange (`Proposed|Approved|Applied`) exists, duplicate initial DecisionRecord attempt-1 proposal, same-week active guard, concurrent weekKey/experiment unique conflict |
+| `INVALID_STATE_TRANSITION` | update attempt on terminal Experiment/PlanChange/PlaybookEntry/WeeklyAnalysis or illegal state edge |
+| `OWNER_INPUT_REQUIRED` | proposal/pivot blocked because ownerInputRequired is true or three consecutive failed changes already occurred pending owner answer |
+| `APPROVAL_NOT_ACTIVE` | ReviewItem not Approved or no Active Approval bound to reviewItemId |
+| `APPROVAL_STALE` | ReviewItem/Approval version or contentHash mismatch, or Approval Invalidated |
+| `PROJECT_PAUSED` | project lifecycle is Paused (checked via U1 project read on owner routes/propose/sync and mapped from U4 submitReviewItem PROJECT_PAUSED), no state change |
+| `TICK_UNAUTHORIZED` | missing/empty/wrong X-Tick-Token on POST /api/learning/tick (HTTP 401, no job executed) |
 
 ## Audit trail (U1 C2 Chronicle.append exact input)
 
