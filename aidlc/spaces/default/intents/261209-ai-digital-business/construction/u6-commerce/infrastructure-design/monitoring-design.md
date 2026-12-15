@@ -36,7 +36,7 @@ Derived from `nfr-design/observability-design.md`, `security-design.md`, `reliab
 | Retention sweep missed | last `privacy.retention`/audit sweep older than 48 h | Medium | `npm run ops -- status` + U8 owner banner; check tick runner |
 | Approval/listing refusal burst | repeated `LISTING_NOT_APPROVED`/`APPROVAL_*`/`PROJECT_PAUSED` | Medium | U8 owner console + U1 audit; verify U4 approval binding |
 | Storage/DB unhappy | `StoreUnavailable` on U6 read/write or `/api/ready` non-200 | High | `/api/ready` non-200 consumed by free uptime monitor + U2/U9 shared readiness alert + `npm run ops -- status` |
-| U6 tick drain lag | U6 tick jobs overdue beyond next scheduled tick or dedicated tick hits the 15 s refund cutoff / 35 s local claim cutoff repeatedly | Medium | `/api/ready` generic details + `npm run ops -- status` + U8 owner banner |
+| U6 tick drain lag | U6 tick jobs overdue beyond next scheduled tick, or dedicated tick hits the 15 s refund cutoff / 40 s local job claim cutoff repeatedly, or retention sweep hits the 10-project/tick cap | Medium | `/api/ready` generic details + `npm run ops -- status` + U8 owner banner |
 
 ## SLIs / SLOs
 
