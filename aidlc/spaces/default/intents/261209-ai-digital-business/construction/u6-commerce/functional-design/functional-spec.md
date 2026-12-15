@@ -16,9 +16,9 @@ Stories implemented here: **US9.1** (sell through DMs — U6 supplies approved `
 ### W2 — Checkout and confirmed sale
 
 1. Buyer opens the approved listing's checkout path. U6 requires `Listing.state = Approved` with current version/contentHash matching the U4 Approved ReviewItem (read via U4 `getReviewItem`/`getApproval`); it requests a U4 `Authorization` with action `sell`, subjectId `listingId`, contentHash `listing.contentHash` via the U4 `approvalGate.authorize(db, ownerId, req)` call, then consumes it via the U4 `approvalGate.consumeAuthorization(db, ownerId, authorizationId, tuple, options)` handoff (exact project/action/subject/version/hash/amount tuple) immediately before the provider call (BR6.2).
-2. U6 calls C11 `PaymentClient.createCheckout(projectId, listingId, amountMinor, auth)` with a 30 s timeout, amount integer paise equal to listing price. U6 records a separate `Checkout` row in state `Pending` with unique `(provider, providerRef)`, listing id/version/hash, amount/currency; createCheckout alone never creates a `Sale`. Missing/expired/reused/mismatched authorization, paused project or non-approved listing refuses with no provider call (BR6.2).
+2. U6 calls C11 `PaymentClient.createCheckout(projectId, listingId, amountMinor, auth)` with a 30 s timeout, amount integer paise equal to listing price. U6 records a separate `Checkout` row in state `Pending` with unique `(provider, providerRef)`, listing id/version/hash, amount/currency and `expiresAt = createdAt + 30 minutes` (or earlier provider expiry checkpoint); createCheckout alone never creates a `Sale`. A Pending Checkout moves to `Expired` (sets `expiredAt`) when `now >= expiresAt` with no confirmed payment; it is a derived/read transition or maintenance job on checkout read/worker. Missing/expired/reused/mismatched authorization, paused project or non-approved listing refuses with no provider call (BR6.2).
 3. `POST /api/webhooks/payment` receives provider callbacks. U6 verifies the raw body signature against the provider secret before parsing or writing; invalid/missing signature returns 401/403 and is audited with no domain row. A body without an event id is rejected 400 and audited (C12). After verification, U6 resolves project/listing/Checkout from `providerRef` before any domain write, records a payment `WebhookEvent` with unique `(projectId, providerEventId = event.id)` using `ON CONFLICT DO NOTHING`; a replay returns 200 with no second sale (BR6.3, BR6.13).
-4. A confirmed payment event for a known Checkout with matching amount/currency creates exactly one `Sale` in `Paid` (or `DeliveryPending` when a product file awaits delivery) linked to that Checkout (`Checkout.state = Confirmed`, `saleId`), sets `paidAt`, providerPaymentId, one minimized Buyer reference. At most one Sale exists per Checkout; ProviderPaymentId is unique. Amount/currency mismatch is refused and audited. The Sale records one C7 `MetricsPort.recordFact` kind `sale` with deterministic factId, amount/revenueMinor and no PII (BR6.3). A Paid sale without a Delivery is visibly `DeliveryPending` when read by U8/U7 (BR6.4). All state changes audit actor/time/project/reason (BR6.13).
+4. A confirmed payment event for a known Checkout (Pending or Expired) with matching amount/currency creates exactly one `Sale` in `Paid` (or `DeliveryPending` when a product file awaits delivery) linked to that Checkout (`Sale.checkoutId` unique; `Checkout.state = Confirmed`, `saleId`, `expiredAt` cleared), sets `paidAt`, providerPaymentId, one minimized Buyer reference. A late signed confirmed payment for an Expired Checkout is honored once so captured money is not lost; neither late nor replay creates a second Sale. Checkout state machine has `Pending -> Expired` on expiry and `Expired -> Confirmed` on late confirmed payment. ProviderPaymentId is unique. Amount/currency mismatch is refused and audited. The Sale records one C7 `MetricsPort.recordFact` kind `sale` with deterministic factId, amount/revenueMinor and no PII (BR6.3). A Paid sale without a Delivery is visibly `DeliveryPending` when read by U8/U7 (BR6.4). All state changes audit actor/time/project/reason (BR6.13). Payment refund webhook events use the same signature verification and WebhookEvent dedupe and follow W4 step 3 (BR6.5).
 
 ### W3 — Private delivery
 
@@ -28,9 +28,9 @@ Stories implemented here: **US9.1** (sell through DMs — U6 supplies approved `
 
 ### W4 — Refund
 
-1. The owner initiates a refund for a named Sale and amount through the console/U4 approval flow; U4 `authorizeRefund`/ApprovalGate mints a single-use Authorization with action `refund`, subjectId `saleId`, amountMinor and contentHash `sha256('refund:<saleId>:<amountMinor>')` from an Approved refund ReviewItem. U6 never creates a refund authorization and the AI/automation never issues a refund (BR6.5).
-2. On owner refund execution, U6 requests the Authorization via U4 `approvalGate.authorize(db, ownerId, req)` and consumes it via U4 `approvalGate.consumeAuthorization(db, ownerId, authorizationId, tuple, options)` (exact tuple, single-use, hash recomputed) before calling C11 `PaymentClient.refund(projectId, saleId, amountMinor, auth)` with a 30 s timeout. Missing/expired/reused/mismatched/unapproved/paused is refused and no provider call is made; U6 records a `Refund` `Requested/Processing` linked to the named Sale and amount (BR6.5).
-3. Provider report/result/webhook for `providerRefundId` is recorded/reconciled once (dedupe providerRefundId) as `Succeeded`, increments `Sale.refundedMinor` without exceeding `amountMinor`, and sets `Sale.state = Refunded` when fully refunded or `PartiallyRefunded` when partial. A failure records `Failed` with `failureCode`; a mismatch target/amount is never applied to another sale. The reversal is visible in the dashboard/profit facts via C7 (BR6.5).
+1. The owner initiates a refund for a named Sale and amount through the console command `authorizeRefund`/U4 approval flow; U4 `authorizeRefund`/ApprovalGate mints the single-use Authorization with action `refund`, subjectId `saleId`, amountMinor and contentHash `sha256('refund:<saleId>:<amountMinor>')` from the Approved refund ReviewItem. U6 never mints a refund authorization and the AI/automation never issues a refund (BR6.5).
+2. On owner refund execution, U6 receives that existing `authorizationId` and consumes it only via U4 `approvalGate.consumeAuthorization(db, ownerId, authorizationId, tuple, options)` (exact tuple, single-use, hash recomputed) before calling C11 `PaymentClient.refund(projectId, saleId, amountMinor, auth)` with a 30 s timeout; U6 never calls `approvalGate.authorize` for refunds. Missing/expired/reused/mismatched/unapproved/paused is refused and no provider call is made; U6 records a `Refund` `Requested/Processing` linked to the named Sale and amount, provider inherited from Sale (BR6.5).
+3. A definitive provider rejection records `Failed` with `failureCode`. Timeout/network/5xx/unknown keeps the Refund in `Processing` and reconciles by `providerRefundId`/provider lookup before any retry; no new refund authorization/attempt is allowed while a Processing refund is unresolved. A signed provider refund webhook/result (`POST /api/webhooks/payment`, raw signature verified, payment WebhookEvent deduped on project+event id) resolves the project/Sale from `providerRef`/`providerPaymentId` and records/reconciles one Refund for `providerRefundId` (provider dedupe) as `Succeeded` — creating a Succeeded Refund directly if no Requested row exists or updating the existing Requested/Processing row — increments `Sale.refundedMinor` without exceeding `amountMinor`, and sets `Sale.state = Refunded` when fully refunded or `PartiallyRefunded` when partial. A mismatch target/amount is never applied to another sale. The reversal is visible through U6's Shop query port to U8/U7 (updated Sale.state/refundedMinor/net figures); no new C7 kind is invented (BR6.5).
 
 ### W5 — Affiliate links, tracked clicks and commission imports
 
@@ -69,12 +69,13 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Pending : createCheckout returns providerRef (Checkout only, no Sale)
+  [*] --> Pending : createCheckout returns providerRef, expiresAt = createdAt + 30m (or provider expiry)
   Pending --> Confirmed : signed confirmed payment webhook creates one Sale
   Pending --> Pending : replayed/mismatched webhook - no second Sale
-  Pending --> Expired : checkout expires
+  Pending --> Expired : now >= expiresAt without confirmed payment - expiredAt set
+  Expired --> Confirmed : late signed confirmed payment webhook - one Sale, captured money honored
   Confirmed --> [*]
-  Expired --> [*]
+  Expired --> [*] : remains Expired if never paid
 ```
 
 ### Sale
@@ -116,11 +117,14 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Requested : owner refund authorization + provider call
+  [*] --> Requested : owner console authorizeRefund authorization + provider call
+  [*] --> Succeeded : provider-reported signed refund webhook matched to Sale and providerRefundId deduped
   Requested --> Processing : provider accepted
-  Requested --> Failed : provider error - failureCode
+  Requested --> Succeeded : provider-confirmed providerRefundId
+  Requested --> Failed : definitive provider rejection - failureCode
   Processing --> Succeeded : provider-confirmed providerRefundId
-  Processing --> Failed : provider error - failureCode
+  Processing --> Failed : definitive provider rejection - failureCode
+  Processing --> Processing : uncertain timeout/network/5xx - hold and reconcile before retry
   Succeeded --> [*]
   Failed --> [*]
 ```

@@ -25,7 +25,6 @@
   "reverse": [
     { "id": "BR6.2", "status": "N/A", "target": "FR7.3 checkout authorization path behind AC10.1.2; refund/checkout enforcement supports AC10.1.2" },
     { "id": "BR6.11", "status": "N/A", "target": "FR11.2/FR11.5 project isolation and port boundaries; cross-cutting" },
-    { "id": "BR6.12", "status": "N/A", "target": "FR7.8 DM sales use only approved listing/active affiliate links; U6 supplies links and C7 click/sale facts for learning (AC9.1.1/9.1.2 path)" },
     { "id": "BR6.13", "status": "N/A", "target": "FR11.4 audit actor/time/project/reason on every public action; cross-cutting" }
   ]
 }

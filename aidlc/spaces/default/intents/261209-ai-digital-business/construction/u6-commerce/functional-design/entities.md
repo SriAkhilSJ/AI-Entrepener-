@@ -100,19 +100,24 @@ entities:
       - {name: amountMinor, type: integer, required: true, min: 0}
       - {name: currency, type: string, required: true}
       - {name: state, type: enum, required: true, values: [Pending, Confirmed, Expired]}
+      - {name: expiresAt, type: timestamp, required: true, description: "createdAt + 30 minutes or earlier provider checkpoint expiry"}
+      - {name: expiredAt, type: timestamp, required: false}
       - {name: saleId, type: identifier, required: false, unique: true}
       - {name: createdAt, type: timestamp, required: true}
       - {name: completedAt, type: timestamp, required: false}
     constraints:
       - "created only after a consumed single-use U4 sell authorization for an Approved listing version/contentHash; amountMinor equals listing priceMinor integer paise"
       - "(provider, providerRef) is unique; a payment webhook resolves the Checkout by providerRef before any domain write"
-      - "Pending -> Confirmed happens only when the matching signed payment webhook creates the one Sale and sets saleId; at most one Sale exists per Checkout; createCheckout alone never creates a Sale"
+      - "Pending -> Expired when now >= expiresAt (createdAt + 30 minutes, or earlier provider expiry) with no confirmed payment; expiredAt set"
+      - "a signed confirmed payment webhook arriving for an Expired Checkout with matching providerRef/amount is still honored once: Checkout -> Confirmed, expiredAt cleared, saleId set and one Sale created so captured money is never lost; replay dedupe prevents a second Sale"
+      - "Pending or Expired -> Confirmed happens only when the matching signed payment webhook creates the one Sale and sets saleId; at most one Sale exists per Checkout (Checkout.saleId unique and Sale.checkoutId unique); createCheckout alone never creates a Sale"
 
   - name: Sale
     description: One provider-confirmed purchase of a listing; created only by the signed payment webhook that confirms a known Checkout.
     attributes:
       - {name: saleId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
+      - {name: checkoutId, type: identifier, required: true, unique: true, description: "the one Checkout this Sale confirms; enforces at most one Sale per Checkout"}
       - {name: listingId, type: identifier, required: true}
       - {name: listingVersion, type: integer, required: true}
       - {name: listingContentHash, type: string, required: true}
@@ -129,7 +134,7 @@ entities:
       - {name: updatedAt, type: timestamp, required: true}
     constraints:
       - "a Sale is created only by the signed payment webhook that confirms a known Checkout (providerRef); createCheckout creates only a Checkout Pending row and never creates a Sale"
-      - "at most one Sale exists per Checkout (unique checkoutId); providerPaymentId and (provider, providerRef) uniqueness plus the payment WebhookEvent dedupe ensure a replayed webhook creates no second Sale"
+      - "at most one Sale exists per Checkout via Sale.checkoutId unique (and Checkout.saleId unique); providerPaymentId and (provider, providerRef) uniqueness plus the payment WebhookEvent dedupe ensure a replayed webhook creates no second Sale"
       - "amountMinor is integer paise equal to the approved listing price at checkout; a mismatch is refused and audited"
       - "refundedMinor <= amountMinor; Refunded requires refundedMinor = amountMinor; PartiallyRefunded requires 0 < refundedMinor < amountMinor"
       - "a Paid sale without a Delivery remains visibly DeliveryPending until delivery is issued/recorded"
@@ -168,9 +173,10 @@ entities:
       - {name: completedAt, type: timestamp, required: false}
       - {name: failureCode, type: string, required: false}
     constraints:
-      - "refund execution requires a single-use U4 Authorization with action refund bound to saleId and amountMinor and recomputed hash sha256('refund:<saleId>:<amountMinor>'); no provider call without consumed auth"
-      - "a refund reverses the named Sale (Succeeded increments refundedMinor and updates Sale state); it never targets a different sale or amount"
-      - "the AI/automation never issues a refund; only an owner-approved refund authorization starts the provider refund path; provider-reported refunds are recorded/reconciled against the named Sale"
+      - "refund execution requires a single-use U4 Authorization with action refund bound to saleId and amountMinor and recomputed hash sha256('refund:<saleId>:<amountMinor>') minted by the owner console authorizeRefund (C14) from the Approved refund ReviewItem; U6 never mints a refund authorization and calls only U4 approvalGate.consumeAuthorization(authorizationId) immediately before C11 PaymentClient.refund; no provider call without consumed auth"
+      - "a refund reverses the named Sale (Succeeded increments refundedMinor and updates Sale state); it never targets a different sale or amount; U6 exposes the updated Sale/refundedMinor/net figures through its Shop query port for U8/U7 dashboards (no new C7 kind is invented)"
+      - "timeout/network/5xx/unknown refund outcome keeps Refund in Processing (not Failed) and reconciles by providerRefundId/provider lookup before any retry; Failed is only a definitive provider rejection/non-retryable error, and no new refund attempt/authorization is allowed for an unresolved Processing refund"
+      - "the AI/automation never issues a refund; only an owner-approved refund authorization starts the provider refund path; a signed provider refund webhook/result (POST /api/webhooks/payment, raw signature verified, payment WebhookEvent deduped) resolves the named Sale and creates a Refund Succeeded directly when no Requested row exists or updates the existing Requested/Processing row, deduping providerRefundId per provider"
 
   - name: CommissionImport
     description: Affiliate commission report import (program report or owner CSV) with confirmed commissions kept separate from estimates.
