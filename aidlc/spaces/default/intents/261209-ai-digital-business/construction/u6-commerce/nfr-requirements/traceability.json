@@ -11,7 +11,7 @@
     { "id": "NFR6", "status": "N/A", "target": "coverage and CI are enforced in u9-operations" },
     { "id": "NFR7", "status": "OK", "target": "NFR31.7" },
     { "id": "NFR8", "status": "OK", "target": "NFR34.1" },
-    { "id": "NFR9", "status": "N/A", "target": "backup/restore are built in u9-operations; U6 RetentionPolicy is consumed by backup retention" },
+    { "id": "NFR9", "status": "OK", "target": "NFR32.8 live-data retention enforcement in U6; backup/restore retention owned by u9-operations consuming the same U6 RetentionPolicy" },
     { "id": "NFR10", "status": "N/A", "target": "quality evaluation belongs to u4-content" },
     { "id": "NFR11", "status": "OK", "target": "NFR34.1" }
   ],
