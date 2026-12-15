@@ -1,6 +1,6 @@
 # Reliability Design — U6 Commerce
 
-Derived from `nfr-requirements/reliability-requirements.md` (NFR32.1–32.9), `security-requirements.md` (NFR31.3), and functional design workflows W1–W7.
+Derived from `nfr-requirements/reliability-requirements.md` (NFR32.1–32.9), `security-requirements.md` (NFR31.3), and `functional-design/functional-spec.md` workflows W1–W7.
 
 ## State-machine and consistency rules
 

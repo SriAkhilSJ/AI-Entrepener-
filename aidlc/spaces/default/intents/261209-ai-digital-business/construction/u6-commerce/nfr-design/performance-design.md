@@ -1,6 +1,6 @@
 # Performance Design — U6 Commerce
 
-Derived from `nfr-requirements/performance-requirements.md` (NFR29.1–29.8), `reliability-requirements.md` (NFR32.4, NFR32.9), and contracts C6/C7/C11/C12.
+Derived from `nfr-requirements/performance-requirements.md` (NFR29.1–29.8), `reliability-requirements.md` (NFR32.4, NFR32.9), `functional-design/functional-spec.md` workflows W1–W7, and contracts C6/C7/C11/C12.
 
 ## Budgets and tactics
 

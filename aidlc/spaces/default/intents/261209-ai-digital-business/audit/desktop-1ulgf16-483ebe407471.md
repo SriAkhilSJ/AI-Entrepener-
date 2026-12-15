@@ -67416,3 +67416,229 @@
 **Context**: construction > u6-commerce > nfr-design > traceability.json
 
 ---
+
+## Sensor Fired
+**Timestamp**: 2026-12-15T17:41:16Z
+**Event**: SENSOR_FIRED
+**Fire id**: 135e5140
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/performance-design.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-15T17:41:16Z
+**Event**: SENSOR_PASSED
+**Fire id**: 135e5140
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/performance-design.md
+**Duration ms**: 187
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-15T17:41:17Z
+**Event**: SENSOR_FIRED
+**Fire id**: 13ab1910
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/security-design.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-15T17:41:17Z
+**Event**: SENSOR_PASSED
+**Fire id**: 13ab1910
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/security-design.md
+**Duration ms**: 191
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-15T17:41:17Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0ca8df13
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/scalability-design.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-15T17:41:17Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0ca8df13
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/scalability-design.md
+**Duration ms**: 189
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-15T17:41:17Z
+**Event**: SENSOR_FIRED
+**Fire id**: a779f4e0
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/reliability-design.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-15T17:41:18Z
+**Event**: SENSOR_PASSED
+**Fire id**: a779f4e0
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/reliability-design.md
+**Duration ms**: 219
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-15T17:41:18Z
+**Event**: SENSOR_FIRED
+**Fire id**: e845c290
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/observability-design.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-15T17:41:18Z
+**Event**: SENSOR_PASSED
+**Fire id**: e845c290
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/observability-design.md
+**Duration ms**: 204
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-15T17:41:18Z
+**Event**: SENSOR_FIRED
+**Fire id**: 91ba752c
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/logical-components.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-15T17:41:19Z
+**Event**: SENSOR_PASSED
+**Fire id**: 91ba752c
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/logical-components.md
+**Duration ms**: 173
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-15T17:41:19Z
+**Event**: SENSOR_FIRED
+**Fire id**: 8bdc17aa
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/traceability.json
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-15T17:41:19Z
+**Event**: SENSOR_PASSED
+**Fire id**: 8bdc17aa
+**Sensor ID**: required-sections
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/traceability.json
+**Duration ms**: 217
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-15T17:41:19Z
+**Event**: SENSOR_FIRED
+**Fire id**: c3b0c839
+**Sensor ID**: upstream-coverage
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/performance-design.md
+
+---
+
+## Sensor Failed
+**Timestamp**: 2026-12-15T17:41:19Z
+**Event**: SENSOR_FAILED
+**Fire id**: c3b0c839
+**Sensor ID**: upstream-coverage
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/performance-design.md
+**Detail path**: aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/sensors/nfr-design/upstream-coverage-c3b0c839.md
+**Findings count**: 1
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-15T17:41:20Z
+**Event**: SENSOR_FIRED
+**Fire id**: 8241b745
+**Sensor ID**: traceability
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/traceability.json
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-15T17:41:20Z
+**Event**: SENSOR_PASSED
+**Fire id**: 8241b745
+**Sensor ID**: traceability
+**Stage slug**: nfr-design
+**Unit**: u6-commerce
+**Output path**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/traceability.json
+**Duration ms**: 193
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T17:41:33Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/performance-design.md
+**Context**: construction > u6-commerce > nfr-design > performance-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T17:41:40Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u6-commerce/nfr-design/reliability-design.md
+**Context**: construction > u6-commerce > nfr-design > reliability-design.md
+
+---
