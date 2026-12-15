@@ -432,6 +432,7 @@ paths:
       responses:
         "200": { description: Accepted or already processed }
         "401": { description: Signature verification failed }
+        "404": { description: Unknown Instagram account - audited with no domain row written }
   /api/webhooks/payment:
     post:
       summary: Payment provider callback

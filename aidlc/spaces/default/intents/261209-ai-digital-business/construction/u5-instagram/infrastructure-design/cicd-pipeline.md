@@ -8,6 +8,6 @@ What U5 contributes:
 3. Webhook route `/api/webhooks/instagram` is covered by signature 401/404-audit/replay/concurrent-duplicate tests with no live calls; owner routes require session + CSRF.
 4. No new paid dependency or secret required for CI: Meta app secret/Instagram tokens are not needed in CI (stubbed); production needs rotated Meta app secret and Instagram tokens configured in server env/U1 secret store before live U5 connectivity.
 5. The unit checkpoint (`npm run typecheck && npm run lint && npm run test:coverage && npm run build`) is the gate for Bolt 5.
-6. Deploy from `main` on merge per team practice; `/api/webhooks/instagram` must be publicly reachable over HTTPS in production; no paid hosting. Vercel Hobby non-commercial consideration remains flagged for v1 before first paid sale.
+6. Deploy from `main` on merge per team practice; `/api/webhooks/instagram` must be publicly reachable over HTTPS in production; production v1 is pinned to Render free web service with a free 10-min keep-alive ping to `/api/health`; Vercel Hobby is previews only (non-commercial terms); no paid hosting. `POST /api/tick` and `/api/instagram/tick` must be reachable by the tick scheduler (tick secret); `export const maxDuration = 60` fits the 50 s tick budget.
 
 Pipeline stages (unchanged): install -> typecheck -> lint -> test:coverage (with U5 tests and stubs) -> build -> e2e (existing, including U5 console states when U8 lands) -> deploy from `main`.

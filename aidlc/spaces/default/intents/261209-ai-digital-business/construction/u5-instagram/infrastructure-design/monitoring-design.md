@@ -18,19 +18,21 @@ Derived from `nfr-design/observability-design.md`, `security-design.md` and `rel
 | failed Publication/DmMessage at attempt 3 | state tables | any | terminal failures need owner attention |
 | insight pull rows/duplicates | structured log `instagram.insights` | chunk > 500 rows or duplicates > accepted | chunk bound breach or dedupeKey issue |
 | `ACCOUNT_ALREADY_BOUND` refusals | structured log / audit | any | account binding conflict; verify U1 connection ownership |
+| U5 queue backlog / tick drain lag | U2 job rows (`instagram_publish`/`instagram_dm`/`instagram_insights`) + tick log | queued > 10 or oldest queued > 5 min after tick (or tick returns without draining) | tick drain unable to clear queue; U5 job runner/route issue |
 
 ## Alerts
 
 | Alert | Condition | Severity | Routes to |
 |---|---|---|---|
-| Instagram publish failure | Failed at attempt 3 or success ratio < 80% over 1 h | High | owner console banner + ops log |
-| Webhook auth/anomaly burst | > 5 401s in 5 min or any 404 unknown account | High (security) | ops alert + audit review |
-| Rate-limit storm | > 10 RATE_LIMITED in 1 h | Medium | ops log; check nextAttemptAt |
-| Connection broken while work pending | connection != Connected with pending Publication/DmMessage for > 15 min | High | owner reconnect banner |
-| Token revoked | any `TOKEN_REVOKED` | High | owner reconnect banner |
-| Terminal publish/DM failure | any Failed at attempt 3 or non-retryable | Medium | owner console + audit |
-| Storage unhappy | DB/StoreUnavailable on U5 write/read | High | shared U2/U9 alerting; C16 readiness |
-| DM window stale send attempts | repeated `WINDOW_EXPIRED` in short window | Low | review DM listing/queue |
+| Instagram publish failure | Failed at attempt 3 or success ratio < 80% over 1 h | High | U8 owner console Project banner + `npm run ops -- status` + U1 audit page; owner daily review |
+| Webhook auth/anomaly burst | > 5 401s in 5 min or any 404 unknown account | High (security) | U1 audit page portfolio-level entries + `npm run ops -- status` + U8 owner banner; owner daily audit review |
+| Rate-limit storm | > 10 RATE_LIMITED in 1 h | Medium | U8 Project banner + `npm run ops -- status`; check nextAttemptAt |
+| Connection broken while work pending | connection != Connected with pending Publication/DmMessage for > 15 min | High | U8 owner reconnect banner + `npm run ops -- status` |
+| Token revoked | any `TOKEN_REVOKED` | High | U8 owner reconnect banner + U1 audit |
+| Terminal publish/DM failure | any Failed at attempt 3 or non-retryable | Medium | U8 owner console + U1 audit |
+| Storage unhappy | DB/StoreUnavailable on U5 write/read | High | `/api/ready` non-200 consumed by free uptime monitor + U2/U9 shared readiness alert + `npm run ops -- status` |
+| U5 queue stuck / tick drain lag | queued > 10 or oldest > 5 min after tick | Medium | `/api/ready` details (generic) + `npm run ops -- status` + U8 owner banner |
+| DM window stale send attempts | repeated `WINDOW_EXPIRED` in short window | Low | review DM listing/queue in U8; `npm run ops -- status` |
 
 ## SLIs / SLOs
 
@@ -38,7 +40,7 @@ Derived from `nfr-design/observability-design.md`, `security-design.md` and `rel
 |---|---|---|
 | Publish request enqueue availability (authorization + intent row) | 99% of owner requests accepted within 60 s visible status | 30-day rolling |
 | Publish idempotency | 0 duplicate platform posts on retry/reconciliation | continuous (every test/deploy) |
-| Webhook acknowledgement latency | p95 <= 500 ms | 7-day rolling on free host |
+| Webhook acknowledgement latency | p95 <= 500 ms warm (Render free service kept warm by 10-min keep-alive ping); cold starts reported separately, not counted in warm SLO | 7-day rolling on free host |
 | Webhook authenticity | 100% of invalid/missing signatures refused 401 with no domain write | continuous |
 | DM window compliance | 0 outbound DMs sent outside Open 24-hour window | continuous |
 | Insight source separation | 0 own-go clicks or account-level readings attributed to a publication without evidence | continuous |
