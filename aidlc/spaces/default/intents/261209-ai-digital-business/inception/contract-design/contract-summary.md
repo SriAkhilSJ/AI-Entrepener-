@@ -345,6 +345,20 @@ interface InstagramClient {
   fetchInsights(projectId: ProjectId, since: string): Promise<InsightRow[]>;
   fetchComments(projectId: ProjectId, since: string): Promise<CommentRow[]>;
   sendDm(projectId: ProjectId, to: string, text: string, auth: Authorization, operationRef: string): Promise<{ messageId: string }>;
+  // Reconciliation reads: only provider-returned fields; no custom metadata is attached to captions or messages.
+  listRecentMedia(projectId: ProjectId, since: string, until: string, after?: string): Promise<RecentMediaPage>;
+  listRecentMessages(projectId: ProjectId, conversationRef: string, since: string, until: string, after?: string): Promise<RecentMessagePage>;
+}
+
+interface RecentMediaPage {
+  items: Array<{ providerMediaId: string; caption: string | null; mediaType: "IMAGE" | "CAROUSEL_ALBUM" | "VIDEO"; mediaProductType?: string | null; permalink: string | null; timestamp: string }>;
+  nextCursor: string | null;
+  complete: boolean;
+}
+interface RecentMessagePage {
+  items: Array<{ providerMessageId: string; conversationRef: string; fromRef: string; toRef: string; text: string | null; createdAt: string }>;
+  nextCursor: string | null;
+  complete: boolean;
 }
 
 // The one type both U4 and U5 hash. Defined in the shared `contracts/v1` module.
@@ -365,7 +379,7 @@ interface PublishInput {
 // DM: sha256("dm:v1:" + JSON.stringify({ to, text })) — the same rule for U4 and U5.
 ```
 
-**Idempotency and reconciliation (blocking issue 5).** The intent row `(projectId, operationRef)` is written **before** the network call. On a retry, timeout or unknown result, the client reconciles before posting again: it reads the account's recent media (or recent messages) within a 10-minute window and matches the operation marker embedded in the caption metadata or message reference. A match marks the attempt complete and returns the existing id; no match after the window allows one controlled retry with the same `operationRef`. A network failure therefore cannot create a duplicate post or message.
+**Idempotency and reconciliation (blocking issue 5).** The intent row `(projectId, operationRef)` and its exact approved version/contentHash are written **before** the network call. Instagram's media/message APIs do not provide an arbitrary idempotency metadata field the caller can attach and later query, and the approved caption, firstComment, media and DM text are hash-bound and must not be altered; therefore the operation marker is a local log/audit correlation id only and is never embedded in provider content. On a timeout, unknown result or retry, the client reconciles before posting/sending again through the explicit C10 reads: `listRecentMedia` reads the account's recent media via the provider API (`GET /{ig-user-id}/media?fields=id,caption,media_type,media_product_type,permalink,timestamp`), and `listRecentMessages` reads the conversation's recent messages via the provider API (`GET /{conversation-ref}/messages?fields=id,created_time,from,to,message`); both paginate at most 50 items per page, are bounded to the 10-minute reconciliation window, use a 30 s timeout, and return `complete` only when the full window was read. A match is exactly one provider item in that window whose provider-returned fields equal the approved text/caption and expected media type/product type or conversation/participant, whose provider id is not already claimed by another Publication/DmMessage. Exactly one unclaimed match marks the attempt complete with the existing provider id/permalink and no resend. A failed or incomplete listing returns `RECONCILIATION_UNAVAILABLE`, leaves the intent in `Reconciling`, and never resends. More than one candidate or a claimed match returns `RECONCILIATION_AMBIGUOUS`, sets `Failed`, and never resends. Only a complete clean listing with no match after the window allows one controlled retry with the same `operationRef` under the unit's fresh-authorization/attempt rules. A network failure therefore cannot blindly duplicate a post or message.
 
 **Failure behaviour:** a rate limit returns `RATE_LIMITED` with `retryAfterSeconds`; the caller schedules, never busy-loops. A revoked token returns `TOKEN_REVOKED` and moves the project to a reconnect state. Timeout: 30 s. Retry: 2 attempts with jitter on 429/5xx only, always through reconciliation.
 
@@ -459,7 +473,7 @@ paths:
 
 **Rules:** the signature is verified over the raw body before parsing. The project is resolved **before any write** from the account reference: an Instagram event's `entry[].id` is the account id, looked up in U1's `InstagramConnection` record, which is unique on `(providerAccountId)` and bound to exactly one project. **One Instagram account serves one project**: connecting an account already bound elsewhere is refused with `ACCOUNT_ALREADY_BOUND`, so `(projectId, "ig", value.id)` is unique by construction. A payment event resolves through the `providerRef` written by C11 on the checkout.
 
-**Dedupe keys.** Instagram: `(projectId, "ig", entry[].changes[].value.id)` — the comment id for `comments`, the message id for `messages`, the mention id for `mentions`; `entry[].id` is the account and `entry[].time` is not unique, so neither is a key. Payment: `(projectId, "pay", event.id)`, and `id` is a required field: a body without it is rejected with 400 and audited rather than processed. A duplicate is acknowledged with `200`, writes nothing and emits no event. A body that fails verification is rejected with `401` and audited. No retry is requested from the provider for a 4xx.
+**Dedupe keys.** Instagram event identity is the deterministic event key `sha256("ig-webhook:v1:" + projectId + ":" + entry[].id + ":" + field + ":" + value.id + ":" + normalized verb/action when present + ":" + entry[].time + ":" + canonicalStringify(value))`, stored as `providerEventId`; it identifies the event delivery/content, not merely the underlying comment/message object, so a replayed identical event is discarded as duplicate while a later legitimate event for the same object (different verb, payload or time) has a different key and is processed. Payment uses `(projectId, "pay", event.id)`, and `id` is a required field: a body without it is rejected with 400 and audited rather than processed. A duplicate is acknowledged with `200`, writes nothing and emits no event. A body that fails verification is rejected with `401` and audited; an unknown Instagram account resolves to no project and is rejected with `404` and audited with no domain row. No retry is requested from the provider for a 4xx.
 
 ### C13 — Learning
 

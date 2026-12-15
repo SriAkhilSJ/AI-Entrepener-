@@ -13,6 +13,7 @@ entities:
       - {name: projectId, type: identifier, required: true}
       - {name: operationRef, type: string, required: true, unique: true, scope: project}
       - {name: reviewItemId, type: identifier, required: true}
+      - {name: version, type: integer, required: true, min: 1}
       - {name: contentHash, type: string, required: true}
       - {name: kind, type: enum, required: true, values: [image, carousel, reel]}
       - {name: payload, type: map, required: true, shape: "C10 PublishInput canonical payload"}
@@ -30,7 +31,8 @@ entities:
     constraints:
       - "operationRef is unique per project and written before any Instagram publish call; every retry/reconciliation uses the same operationRef"
       - "Published requires platformPostId, permalink and publishedAt; Failed requires non-blank failureCode and failureReason; BlockedReconnect requires failureCode TOKEN_REVOKED; RateLimited requires nextAttemptAt and failureCode RATE_LIMITED"
-      - "operationMarker is deterministically derived from projectId and operationRef (sha256('ig-publish-op:v1:' + projectId + ':' + operationRef) truncated to 24 hex chars) and passed with operationRef as provider media metadata; it never alters the approved caption, firstComment or media payload covered by contentHash, and a reconciliation read of recent media within 10 minutes matches it to the exact intent"
+      - "version is the exact approved ContentItem/ReviewItem version; reviewItemId + version + contentHash bind the Publication to one approved content version, and an existing Publication/operationRef is reused only when all three match (a different version creates a new intent and can never reuse or publish under the old Publication)"
+      - "operationMarker is a local deterministic correlation id derived from projectId and operationRef (sha256('ig-publish-op:v1:' + projectId + ':' + operationRef) truncated to 24 hex chars); it is logged/audited only and is never sent in or attached to the caption, firstComment or media payload covered by contentHash. Reconciliation never assumes arbitrary provider metadata: it calls the C10 listRecentMedia operation and matches provider-returned media within the 10-minute window by exact approved caption, expected generated media type/product type, timestamp window and not-yet-claimed provider media id; exactly one unclaimed match records Published, multiple/ambiguous matches or a failed listing never trigger a resend (ambiguous is Failed RECONCILIATION_AMBIGUOUS, unavailable stays Reconciling RECONCILIATION_UNAVAILABLE), and a complete clean listing with no match after the window allows one controlled retry only under BR5.3/BR5.14"
       - "the contentHash is recomputed from the C10 payload via shared contracts/v1 before the first call and every retry; mismatch refuses APPROVAL_STALE and never calls Instagram"
       - "every network call (first attempt, controlled retry, rate-limited retry, owner retry after Failed, and retry after reconnect) consumes its own fresh single-use U4 Authorization via ApprovalGate.authorize + consumeAuthorization for the same Active approval/version/hash; retry is permitted only while attempt < 3"
       - "attempt starts at 1 and increments by one before each controlled retry network call, so attempt is at least 1 and at most 3; RateLimited sets nextAttemptAt = now + retryAfterSeconds, never busy-loops, and re-enters Publishing only after nextAttemptAt passes with a fresh authorization; once attempt 3 fails the publication is Failed with its recorded failureCode and failureReason and no further retry is allowed"
@@ -119,7 +121,7 @@ entities:
       - "an inbound message requires providerMessageId from a signature-verified webhook; unique per project so a replay creates no second message"
       - "an outbound DM is created only from an approved ReviewItem of kind dm_reply and a single-use Authorization action reply bound to the exact project/contentHash/subjectId/version, where subjectId is Conversation.conversationId and the full response hash is dm:v1 via shared contracts/v1"
       - "outbound send requires the conversation state Open (now < windowExpiresAt, 24-hour window), an approved link/listing in the approved response, and a write-before-send operationRef unique per project"
-      - "outbound messages carry operationMarker deterministically derived from projectId and operationRef (sha256('ig-dm-op:v1:' + projectId + ':' + operationRef) truncated to 24 hex chars) and passed with operationRef as the client message reference metadata; it never alters the approved text covered by contentHash, and reconciliation of recent messages within 10 minutes matches it before any retry"
+      - "outbound messages carry operationMarker as a local deterministic correlation id derived from projectId and operationRef (sha256('ig-dm-op:v1:' + projectId + ':' + operationRef) truncated to 24 hex chars); it is logged/audited only and is never sent in or attached to the approved message text covered by contentHash. Reconciliation calls the C10 listRecentMessages operation and matches provider-returned messages within the 10-minute window by exact approved text, conversation/participant, timestamp window and not-yet-claimed provider message id; exactly one unclaimed match records Sent, multiple/ambiguous matches or a failed listing never trigger a resend (ambiguous is Failed RECONCILIATION_AMBIGUOUS, unavailable stays Reconciling RECONCILIATION_UNAVAILABLE), and a complete clean listing with no match after the window allows one controlled retry only under BR5.12/BR5.14"
       - "each outbound network call (first attempt, controlled retry, rate-limited retry, owner retry after Failed, and retry after reconnect) consumes its own fresh single-use U4 Authorization via ApprovalGate.authorize + consumeAuthorization for the same Active approval/version/hash; retry is permitted only while attempt < 3; attempt starts at 1 and increments by one per controlled retry; RateLimited sets nextAttemptAt = now + retryAfterSeconds and re-enters Pending only after nextAttemptAt passes with a fresh authorization"
       - "rate-limit scheduling uses nextAttemptAt; failed attempts record failureCode and failureReason; Sent requires providerMessageId and sentAt; Failed requires non-blank failureCode and failureReason; BlockedReconnect on TOKEN_REVOKED; attempt 3 failure is terminal"
       - "outbound send is idempotent/reconciled like Publication: timeout/unknown reconciles recent messages within 10 minutes by operation marker before one controlled retry using the same operationRef; never sends twice"
@@ -129,14 +131,14 @@ entities:
     attributes:
       - {name: eventId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
-      - {name: providerEventId, type: string, required: true, unique: true, scope: project}
+      - {name: providerEventId, type: string, required: true, unique: true, scope: project, description: "deterministic event key, not a bare provider object id"}
       - {name: field, type: enum, required: true, values: [comments, messages, mentions]}
       - {name: receivedAt, type: timestamp, required: true}
       - {name: processedAt, type: timestamp, required: false}
     constraints:
       - "recorded only after X-Hub-Signature-256 verifies against the Meta app secret; an invalid/missing signature is refused 401 per C12 and audited while no Comment, DmMessage, InsightSnapshot or WebhookEvent row is written"
       - "the project is resolved before any write from entry[].id through U1's InstagramConnection (unique providerAccountId); an account id that resolves to no project is refused 404 and audited with no domain row written"
-      - "providerEventId is unique per project; a replayed webhook returns acknowledged 200 with no duplicate comment/message/insight/WebhookEvent and no event emitted"
+      - "providerEventId is a deterministic event key unique per project: sha256('ig-webhook:v1:' + projectId + ':' + entry[].id + ':' + field + ':' + value.id + ':' + normalized verb/action when present + ':' + entry[].time + ':' + canonicalStringify(value)); it identifies the event delivery/content, not merely the underlying comment/message object, so a replayed identical event returns acknowledged 200 with no duplicate row/event, while a later legitimate event for the same object (different verb, payload or time) has a different key and is accepted"
       - "only Meta-permitted events are accepted; no ad-originated exceptions"
 ```
 

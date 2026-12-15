@@ -7,7 +7,7 @@ Derived from `nfr-requirements/observability-requirements.md`.
 | Event | Fields (ids/codes/counts only) | Never includes |
 |---|---|---|
 | `instagram.publish` (NFR27.1) | projectId, publicationId, operationRef, reviewItemId, kind, state, attempt, durationMs, failureCode, retryAfterSeconds | caption text, media bytes, token, app secret |
-| `instagram.webhook` (NFR27.2) | projectId (when resolved), field, providerEventId (when available), outcome (`accepted|duplicate|bad_signature|unknown_account|unpermitted`), status | raw body, comment text, DM text, authorRef, participantRef |
+| `instagram.webhook` (NFR27.2) | projectId (when resolved), field, providerEventId deterministic event key (when available; not a bare object id), outcome (`accepted|duplicate|bad_signature|unknown_account|unpermitted`), status | raw body, comment text, DM text, authorRef, participantRef |
 | `instagram.insights` (NFR27.3) | projectId, source, level, snapshotsRecorded, duplicatesSkipped, windowStart, windowEnd, durationMs | raw provider response, PII |
 | `instagram.dm` (NFR27.4) | projectId, conversationId, messageId, direction, state, attempt, windowState, failureCode, retryAfterSeconds | message text, participantRef, authorRef |
 
