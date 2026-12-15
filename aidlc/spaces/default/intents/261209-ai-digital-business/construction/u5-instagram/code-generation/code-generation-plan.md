@@ -1,0 +1,179 @@
+# Code Generation Plan — u5-instagram
+
+## Summary
+
+- Builds: the U5 Instagram unit — the only Instagram caller and the owner of `InsightSnapshot`. It connects/reconnects through U1's connection record, publishes approved/hash-bound content idempotently via C10 `InstagramClient`, verifies and dedupes C12 webhooks, stores comments/mentions, pulls native insights without merging click sources, and replies to DMs only inside the 24-hour window from an approved `dm_reply` with a consumed single-use Authorization. Includes the U5 schema/migration, post-call idempotency/reconciliation, bounded retries and state machines, C7 `MetricsPort` facts, owner routes, webhook route and tick drain.
+- Touches: `drizzle/0010_u5_instagram.sql`, `src/foundation/db/u5-schema.ts`, `src/foundation/db/schema.ts`, `src/db/schema.ts`, `src/foundation/instagram/{client,connection,publication,webhook,insights,comments,dm,repo,runtime}.ts`, `src/app/api/instagram/*`, `src/app/api/webhooks/instagram/route.ts`, `src/app/api/instagram/tick/route.ts`, `src/app/api/tick/route.ts` (U5 drain slice), `tests/instagram/`, `tests/api/u5-instagram.test.ts`, `tests/api/u5-webhook.test.ts`, `tests/api/u5-tick.test.ts`, `tests/setup.ts`, `README.md`.
+- Tests: Standard strategy, five to eight tests per component plus integration/route/security/NFR coverage; about 70–90 tests. No live Instagram/Meta/provider call: `InstagramClient` stub seam and test app secret. 80% line coverage floor.
+- **No screens, approvals, sales, charges, rendering or plan changes.** U5 only consumes U4 `ContentItem`/ReviewItem/Approval/Authorization, U1 connection/Vault, U2 job runner/MediaStore/MetricsPort; it never creates a ReviewItem/Approval and never writes another unit's tables. Production v1 is pinned to Render free web service with a free keep-alive ping; no paid service.
+
+## Traceability to stories and criteria
+
+| Story / criterion | Plan steps |
+|---|---|
+| US8.1 AC8.1.1 publish result recorded, failure visible, retry-safe | Steps 4, 7, 8, 10 |
+| US8.1 AC8.1.2 retry idempotent, no duplicate | Steps 4, 7, 10 |
+| US8.1 AC8.1.3 token expiry blocks publishing, banner, reconnect restores | Steps 3, 4, 8, 10 |
+| US8.1 AC8.1.4 insights account/media separate, click sources separate | Steps 6, 7, 10 |
+| US9.1 AC9.1.1 permitted reply uses approved link, respects 24-hour window | Steps 3, 7, 8, 10 |
+| US9.1 AC9.1.2 conversation outcome recorded for learning | Steps 7, 8, 10 |
+| FR6.1–6.5, FR7.8, FR11.2/11.3 | Steps 1–10; rules BR5.1–BR5.14 |
+
+## Step 1 — Data model and database behavior
+
+- [ ] `drizzle/0010_u5_instagram.sql` creates the six U5 tables and exact indexes from `infrastructure-design/infrastructure-specification.md`:
+  - `publication`: `publication_id` uuid PK, `project_id` FK not null, `operation_ref` text not null (unique per project), `review_item_id` uuid not null, `content_hash` text not null, `kind` enum `image|carousel|reel`, `payload` jsonb not null, `operation_marker` text not null, `state` enum `Pending|Publishing|Reconciling|RateLimited|Published|Failed|BlockedReconnect`, `attempt` int not null check 1..3, `platform_post_id` text null, `permalink` text null, `failure_code` text null, `failure_reason` text null, `next_attempt_at` timestamptz null, `created_at`/`updated_at` timestamptz not null, `published_at` timestamptz null. CHECK: Published requires platform_post_id/permalink/published_at; Failed requires non-blank failure_code/failure_reason; BlockedReconnect requires failure_code `TOKEN_REVOKED`; RateLimited requires next_attempt_at and failure_code `RATE_LIMITED`.
+  - `insight_snapshot`: `snapshot_id` uuid PK, `project_id` FK, `level` enum `account|media`, `publication_id` uuid null, `provider_object_id` text null, `source` enum `instagram_native_insight|instagram_story_link_click`, `metrics` jsonb not null, `window_start`/`window_end` timestamptz not null, `fetched_at` timestamptz not null, `dedupe_key` text not null unique. CHECK: account level has publication_id null; media level requires publication_id; metrics values are non-negative integers and only known keys (schema/repo validation).
+  - `comment`: `comment_id` uuid PK, `project_id` FK, `provider_comment_id` text not null (unique per project), `provider_media_id` text null, `publication_id` uuid null, `author_ref` text not null, `text` text not null, `kind` enum `comment|mention`, `posted_at`/`received_at` timestamptz not null, `state` enum `New|Reviewed|Replied|Ignored`.
+  - `conversation`: `conversation_id` uuid PK, `project_id` FK, `participant_ref` text not null (unique per project), `state` enum `Open|WindowExpired|Closed`, `last_inbound_at`/`window_expires_at` timestamptz not null, `qualified` boolean not null default false, `outcome` enum `None|Qualified|NotQualified|LinkShared|Purchased|Declined` not null default None, `outcome_note` text null, `created_at`/`updated_at` timestamptz not null. CHECK: `window_expires_at = last_inbound_at + interval '24 hours'`.
+  - `dm_message`: `message_id` uuid PK, `project_id` FK, `conversation_id` uuid FK not null, `direction` enum `inbound|outbound`, `provider_message_id` text not null (unique per project), `text` text not null, `operation_ref` text null (unique per project), `operation_marker` text null, `review_item_id` uuid null, `content_hash` text null, `state` enum `Received|Pending|Reconciling|RateLimited|Sent|Failed|BlockedReconnect`, `attempt` int null check 1..3, `failure_code` text null, `failure_reason` text null, `next_attempt_at` timestamptz null, `created_at` timestamptz not null, `sent_at` timestamptz null. CHECK: inbound requires provider_message_id and `State Received`; outbound Pending requires operation_ref/operation_marker/attempt 1; Sent requires provider_message_id and sent_at; Failed requires non-blank failure_code/failure_reason; BlockedReconnect requires `TOKEN_REVOKED`; RateLimited requires next_attempt_at and `RATE_LIMITED`.
+  - `webhook_event`: `event_id` uuid PK, `project_id` FK not null, `provider_event_id` text not null (unique per project), `field` enum `comments|messages|mentions`, `received_at` timestamptz not null, `processed_at` timestamptz null.
+  - Indexes exactly: `publication(project_id, state, updated_at desc)`, unique `publication(project_id, operation_ref)`, `publication(project_id, review_item_id, content_hash)`, `insight_snapshot(project_id, level, fetched_at desc)`, unique `insight_snapshot(dedupe_key)`, `comment(project_id, received_at desc)`, unique `comment(project_id, provider_comment_id)`, unique `conversation(project_id, participant_ref)`, unique `dm_message(project_id, provider_message_id)`, unique `dm_message(project_id, operation_ref)`, `dm_message(project_id, conversation_id, created_at desc)`, `dm_message(project_id, state, updated_at desc)`, unique `webhook_event(project_id, provider_event_id)`.
+- [ ] `src/foundation/db/u5-schema.ts` Drizzle definitions matching the migration; wire into `src/foundation/db/schema.ts` and `src/db/schema.ts`; `tests/setup.ts` `clearInstagramTables(db)` truncates the six tables in FK-safe order and is called by `freshDb`; `tests/instagram/helpers.ts` seeds owner/2 projects, connection, approved U4 review item/approval/authorization, and stub client.
+- [ ] Source elements: every field above is asked for by `functional-design/entities.md` and BR5.1–BR5.14; indexes/keys by `nfr-design/performance-design.md` and `infrastructure-design/infrastructure-specification.md`.
+
+## Step 2 — Test runner readiness
+
+- [ ] Verify Vitest/PGlite runner and record the exact command: `npx vitest run tests/instagram tests/api/u5-instagram.test.ts tests/api/u5-webhook.test.ts tests/api/u5-tick.test.ts`.
+
+## Step 3 — Data model tests
+
+- [ ] `tests/instagram/schema.test.ts`: all six tables/columns/enums/checks/indexes/unique keys; state-specific constraints; conversation 24h CHECK; insight level/publication rule; U5 tables absent from other units' names; clear helper leaves no rows.
+- [ ] `tests/instagram/repo.test.ts` (repository layer starts here; Step 4/5): project-scoped reads/writes; another project's row NotFound; unique operationRef/dedupe/provider ids enforced.
+
+## Step 4 — Repository and connection guard
+
+- [ ] `src/foundation/instagram/repo.ts`: project-scoped repository for Publication, InsightSnapshot, Comment, Conversation, DmMessage, WebhookEvent; `scope(projectId)` on every function; keyset pagination max 50; safe metadata only; audit append in same transaction.
+- [ ] `src/foundation/instagram/connection.ts`: reads U1 `InstagramConnection` via repository; `Connected` required for calls; token through `Secret.get(projectId, "instagram_token")` only inside adapter; connect/reconnect refuses `ACCOUNT_ALREADY_BOUND` (uniqueness via U1 providerAccountId); exposes banner state (`Disconnected|Connected|Revoked|Error`), no token.
+- [ ] `tests/instagram/connection.test.ts`: connected required; disconnected/revoked/error refuse publish/DM/insight; reconnect returns Connected; ACCOUNT_ALREADY_BOUND; no token in result/log; another project connection NotFound.
+
+## Step 5 — Repository and connection tests
+
+- [ ] `tests/instagram/repo.test.ts` extended: keyset pagination/ordering; unique constraints; no cross-project leaks; WebhookEvent dedupe lookup.
+
+## Step 6 — Business logic: client, publication, webhook, insights, comments, DM
+
+- [ ] `src/foundation/instagram/client.ts`: C10 `InstagramClient` interface and production adapter over built-in fetch with 30 s `AbortController`; operations `publish(projectId, content, auth, operationRef)`, `fetchInsights(projectId, since)`, `fetchComments(projectId, since)`, `sendDm(projectId, to, text, auth, operationRef)`; typed failures `RATE_LIMITED` with retryAfterSeconds, `TOKEN_REVOKED`, timeout/5xx; no logging of payload/token; deterministic `operationMarker` helpers.
+- [ ] `src/foundation/instagram/publication.ts`: `startPublication` loads U4 ReviewItem/current ContentItem, verifies version/hash, recomputes C10 hash via `contracts/v1` (`single_image -> image`), requests Authorization via U4 `approvalGate.authorize` (action publish, subjectId ContentItem), inserts Pending Publication with operationRef/marker/attempt 1, enqueues U2 `instagram_publish`; `runNextPublishJob` claims job, consumes fresh single-use Authorization via `consumeAuthorization` on Pending->Publishing/retry call edge, calls client, records Published or Reconciling/RateLimited/Failed/BlockedReconnect; reconcile by marker within 10 min; attempts max 3; rate limit nextAttemptAt; fresh authorization per retry; no duplicate; audit/log.
+- [ ] `src/foundation/instagram/webhook.ts`: raw-body HMAC-SHA256 verification with app secret and timingSafeEqual; project resolution by `entry[].id` via U1 InstagramConnection unique providerAccountId; portfolio-level audit on 401 signature failure and 404 unknown account (projectId null, actor system, action `instagram.webhook_refused`, subjectKind `webhook_security`, safe subjectId/details); dedupe insert with `ON CONFLICT DO NOTHING` -> duplicate 200; atomic WebhookEvent + Comment/DmMessage/Insight; permitted fields only; comment state New, plain text; no auto-reply.
+- [ ] `src/foundation/instagram/insights.ts`: fetch/persist chunked <=500 rows per transaction; `dedupeKey` exact formula from reliability design; level/source rules; missing metric absent; C7 `MetricsPort.recordFact` per metric with exact factId/payload; job `instagram_insights`; owner pull enqueues job and returns accepted (no network in request path).
+- [ ] `src/foundation/instagram/dm.ts`: inbound upsert conversation/window/24h/reopen; send requires approved `dm_reply` and Authorization action reply subjectId conversationId, DM hash literal `{to,text}` order, Open window; Pending intent with operationRef/marker/attempt 1; job `instagram_dm`; client call, reconcile by marker, Sent/Failed/RateLimited/BlockedReconnect; retry fresh authorization + attempt increment only on call edge; crash/lease recovery reconciliation; outcome facts; no free-text/log PII.
+- [ ] `tests/instagram/client.test.ts`: stub/contract shape, timeout abort, rate limit/TOKEN_REVOKED mapping, no live call.
+- [ ] `tests/instagram/publication.test.ts`: hash mismatch APPROVAL_STALE; no auth/expired/reused/paused refuse; queue job; success records Published; idempotent replay/reconcile no duplicate; rate limit schedules; attempt cap; fresh auth per retry; marker metadata never alters caption/hash; cross-project isolation.
+- [ ] `tests/instagram/webhook.test.ts`: signature 401 audit no rows; unknown account 404 audit no rows; duplicate concurrent insert yields 200/no duplicate; comment/mention ingestion unique; message ingestion; malformed/permitted-field rules.
+- [ ] `tests/instagram/insights.test.ts`: native/story separation; account vs media; dedupeKey idempotent repeated pull; chunk <=500; missing-value absent; C7 fact shape/idempotency; own /go not written by U5.
+- [ ] `tests/instagram/dm.test.ts`: 24h window; reopen expired/closed; approved reply only; DM hash literal order; authorization subjectId conversationId; duplicate inbound/outbound; reconcile/fresh auth/attempt cap; outcome facts no PII; cross-project.
+
+## Step 7 — Business logic tests
+
+- [ ] Run and pass Step 6 tests; `npm run typecheck` and `npx eslint` clean on new/modified files.
+
+## Step 8 — API/endpoint layer
+
+- [ ] `src/foundation/instagram/runtime.ts`: dependency seam (client, clock, job runner, MetricsPort, logger) with test configure/reset.
+- [ ] `src/app/api/instagram/route.ts` (or split `publications`/`dm`/`insights`): owner `guard(request,{write:true})` + project ownership + strict Zod; POST publish/retry/DM send/close conversation/insight pull; GET publications/DM/comments/connection banner; another owner/project 404; no session 401; unknown fields 400; no token/text in response beyond owner-visible approved content.
+- [ ] `src/app/api/webhooks/instagram/route.ts`: C12 signature, 401/404/200/duplicate, no auth cookie, no domain write on refusal, raw body only.
+- [ ] `src/app/api/instagram/tick/route.ts`: tick-token guarded drain of U5 jobs with budget (10 jobs/15 s claim cutoff, 30 s in-flight cap); `src/app/api/tick/route.ts` gains U5 reserved slice before U4 drain as designed; test tick token and batch bound.
+- [ ] `tests/api/u5-instagram.test.ts`: no session/CSRF/unknown fields; publish -> job -> Published; DM -> job -> Sent; insight pull enqueues job; retry/close; cross-project/owner isolation; no secret/PII in response.
+- [ ] `tests/api/u5-webhook.test.ts`: 401 invalid signature; 404 unknown account; duplicate 200; accepted comment/message path; no cookie needed.
+- [ ] `tests/api/u5-tick.test.ts`: tick token required; drains U5 jobs at most bound; U5 slice runs before U4 drain; error path leaves jobs queued for next tick.
+
+## Step 9 — API/endpoint tests
+
+- [ ] Run and pass Step 8 tests; typecheck/eslint clean.
+
+## Step 10 — NFR verification
+
+- [ ] `tests/instagram/nfr-verification.test.ts`: NFR23 timing with stubs; NFR24 volume/pagination/10,000 insight/chunk 500; NFR25 security (tenancy, HMAC timing-safe/401/404, authorization tuple, no secret/PII, DM window/approved link, module-graph only Instagram caller); NFR26 idempotency/retry/attempt/reconnect/webhook atomic/dedupe/insight separation/DM reopen/crash recovery; NFR27 log-shape/C7 fact/refusal/audit; NFR28 stub seam/no live call/free-tier structural checks; C10 hash cross-unit vector; C7 contract-shape test.
+
+## Step 11 — Configuration, docs, traceability, source manifest
+
+- [ ] Add U5 migration to CI/deploy; no new paid dependency; README U5 section; `code-summary.md`; `source-manifest.json` listing every application-source path created/modified/deleted; `traceability.json` with `--write-upstream`, every AC8.1.1–AC9.1.2 mapped to source/test.
+- [ ] Confirm `npm run typecheck && npm run lint && npm run test:coverage && npm run build` when unit checkpoint runs; not run here (Build and Test/checkpoint owns it).
+
+## Deliberately left out
+
+U8 screens (connection banner, Approvals, Content studio, DM view); U4 content generation/rendering/approval; U6 sale/checkout/refund/privacy; U7 learning analysis; U9 CI/deploy/observability packaging. U5 never approves, sells, charges or renders; it is the only Instagram caller and owns InsightSnapshot.
+
+## Assumptions
+
+- None. Every table/field/index and state is named by `functional-design/entities.md`, `rules.md`, `nfr-design/*` or `infrastructure-design/infrastructure-specification.md`; no extra schema element is introduced.
+
+## Definition of done
+
+- [ ] `npx vitest run tests/instagram tests/api/u5-instagram.test.ts tests/api/u5-webhook.test.ts tests/api/u5-tick.test.ts` green on PGlite
+- [ ] `npm run typecheck` and `npx eslint` clean on new/modified files
+- [ ] C10 publish hash recomputed via shared `contracts/v1` with `single_image -> image`; DM hash literal `{to,text}` to-then-text order; mismatch `APPROVAL_STALE`
+- [ ] every publish/sendDm call consumes a fresh single-use Authorization via U4 `approvalGate` `authorize`/`consumeAuthorization`; retries never bypass; attempt max 3; no duplicate post/message
+- [ ] webhook 401/404 audited with no domain row; duplicate atomic 200; project resolution before write
+- [ ] InsightSnapshot source/level separation, dedupeKey, C7 facts; U7 never reads table directly
+- [ ] DM only Open 24h window, approved reply/link; outcome recorded; no PII in logs/facts
+- [ ] project isolation on every read/write; no token/PII in logs/errors/audit/response
+- [ ] no live Instagram/Meta call in tests; stubs only; 80% coverage floor preserved
+
+## Testing Contract
+
+```json
+{
+  "version": 1,
+  "methodology": "test-after",
+  "source": "team",
+  "ordering": "Implement each part, then write and run its tests for the important paths before the change is merged.",
+  "scope": "mvp",
+  "test_strategy": "standard",
+  "project_type": "brownfield",
+  "applicable_notes": [
+    {
+      "layer": "org",
+      "text": "We treat tests as a first-class deliverable in every Bolt. The specific\nmethodology (TDD, BDD, ATDD, or classic test-after) is affirmed at\npractices-discovery and recorded in `team.md` under this heading with explicit\n`Methodology` and `Ordering` fields; Code Generation resolves those fields\nindependently from coverage, tooling, and scope notes.\n\nWhen no posture has been affirmed, our default per scope is:\n- **Methodology**: test-after\n- **Ordering**: implement each applicable testable layer, then write and run\n  that layer's tests.\n- `mvp`, `enterprise`, `feature`, `infra` add an 80% line-coverage\n  floor and CI execution before merge.\n- `bugfix`, `security-patch` add a targeted regression for the specific\n  bug/vulnerability and require the existing suite to remain green.\n- `express` uses the Minimal strategy: requirement-driven unit tests (one per\n  requirement, with a happy-path floor per component); existing tests remain\n  green.\n- `poc`, `refactor`, `workshop`, `classic` add no extra new-test floor and require the\n  existing suite to remain green.\n\nThe active `Test Strategy` still applies in every scope and determines test\nvolume/types. Scope floors are additive; they never reduce or replace the\nselected strategy.\n\nBuild and Test verifies defined coverage floors and affirmed quality targets;\nthey may not be weakened to make a step pass.\n\nAffirm a stricter posture in `team.md` if the team commits to one."
+    },
+    {
+      "layer": "team",
+      "text": "- **Methodology**: test-after\n- **Ordering**: Implement each part, then write and run its tests for the important paths before the change is merged.\n- Priority: the approval boundary, the publish step and the money path. Decorative screens do not need tests in version one.\n- Existing tests must stay green when a change lands.\n- Live external calls are never made in tests: the model, Instagram and payment clients all have a stub seam."
+    }
+  ],
+  "obligations": {
+    "strategy": "standard",
+    "strategy_volume": [
+      "Five to eight tests per component.",
+      "Unit tests plus integration tests for key boundaries.",
+      "Add E2E, performance, or security tests when requirements demand them."
+    ],
+    "scope_floor": [
+      "Meet an 80% line-coverage floor.",
+      "Run the selected tests in CI before merge."
+    ],
+    "combination_rule": "Apply every selected-strategy obligation and every scope-floor obligation; neither replaces the other, and a targeted scope regression may add the narrowest necessary test type beyond the strategy default."
+  },
+  "plan_profile": {
+    "methodology": "test-after",
+    "runner_step": "Verify the existing test runner/configuration and record the exact unit-scoped command.",
+    "runner_ready_before_first_test": true,
+    "testable_layers": [
+      "Data model / database behavior",
+      "Repository / data access",
+      "Business logic",
+      "API / endpoint",
+      "Frontend behavior"
+    ],
+    "steps": [
+      "Project structure and production configuration skeleton.",
+      "Verify the existing test runner/configuration and record the exact unit-scoped command.",
+      "Data model / database behavior - implement.",
+      "Data model / database behavior - write and run its tests after implementation.",
+      "Repository / data access - implement.",
+      "Repository / data access - write and run its tests after implementation.",
+      "Business logic - implement.",
+      "Business logic - write and run its tests after implementation.",
+      "API / endpoint - implement.",
+      "API / endpoint - write and run its tests after implementation.",
+      "Frontend behavior - implement.",
+      "Frontend behavior - write and run its tests after implementation.",
+      "Environment/build configuration.",
+      "Documentation and traceability."
+    ]
+  },
+  "input_sha256": "sha256:c3562b9501a0ec83d0f01f726c8042b49ee27c47d4334c88fa02ea1be028b99d",
+  "contract_sha256": "sha256:419b2b9517eb0590962e075ba7f5ff5dc70de099f4c34f5615d4724d84efb709"
+}
+```
