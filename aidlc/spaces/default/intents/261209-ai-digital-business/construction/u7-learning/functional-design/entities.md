@@ -37,7 +37,7 @@ entities:
       - "project-scoped; readMetrics never returns another project's rollup"
 
   - name: PlaybookEntry
-    description: A pattern with evidence and confidence for a project; retired patterns are kept forever with their evidence.
+    description: A pattern with evidence and confidence for a project; retired patterns are kept forever with their evidence. The `evidence` array is a logical read model assembled from immutable rows in the append-only `learning_playbook_evidence` child table (one row per evidence item; PlaybookEntry rows stay bounded with no inline unbounded array).
     attributes:
       - {name: entryId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
@@ -45,14 +45,14 @@ entities:
       - {name: kind, type: enum, required: true, values: [weak_gate, hook, format, angle, offer, cta]}
       - {name: gate, type: enum, required: false, values: [reach, engagement, clicks, sales]}
       - {name: pattern, type: string, required: true}
-      - {name: evidence, type: array, required: true, shape: "[{analysisId?, experimentId?, planChangeId?, decisionId?, observed, expected, outcome?, recordedAt}]"}
+      - {name: evidence, type: array, required: true, logical: true, persisted_as: "learning_playbook_evidence rows assembled on read", shape: "[{evidenceId, analysisId?, experimentId?, planChangeId?, decisionId?, observed, expected, outcome?, recordedAt}]"}
       - {name: confidence, type: enum, required: true, values: [low, medium, high]}
       - {name: state, type: enum, required: true, values: [Active, Retired]}
       - {name: retiredAt, type: timestamp, required: false}
       - {name: createdAt, type: timestamp, required: true}
       - {name: updatedAt, type: timestamp, required: true}
     constraints:
-      - "unique (projectId, patternKey); evidence is append-only (new evidence appended, existing evidence never removed/edited)"
+      - "unique (projectId, patternKey); evidence is append-only and persisted as immutable rows in learning_playbook_evidence (unique evidenceId, index (projectId, playbookEntryId, recordedAt), insert-only in the same transaction as the confidence update; existing rows never removed/edited and all rows retained forever); PlaybookEntry row is bounded and holds no inline evidence array"
       - "state Retired requires retiredAt and can never return to Active; retirement keeps the entry and every evidence item forever (no delete operation exists)"
       - "confidence is one deterministic function over the full evidence array: S = count of outcomes improved/Succeeded, N = count of outcomes worse/Failed, net = S - N; high when net >= 2, medium when net === 1, low when net <= 0; neutral/Inconclusive outcomes do not affect net; evidence is only appended so a negative outcome increases N and deterministically lowers confidence without erasing any evidence"
       - "no customer PII, secrets or raw facts in pattern/evidence; project-scoped"
