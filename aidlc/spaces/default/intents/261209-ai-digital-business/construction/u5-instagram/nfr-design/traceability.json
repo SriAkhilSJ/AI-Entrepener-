@@ -32,7 +32,7 @@
     {"id": "NFR26.1", "status": "OK", "target": "reliability-design.md"},
     {"id": "NFR26.2", "status": "OK", "target": "reliability-design.md"},
     {"id": "NFR26.3", "status": "OK", "target": "reliability-design.md"},
-    {"id": "NFR26.4", "status": "OK", "target": "reliability-design.md"},
+    {"id": "NFR26.4", "status": "OK", "target": "reliability-design.md, observability-design.md"},
     {"id": "NFR26.5", "status": "OK", "target": "reliability-design.md"},
     {"id": "NFR26.6", "status": "OK", "target": "reliability-design.md"},
     {"id": "NFR26.7", "status": "OK", "target": "reliability-design.md"},
@@ -48,7 +48,7 @@
     {"id": "NFR28.4", "status": "OK", "target": "security-design.md"},
     {"id": "NFR28.5", "status": "OK", "target": "logical-components.md"},
     {"id": "NFR28.6", "status": "OK", "target": "logical-components.md"},
-    {"id": "NFR28.7", "status": "OK", "target": "performance-design.md"}
+    {"id": "NFR28.7", "status": "OK", "target": "performance-design.md, logical-components.md"}
   ],
   "reverse": []
 }

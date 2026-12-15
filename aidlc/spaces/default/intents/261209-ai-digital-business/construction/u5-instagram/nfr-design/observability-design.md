@@ -13,7 +13,12 @@ Derived from `nfr-requirements/observability-requirements.md`.
 
 ## MetricsPort facts (C7)
 
-Each newly recorded InsightSnapshot emits C7 facts `{ factId, projectId, kind, occurredAt, payload }`: `factId = sha256("fact:ig-insight:v1:" + dedupeKey + ":" + metricKey)` for idempotency; `kind` mapped (`reach -> reach`, `impressions -> impression`, `comments -> comment`, other native metrics -> `impression`); `occurredAt = windowEnd`; payload carries snapshotId, level, source, metricKey, value, windowStart, windowEnd, publicationId/providerObjectId when present. DM facts use kind `dm`, deterministic factId from messageId/conversation outcome, occurredAt = sentAt. A contract-shape test pins the C7 fields and replay idempotency.
+Each newly recorded InsightSnapshot emits C7 facts `{ factId, projectId, kind, occurredAt, payload }`: `factId = sha256("fact:ig-insight:v1:" + dedupeKey + ":" + metricKey)` for idempotency; `kind` mapped (`reach -> reach`, `impressions -> impression`, `comments -> comment`, other native metrics -> `impression`); `occurredAt = windowEnd`; payload carries snapshotId, level, source, metricKey, value, windowStart, windowEnd, publicationId/providerObjectId when present.
+
+DM facts also use C7 `MetricsPort.recordFact` with kind `dm`:
+- **Message fact:** `factId = sha256("fact:ig-dm-msg:v1:" + messageId)`, `occurredAt = sentAt` (outbound sent) or `createdAt` (inbound received), payload exactly `{ messageId, conversationId, direction, state }`.
+- **Conversation outcome fact:** `factId = sha256("fact:ig-dm-outcome:v1:" + conversationId + ":" + outcome)`, `occurredAt = updatedAt`, payload exactly `{ conversationId, qualified, outcome }`.
+- **Excluded data:** free-text `outcomeNote`, message text, participantRef, authorRef and any customer data are never included in a C7 fact payload. A contract-shape test pins the C7 fields and replay idempotency for both insight and DM facts.
 
 ## Audit and refusal visibility (NFR27.5)
 
