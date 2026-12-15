@@ -14,6 +14,15 @@ import { GET as opsGet } from '../../src/app/api/commerce/ops/route';
 import { GET as policiesGet, POST as policiesPost } from '../../src/app/api/commerce/privacy/policies/route';
 import { GET as requestsGet, POST as requestsPost } from '../../src/app/api/commerce/privacy/requests/route';
 import { GET as dealsGet, POST as dealsPost } from '../../src/app/api/commerce/content-deals/route';
+import {
+  GET as affiliateLinksGet,
+  POST as affiliateLinksPost,
+} from '../../src/app/api/commerce/affiliate-links/route';
+import {
+  GET as commissionsGet,
+  POST as commissionsPost,
+} from '../../src/app/api/commerce/commissions/route';
+import { GET as salesGet } from '../../src/app/api/commerce/sales/route';
 import { SESSION_COOKIE, sealCookieValue } from '../../src/foundation/auth/session';
 import { sessionStore } from '../../src/foundation/session/store';
 import { configureCommerceRuntime, resetCommerceRuntime } from '../../src/foundation/commerce/runtime';
@@ -30,6 +39,7 @@ import {
   PROJECT_OTHER,
   captureLogger,
   captureMetrics,
+  createApprovedListing,
   makeFakeMediaStore,
   makeFakePaymentClient,
   mintRefundAuthorization,
@@ -102,6 +112,153 @@ function request(
 }
 
 describe('owner /api/commerce routes', () => {
+  it('covers query/detail/optional-field and refusal branches across owner commerce routes', async () => {
+    const approved = await createApprovedListing(db, fx, { projectId: PROJECT_A });
+    const listingDetail = await listingsGet(
+      request(`/api/commerce/listings?projectId=${PROJECT_A}&listingId=${approved.listingId}`),
+    );
+    expect(listingDetail.status).toBe(200);
+    const listingList = await listingsGet(
+      request(`/api/commerce/listings?projectId=${PROJECT_A}&limit=1`),
+    );
+    expect(listingList.status).toBe(200);
+    const edited = await listingsPost(
+      request('/api/commerce/listings', {
+        method: 'POST',
+        body: {
+          action: 'edit',
+          projectId: PROJECT_A,
+          listingId: approved.listingId,
+          title: 'Edited Kit',
+          priceMinor: 12_300,
+          currency: 'INR',
+          whatBuyerReceives: 'Edited PDF',
+          fileMediaId: null,
+          checkoutPath: `/buy/${approved.listingId}`,
+        },
+      }),
+    );
+    expect(edited.status).toBe(200);
+    const submitted = await listingsPost(
+      request('/api/commerce/listings', {
+        method: 'POST',
+        body: { action: 'submit', projectId: PROJECT_A, listingId: approved.listingId },
+      }),
+    );
+    expect(submitted.status).toBe(200);
+    const missingListing = await listingsPost(
+      request('/api/commerce/listings', {
+        method: 'POST',
+        body: {
+          action: 'submit',
+          projectId: PROJECT_A,
+          listingId: '11111111-1111-4111-8111-111111111111',
+        },
+      }),
+    );
+    expect(missingListing.status).toBe(404);
+    const badListingBody = await listingsPost(
+      request('/api/commerce/listings', { method: 'POST', body: { action: 'bogus' } }),
+    );
+    expect(badListingBody.status).toBe(400);
+
+    const dealCreated = await dealsPost(
+      request('/api/commerce/content-deals', {
+        method: 'POST',
+        body: {
+          action: 'create',
+          projectId: PROJECT_A,
+          offerId: fx.contentDealOfferA,
+          clientRef: 'client-1',
+          title: 'Sponsored post',
+          deliverables: [{ name: 'Draft' }],
+          amountMinor: 10_000,
+        },
+      }),
+    );
+    expect(dealCreated.status).toBe(201);
+    const dealId = ((await dealCreated.json()) as { deal: { dealId: string } }).deal.dealId;
+    const dealDetail = await dealsGet(
+      request(`/api/commerce/content-deals?projectId=${PROJECT_A}&dealId=${dealId}`),
+    );
+    expect(dealDetail.status).toBe(200);
+    const dealList = await dealsGet(
+      request(`/api/commerce/content-deals?projectId=${PROJECT_A}&limit=1`),
+    );
+    expect(dealList.status).toBe(200);
+    const badDeal = await dealsPost(
+      request('/api/commerce/content-deals', { method: 'POST', body: { action: 'create' } }),
+    );
+    expect(badDeal.status).toBe(400);
+
+    const policiesList = await policiesGet(
+      request(`/api/commerce/privacy/policies?projectId=${PROJECT_A}&limit=1`),
+    );
+    expect(policiesList.status).toBe(200);
+    const badPolicy = await policiesPost(
+      request('/api/commerce/privacy/policies', {
+        method: 'POST',
+        body: { projectId: PROJECT_A },
+      }),
+    );
+    expect(badPolicy.status).toBe(400);
+
+    const refundsFiltered = await refundsGet(
+      request(`/api/commerce/refunds?projectId=${PROJECT_A}&state=Succeeded&limit=1`),
+    );
+    expect(refundsFiltered.status).toBe(200);
+    const refundsInvalidState = await refundsGet(
+      request(`/api/commerce/refunds?projectId=${PROJECT_A}&state=Bogus`),
+    );
+    expect(refundsInvalidState.status).toBe(200);
+
+    const requestsList = await requestsGet(
+      request(`/api/commerce/privacy/requests?projectId=${PROJECT_A}&limit=1`),
+    );
+    expect(requestsList.status).toBe(200);
+
+    const affCreated = await affiliateLinksPost(
+      request('/api/commerce/affiliate-links', {
+        method: 'POST',
+        body: {
+          projectId: PROJECT_A,
+          offerId: fx.affiliateOfferA,
+          targetUrl: 'https://merchant.example.org/deal',
+          program: 'partner',
+        },
+      }),
+    );
+    expect(affCreated.status).toBe(201);
+    const affList = await affiliateLinksGet(
+      request(`/api/commerce/affiliate-links?projectId=${PROJECT_A}&limit=1`),
+    );
+    expect(affList.status).toBe(200);
+    const badAff = await affiliateLinksPost(
+      request('/api/commerce/affiliate-links', {
+        method: 'POST',
+        body: { projectId: PROJECT_A },
+      }),
+    );
+    expect(badAff.status).toBe(400);
+
+    const commList = await commissionsGet(
+      request(`/api/commerce/commissions?projectId=${PROJECT_A}&limit=1`),
+    );
+    expect(commList.status).toBe(200);
+    const badComm = await commissionsPost(
+      request('/api/commerce/commissions', {
+        method: 'POST',
+        body: { projectId: PROJECT_A, offerId: fx.affiliateOfferA, source: 'owner_csv' },
+      }),
+    );
+    expect(badComm.status).toBe(400);
+
+    const salesList = await salesGet(request(`/api/commerce/sales?projectId=${PROJECT_A}&limit=1`));
+    expect(salesList.status).toBe(200);
+    const salesForeign = await salesGet(request(`/api/commerce/sales?projectId=${PROJECT_OTHER}`));
+    expect(salesForeign.status).toBe(404);
+  });
+
   it('requires owner session and same-origin writes, rejects unknown fields and refuses foreign projects with 404', async () => {
     const noSession = await offersGet(
       request(`/api/commerce/offers?projectId=${PROJECT_A}`, { withCookie: false }),
