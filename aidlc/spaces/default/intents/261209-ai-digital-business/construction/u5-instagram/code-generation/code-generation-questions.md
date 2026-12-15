@@ -16,7 +16,7 @@ Approve the code plan for u5-instagram?
 Full plan: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
 Test instructions: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/unit-test-instructions.md
 
-[Approval Fingerprint]: sha256:v3:4fb3bc22bd15c16fe520bb2011a69470394f8f7c89e1c5c7ded810c0d379c7c4
+[Approval Fingerprint]: sha256:v3:3c5d03895723611c56511d8068a7caac0aba17c1607c93b7c733db208efa07d0
 [Planned Source]: a8ad3c7bfc2e0daf442c8bdeff715f4f78cf4478de631bc9279702773b7d4d5d
 
 - A. Approve Plan
