@@ -1,0 +1,21 @@
+{
+  "stage": "code-generation",
+  "unit": "u5-instagram",
+  "version": 1,
+  "writes": [
+    { "path": "drizzle/0010_u5_instagram.sql" },
+    { "path": "src/foundation/db/u5-schema.ts" },
+    { "path": "src/foundation/db/schema.ts" },
+    { "path": "src/db/schema.ts" },
+    { "path": "src/foundation/instagram/" },
+    { "path": "src/app/api/instagram/" },
+    { "path": "src/app/api/webhooks/instagram/" },
+    { "path": "src/app/api/tick/route.ts" },
+    { "path": "tests/setup.ts" },
+    { "path": "tests/instagram/" },
+    { "path": "tests/api/u5-instagram.test.ts" },
+    { "path": "tests/api/u5-webhook.test.ts" },
+    { "path": "tests/api/u5-tick.test.ts" },
+    { "path": "README.md" }
+  ]
+}

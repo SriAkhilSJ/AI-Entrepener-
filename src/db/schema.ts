@@ -75,6 +75,7 @@ import {
   reviewStateValue,
   u4Schema,
 } from '../foundation/db/u4-schema';
+import { u5Schema } from '../foundation/db/u5-schema';
 
 export const queueKind = pgEnum('queue_kind', ['post', 'reply', 'listing', 'link', 'plan_change']);
 
@@ -959,6 +960,7 @@ export const schema = {
   ...u2Schema,
   ...u3Schema,
   ...u4Schema,
+  ...u5Schema,
 };
 
 export {

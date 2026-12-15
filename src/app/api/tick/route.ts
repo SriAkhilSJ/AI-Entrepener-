@@ -15,6 +15,7 @@ import { ensureShopRegistered } from '@/foundation/shop/registration';
 import { ensureVoiceRegistered } from '@/foundation/voice/registration';
 import { runNextContentRenderJob } from '@/foundation/content/renderService';
 import { resolveContentDeps } from '@/foundation/content/runtime';
+import { drainInstagramJobs } from '@/foundation/instagram/tick';
 import { assertTokenEncryptionKey } from '@/shared/env';
 import { logger } from '@/shared/logger';
 
@@ -60,6 +61,19 @@ export async function POST(request: Request): Promise<Response> {
     } catch (error) {
       logger.error('tick.crashed', { error });
     }
+    // u5-instagram's reserved slice runs first: claim at most 10 U5 jobs or stop
+    // claiming at 15 s, so U4 renders cannot starve U5 and vice versa.
+    let instagramJobs = 0;
+    try {
+      const drained = await drainInstagramJobs(db, {
+        maxJobs: 10,
+        maxDurationMs: 15_000,
+        now: () => new Date(),
+      });
+      instagramJobs = drained.jobsRun;
+    } catch (error) {
+      logger.error('tick.instagram_worker_failed', { error, instagramJobs });
+    }
     // u4-content's async render worker is independent of the clock: it drains
     // queued content_render jobs even when a clock handler failed or tick
     // returned an error, and records the count alongside any tick error.
@@ -81,6 +95,7 @@ export async function POST(request: Request): Promise<Response> {
           ok: false,
           error: { code: 'ENGINE_ERROR', message: 'The clock could not run.', retryable: true },
           contentRenderJobs,
+          instagramJobs,
         },
         500,
       );
@@ -90,13 +105,14 @@ export async function POST(request: Request): Promise<Response> {
         code: result.error.code,
         message: result.error.message,
         contentRenderJobs,
+        instagramJobs,
       });
       return jsonResponse(
-        { ok: false, error: result.error, contentRenderJobs },
+        { ok: false, error: result.error, contentRenderJobs, instagramJobs },
         result.error.retryable ? 503 : 500,
       );
     }
-    return jsonResponse({ ok: true, ...result.value, contentRenderJobs });
+    return jsonResponse({ ok: true, ...result.value, contentRenderJobs, instagramJobs });
   } catch (error) {
     logger.error('tick.crashed', { error });
     return failureResponse(

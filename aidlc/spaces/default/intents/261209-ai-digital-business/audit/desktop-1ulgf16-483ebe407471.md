@@ -64792,3 +64792,90 @@
 **Context**: construction > u5-instagram > nfr-design > performance-design.md
 
 ---
+
+## Question Asked
+**Timestamp**: 2026-12-15T15:40:53Z
+**Event**: QUESTION_ASKED
+**Question Id**: 47b25ee7
+**Question Type**: plan-approval
+**Question Chat**: ses_da46e606affe6a11VzqR7xxyRZ
+**Question Shows**: sha256:d402bf8ac3b457188e999069ca7120ef8fac2f6c5c9c8d46b46e74a79082b18f
+**Stage**: code-generation
+**Unit**: u5-instagram
+**Ask Id**: fd93c5dee00e07b5dbd0793de623f98f
+**Options**: ["Approve Plan","Request Changes","I'll edit the files"]
+**Question Text SHA-256**: 217a75ce785437cd1a8b489a824ee04f37b26d545796f6d44ea43e83df600768
+**Questions File**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-questions.md
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-15T15:47:22Z
+**Event**: HUMAN_TURN
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Origin**: person
+**Source**: typed
+**Message Id**: 1e945b5f
+**Open Questions**: cb386885, 47b25ee7
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-questions.md","entries":{"Plan Approval":"f23236017e271ae4"}}
+
+---
+
+## Plan Approval Recorded
+**Timestamp**: 2026-12-15T15:47:32Z
+**Event**: PLAN_APPROVAL_RECORDED
+**Stage**: code-generation
+**Details**: Approve Plan
+**Checkpoint**: plan-approval
+**Plan Target**: unit:u5-instagram
+**Intent**: 01a25bb1-f5f5-786d-9333-95d5072ac6d4
+**Directive Epoch**: sha256:f93b1b93f243d630f4102f3875b189fadc6c526581c1ba51914439bacf9b9cda
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+**Approval Fingerprint**: sha256:v3:775141e42067873016310eca6bf66b09c85ac3d11f54207391535762d1b6a24f
+**Questions File**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-questions.md
+**Questions SHA-256**: 6f83a6c918f916ea3f9cbf2635a9a959407085c435425f5de7948c2032f4057e
+**Prompt SHA-256**: f1cb21403a2d29cd882ac309f93447f14d093106cc55bf6dc63accdac5c04cf2
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Asked By**: engine
+**Person Reply**: Worked for 6s\n\nApproved\n\n### Decision: 1\. Approve Plan\n\nI reviewed commit `2561df0` (`2561df07dd7fbdf9808da8e4770e18b56cf9b39a`) and verified both outstanding corrections in the updated files.\n\nBoth are fixed:\n\n* C10 retry contract: Now explicitly includes all four permitted paths—rate-limit scheduling, owner retry after definitive retryable failure, owner-authorized `ManualReview` recovery, and retry after reconnect. Each requires fresh authorization and respects the attempt limit. Uncertain outcomes still cannot be automatically resent.\n\n* DM provider ID nullability: `RateLimited` is now explicitly included among outbound states that may have a null `providerMessageId`. Inbound `Received` and outbound `Sent` still require it. The plan, entity definition and test instructions agree.\n\nThe earlier major corrections also remain represented in the reviewed plan: atomic `ManualReview` resolution, unique provider-post claiming, local-only operation markers, and reconciliation without automatic resend.\n\nApproval scope: This approves the U5 implementation plan. It does not certify implementation correctness or production readiness.\n\n### Next gates\n\n* Implement U5\n\n* Run unit and integration tests\n\n* Verify typecheck and lint\n\n* Meet coverage requirements\n\n* Complete production build\n\n* Review security, reliability and deployment qualification\n\nYou can proceed with U5 implementation.
+**Message Id**: 1e945b5f
+**Unit**: u5-instagram
+**Git Name**: SriAkhilSJ
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T16:23:11Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/traceability.json
+**Context**: construction > u5-instagram > code-generation > traceability.json
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T16:23:43Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/traceability.json
+**Context**: construction > u5-instagram > code-generation > traceability.json
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-15T16:25:14Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/source-manifest.json
+**Context**: construction > u5-instagram > code-generation > source-manifest.json
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-15T16:25:18Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-summary.md
+**Context**: construction > u5-instagram > code-generation > code-summary.md
+
+---

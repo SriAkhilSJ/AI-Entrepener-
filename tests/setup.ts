@@ -71,6 +71,7 @@ export async function openTestDb(): Promise<Db> {
  */
 export async function freshDb(db: Db, now: Date = NOW): Promise<SeedResult> {
   await reset(db);
+  await clearInstagramTables(db);
   await clearU2Tables(db);
   await clearContentTables(db);
   await clearBrainTables(db);
@@ -114,6 +115,16 @@ export async function clearContentTables(db: Db): Promise<void> {
     sql`TRUNCATE TABLE
       "authorization", "approval", "review_item", "content_evaluation",
       "render_job", "content_item", "content_plan"
+      RESTART IDENTITY CASCADE`,
+  );
+}
+
+/** Empties the six u5-instagram tables. Test fixtures only. */
+export async function clearInstagramTables(db: Db): Promise<void> {
+  await db.execute(
+    sql`TRUNCATE TABLE
+      "instagram_webhook_event", "instagram_dm_message", "instagram_conversation",
+      "instagram_comment", "instagram_insight_snapshot", "instagram_publication"
       RESTART IDENTITY CASCADE`,
   );
 }

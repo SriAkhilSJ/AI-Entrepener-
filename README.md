@@ -629,3 +629,53 @@ of them are in `code-summary.md`:
 - **No queue cap on the waiting block.** The design's `WaitingBlock` takes a cap;
   nothing in the queue or the workspace sets one, so the block shows the count and
   links to `/queue` instead of inventing a threshold.
+
+## The Instagram unit: publish, webhooks, insights and DMs (u5-instagram)
+
+U5 is the only Instagram caller and owns `InsightSnapshot`. Migration
+`0010_u5_instagram.sql` adds six additive tables with an `instagram_` prefix
+(`instagram_publication`, `instagram_insight_snapshot`, `instagram_comment`,
+`instagram_conversation`, `instagram_dm_message`, `instagram_webhook_event`)
+because the retired foundation already owns `publication` and `comment`.
+
+- **Publish after approval.** `src/foundation/instagram/publication.ts` checks
+  the U4 approved version/content hash, recomputes the C10 publish hash with the
+  shared `contracts/v1` helpers, writes a Pending intent + `instagram_publish`
+  job, and consumes a fresh single-use U4 authorization on the call edge. A
+  Publication binds `reviewItemId + version + contentHash`; the partial unique
+  index `(project_id, platform_post_id) WHERE platform_post_id IS NOT NULL`
+  prevents one provider post being claimed twice.
+- **Reconciliation, never blind resend.** Timeout/network/5xx/unknown outcomes
+  call the explicit C10 `listRecentMedia` / `listRecentMessages` reads using only
+  provider-returned fields (local markers are never embedded in captions or
+  messages). A unique unclaimed match records Published/Sent; failed/incomplete/
+  visibility-limited listings stay Reconciling; multiple/claimed matches or
+  complete listings with nothing found enter owner-visible `ManualReview`
+  (`RECONCILIATION_AMBIGUOUS` / `OUTCOME_UNKNOWN`) with recovery instructions.
+  `ManualReview` is never auto-resent; the owner confirms the existing provider
+  item (no call) or explicitly starts a new attempt through an atomic
+  state-conditional claim (only one concurrent request wins, consumes a fresh
+  authorization and enqueues one job). Meta's DM API exposes only the 20 most
+  recent messages in a conversation; the message listing uses page limit 20.
+- **Webhooks and DMs.** `POST /api/webhooks/instagram` verifies raw-body
+  HMAC-SHA256 (`X-Hub-Signature-256`) before any write; 401 signature failures
+  and 404 unknown accounts are audited as portfolio-level security events with no
+  domain rows. `providerEventId` is a deterministic event key over the account,
+  field, object id, verb/action, time and canonical value, so distinct later
+  events for the same object are processed while identical replays are
+  acknowledged as duplicates with `ON CONFLICT DO NOTHING`. Comments/mentions
+  and inbound DMs are stored project-scoped; comment replies are never automatic.
+  DM replies require an approved `dm_reply` review item, the full DM hash and the
+  conversation's open 24-hour window checked again at send time.
+- **Insights and jobs.** Native account/media insights stay separate by level and
+  source (`instagram_native_insight` / `instagram_story_link_click`); own `/go`
+  clicks remain U6 ClickOut facts. A deterministic `dedupeKey` makes repeated
+  pulls idempotent, metrics are stored in chunks of at most 500 rows, and C7
+  `MetricsPort.recordFact` facts carry deterministic factIds and no PII.
+  `POST /api/instagram/tick` drains U5 jobs (max 10 jobs / 15 s claim cutoff) and
+  `POST /api/tick` runs that U5 slice before the U4 render drain.
+- **Tests and no live calls.** `npx vitest run tests/instagram tests/api/u5-instagram.test.ts tests/api/u5-webhook.test.ts tests/api/u5-tick.test.ts`
+  covers schema/constraints, connection guard, C10/C12 adapter mapping, publish/
+  DM flows, reconciliation/ManualReview, concurrency-safe claims, log/PII shape,
+  10,000-row insight fixture, RBAC/CSRF routes and webhook ingress with a stubbed
+  `InstagramClient` and test app secret; no live Instagram/Meta call is made.
