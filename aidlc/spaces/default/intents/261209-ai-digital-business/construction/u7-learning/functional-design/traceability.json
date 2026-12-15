@@ -1,0 +1,19 @@
+{
+  "stage": "functional-design",
+  "unit": "u7-learning",
+  "upstream_ids": ["AC12.1.1", "AC12.1.2", "AC12.1.3", "AC12.1.4", "AC13.1.1", "AC13.1.2", "AC13.1.3"],
+  "coverage": [
+    { "id": "AC12.1.1", "status": "OK", "target": "BR7.4, BR7.8" },
+    { "id": "AC12.1.2", "status": "OK", "target": "BR7.5" },
+    { "id": "AC12.1.3", "status": "OK", "target": "BR7.3" },
+    { "id": "AC12.1.4", "status": "OK", "target": "BR7.6, BR7.7, BR7.8, BR7.9" },
+    { "id": "AC13.1.1", "status": "OK", "target": "BR7.10" },
+    { "id": "AC13.1.2", "status": "OK", "target": "BR7.6, BR7.10" },
+    { "id": "AC13.1.3", "status": "OK", "target": "BR7.6, BR7.7, BR7.10" }
+  ],
+  "reverse": [
+    { "id": "BR7.1", "status": "N/A", "target": "FR9.1/FR2.3 metrics projection supporting AC12.1.1 weekly measured outcomes and AC13.1.3 internal optimisation" },
+    { "id": "BR7.2", "status": "N/A", "target": "FR9.1/FR2.3 derived projection rebuild and C7 integration; cross-cutting" },
+    { "id": "BR7.11", "status": "N/A", "target": "FR11.2/FR11.4/FR11.5/NFR1/NFR7 project isolation, typed ports, no secret/PII logs; cross-cutting" }
+  ]
+}
