@@ -65441,3 +65441,91 @@
 **Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
 
 ---
+
+## Change Accepted
+**Timestamp**: 2026-12-15T16:44:43Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: functional-design
+**Unit**: u5-instagram
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/rules.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/functional-spec.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/entities.md
+**Recorded**: sha256:5c0fd2bda3ab41898fd125f21a26066e472a016730a836c5cda19f3dd78aa350
+**Current**: sha256:281afd54f4bcd3929988dc2f697350dc7ec71429da0c2c83962e96d56013e7b3
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/rules.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/functional-spec.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/entities.md changed after the instagram Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-15T16:44:43Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: nfr-requirements
+**Unit**: u5-instagram
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/observability-requirements.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/scalability-requirements.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/tech-stack-decisions.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/performance-requirements.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/security-requirements.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/traceability.json, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/reliability-requirements.md
+**Recorded**: sha256:cc35322af740ca74d074fa92711747febdfbcdbefb68d293d6168134bcaa1c99
+**Current**: sha256:43abb695f848649db0421002232106b4ad0d87a8af1232ebc3dd033ee63b7cb9
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/observability-requirements.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/scalability-requirements.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/tech-stack-decisions.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/performance-requirements.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/security-requirements.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/traceability.json, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/reliability-requirements.md changed after the instagram Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-15T16:44:43Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: nfr-design
+**Unit**: u5-instagram
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/reliability-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/scalability-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/observability-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/security-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/logical-components.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/performance-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/traceability.json
+**Recorded**: sha256:b7a8f5eebff822952790f7c9c089be26c3af311c340dc3f2e1be4b2f0aaafd84
+**Current**: sha256:354e7d126a6b43a4dcacd86c2cb32652235903e05a77b7dc7ca4b04d70caef2a
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/reliability-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/scalability-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/observability-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/security-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/logical-components.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/performance-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/traceability.json changed after the instagram Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-15T16:44:43Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: infrastructure-design
+**Unit**: u5-instagram
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/infrastructure-specification.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/traceability.json, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/monitoring-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/cicd-pipeline.md
+**Recorded**: sha256:8257a881361fe2190df324b2d50e54d7a6b092b0111674b183cceb0a36ee4c47
+**Current**: sha256:9d9e9f751367339bf2f1df5c653f1c38f1ed802aebeeee6976f99183673439b5
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/infrastructure-specification.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/traceability.json, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/monitoring-design.md, aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/cicd-pipeline.md changed after the instagram Unit was reviewed; carrying on.
+
+---
+
+## Checkpoint Verification Recorded
+**Timestamp**: 2026-12-15T16:56:58Z
+**Event**: CHECKPOINT_VERIFICATION_RECORDED
+**Unit**: u5-instagram
+**Kind**: unit
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Verification Id**: b77455f1-0505-4e1e-ae67-145f6fba0086
+**Fingerprint**: sha256:3de151a4f87968cff4c4f99ac2a97b13e54eaf57ca29e955b023268dd8049548
+**Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Exit Code**: 0
+**Verified**: true
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-15T16:57:29Z
+**Event**: GATE_APPROVED
+**Unit**: u5-instagram
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Gate Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Gate Scope**: unit-end
+**Checkpoint**: construction-unit
+**Fingerprint**: sha256:3de151a4f87968cff4c4f99ac2a97b13e54eaf57ca29e955b023268dd8049548
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+**Run floors**: {"functional-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","nfr-requirements":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","nfr-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","infrastructure-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","code-generation":"STAGE_JUMPED:2026-12-12T12:20:25Z#3"}
+**Verification Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Verification Id**: b77455f1-0505-4e1e-ae67-145f6fba0086
+**Approved Evidence**: {"functional-design":["sha256:5c0fd2bda3ab41898fd125f21a26066e472a016730a836c5cda19f3dd78aa350",null],"nfr-requirements":["sha256:cc35322af740ca74d074fa92711747febdfbcdbefb68d293d6168134bcaa1c99",null],"nfr-design":["sha256:b7a8f5eebff822952790f7c9c089be26c3af311c340dc3f2e1be4b2f0aaafd84",null],"infrastructure-design":["sha256:8257a881361fe2190df324b2d50e54d7a6b092b0111674b183cceb0a36ee4c47",null],"code-generation":["sha256:7e51f1a7abebd1c25092cfb7661ec7a13ac4c8c4eb3c9ee3d6d8d8de6b9b9499","sha256:e40a9a1bb5c722d3912493142ee80891a0c9402934b5114fa71d2f97a1b05456",{"\u0000README.md":"100644 83f5e184c9f4e41ac2a2fc36b5619ce4dd19c74fd3656656aa82554932056971","\u0000drizzle/0010_u5_instagram.sql":"100644 a6ea8764a34ef43742bdf39b0f31c4e7a6e148e35067783e9cead187f5002ff2","\u0000src/app/api/instagram/route.ts":"100644 b37a468a2c9fa188d6a68c5f71c92c906b4bb01d65cb87ea04b4718206a414ba","\u0000src/app/api/instagram/tick/route.ts":"100644 95fa831ea7af09ff531c2f563f627c7ddf429a30f93f5a32846a2a303b74a81e","\u0000src/app/api/tick/route.ts":"100644 2722e6ab9b76b844117c9946836cda9f4f5e6e565428d35a9f60ffcb88a48a35","\u0000src/app/api/webhooks/instagram/route.ts":"100644 503156c88252c6ef7b1f312a7407c8555492dac628480dec949b35dd0564d788","\u0000src/db/schema.ts":"100644 840afbd978a841a10b8ba49c6edfb1a60a065eccc757f7a9d7474395aab4166e","\u0000src/foundation/db/schema.ts":"100644 1f9bfb641fa6ffc004443cd59d37065ba8d6362104287339b178da056e2a3dc6","\u0000src/foundation/db/u5-schema.ts":"100644 d37774065d2ece4b2191e4dd8b41d42ea85370dab7d216eb3f05e036fff29dbd","\u0000src/foundation/instagram/client.ts":"100644 c9d4234709642f9b568c9c53b5fba06dd7bdb5b0f802897f8296fe84534e9eab","\u0000src/foundation/instagram/comments.ts":"100644 cda52c833b6d305eec05eb92cbf1a8e437f46dd282a918b64b830dc152ac267f","\u0000src/foundation/instagram/connection.ts":"100644 38753e48fb99a4eeac5c353d61c8d06bca30025018701072b8d5ed803c4f8075","\u0000src/foundation/instagram/dm.ts":"100644 1a0f17d8dae16d58ca88e1ff604b50a76fc0859d5b241887907899fbf4ed73d2","\u0000src/foundation/instagram/errors.ts":"100644 6dad1278673f8c13e396455b75ead50aa2dd7d4fe9fde06348d355b8b592091f","\u0000src/foundation/instagram/insights.ts":"100644 19572845feb0cecaeb217616a53a80760a4fdec5cf119ab20e817ee78c7e8309","\u0000src/foundation/instagram/publication.ts":"100644 2d20a5577aa4edf4435c329ef2aafbbaa3aec8317f0adcdd22de429f0a0712e9","\u0000src/foundation/instagram/repo.ts":"100644 b54083f1f068edf4db773c207f9d2b85d0a41620851939f4ae0e78984c0c48c1","\u0000src/foundation/instagram/runtime.ts":"100644 4da220230c24171d705a0dd6d2892dcb6a8ee599591a55e0c4690cfa72ad4fd4","\u0000src/foundation/instagram/tick.ts":"100644 b2eb85364856e28eabd123b6f7bd104e74eb3f7fdfc9335e717e6733bf7728ff","\u0000src/foundation/instagram/webhook.ts":"100644 5fbb58f874eabdbe30ba82402644b2bdcf98cabee19b369909f68e632727e07c","\u0000tests/api/u5-instagram.test.ts":"100644 5b06ad26b3c34799dffdb0eb5d0966b6be63c6f046013bbbd817c721df21efa7","\u0000tests/api/u5-tick.test.ts":"100644 754977135af02a0d03f36e2964aea319c29bed285ca71b5e035c580351fbc207","\u0000tests/api/u5-webhook.test.ts":"100644 8d0595fa147808f21e792d50eb273427bb65b35641a82c2949123a6a065be819","\u0000tests/instagram/client.test.ts":"100644 ae5466b0b3d634b542605fd5480dd5859d4f5e3488be3ee6c0ebaf17f62505a6","\u0000tests/instagram/connection.test.ts":"100644 66ade65f701ea451fc9b55cca4b9ecc6cdc99ad1ada2efd7d9530b3938132600","\u0000tests/instagram/dm.test.ts":"100644 ccbfd3de851e58429f971490659f4793a0268744132c8a6648cb69e7ffbd1964","\u0000tests/instagram/helpers.ts":"100644 d169097daf635d88a06f6db9a2b0465af162ce1b43c3208ccce5c50e7169ceb7","\u0000tests/instagram/insights.test.ts":"100644 4aa80d622ccc5c93adad92bd3a45c8999553964918a1a493134926ac7d049e39","\u0000tests/instagram/nfr-verification.test.ts":"100644 06e1798916be17625854db1b8f50a807b501b264cca6675783830fc94d276b77","\u0000tests/instagram/publication.test.ts":"100644 53e4354a55aedead4441e9f78701a1c9e0687aca1ab7d570ebc6151e4e8dbce5","\u0000tests/instagram/repo.test.ts":"100644 0699d347261b0f2ca48035b7e5577f747d33bc15740d8593dab41a32f7521a80","\u0000tests/instagram/schema.test.ts":"100644 0376c703df7e98013b7d648ee620c8e8b85a9e99387b5e8138ef3fe6e8d659f9","\u0000tests/instagram/webhook.test.ts":"100644 9bfe9b992b2d86ff02ea4b95e80ae6312d8a1ae7366e691ad1a64652594ba08e","\u0000tests/setup.ts":"100644 a405265bb829f8a3fe957c277d4884606479bb14200671a399e042f7d9a92b25"}]}
+**Autonomous**: true
+**Review Finding Dispositions**: {"version":1,"dispositions":[{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/functional-spec.md","id":"R-11","fingerprint":"sha256:2d2ae05138730e2fa917ff32398e5b20e391663918185ee9bb356a2c09c77296","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u5-instagram/4ded2848e6ff7b5f/2.json","digest":"sha256:d1a69a8f3e363d1159bfb8c763ead76a8a0b28927c594212b9e379230f283618"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/functional-spec.md","id":"R-12","fingerprint":"sha256:2370b699445aa42112e6c200372484ca2b63df43a6280024e46528cd238eff3a","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u5-instagram/4ded2848e6ff7b5f/2.json","digest":"sha256:d1a69a8f3e363d1159bfb8c763ead76a8a0b28927c594212b9e379230f283618"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/functional-spec.md","id":"R-13","fingerprint":"sha256:d65cda073c61666b2dac90179a4c93151aac3332f2e5d4d1944ee119020de1ca","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u5-instagram/4ded2848e6ff7b5f/2.json","digest":"sha256:d1a69a8f3e363d1159bfb8c763ead76a8a0b28927c594212b9e379230f283618"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/functional-spec.md","id":"R-14","fingerprint":"sha256:1ddb9ca33e5f93ef616ba9a324f3b2e50a07c915f4d7a440a858322efea9017a","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u5-instagram/4ded2848e6ff7b5f/2.json","digest":"sha256:d1a69a8f3e363d1159bfb8c763ead76a8a0b28927c594212b9e379230f283618"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/cicd-pipeline.md","id":"R-01","fingerprint":"sha256:0ae60d95d3f3176c5235ed5a1ee0a4e3bc33303e339977d6c6991d3fb3c02470","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/infrastructure-design/units/u5-instagram/4ded2848e6ff7b5f/1.json","digest":"sha256:a07c0d8ace18f1bcd40bc8e01b6492234cfc51ca1a76a576839ff925bfb9d4e9"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/cicd-pipeline.md","id":"R-02","fingerprint":"sha256:12f0e659a1d0bd7ec087728cb54192c5a3c047b7abfe2eb1788ce86b0737d236","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/infrastructure-design/units/u5-instagram/4ded2848e6ff7b5f/1.json","digest":"sha256:a07c0d8ace18f1bcd40bc8e01b6492234cfc51ca1a76a576839ff925bfb9d4e9"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/security-design.md","id":"R-00","fingerprint":"sha256:e575507423a79e791f814b93f0241bf2c3fc03446a489eb860856756870adca0","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/nfr-design/units/u5-instagram/4ded2848e6ff7b5f/1.json","digest":"sha256:073dae2b008989291bebbfb574398665ca5a7cf00697d982f68b0b702cd5e3ad"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-requirements/security-requirements.md","id":"R-00","fingerprint":"sha256:adca97b39bdd13642e3c04acc9f6b8bc6c4beb50db835ef6dacef7e9d951f993","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u5-instagram/4ded2848e6ff7b5f/1.json","digest":"sha256:4102f260244c09f3b676c2734ad3e5290633fea03a14af71bacb1c877edfabe7"}}]}
+
+---
