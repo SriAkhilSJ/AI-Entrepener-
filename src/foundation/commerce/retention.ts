@@ -30,6 +30,8 @@ export const RETENTION_ANONYMIZED_PLACEHOLDER = 'anonymized';
 export type RetentionSweepOptions = {
   now?: Date | (() => Date);
   deadlineAt?: Date;
+  budgetMs?: number;
+  wallNow?: () => number;
   maxProjects?: number;
   maxRowsPerType?: number;
   logger?: Logger;
@@ -60,12 +62,15 @@ export async function runRetentionSweep(
       ? options.now
       : () => (options.now instanceof Date ? options.now : new Date());
   const logger = options.logger ?? sharedLogger;
+  const wallNow = options.wallNow ?? (() => Date.now());
   const at = nowFn();
-  const started = Date.now();
-  const sliceMs = options.sliceMs ?? 45_000;
-  const budgetMs = options.deadlineAt
-    ? Math.max(1, options.deadlineAt.getTime() - Date.now())
-    : sliceMs;
+  const started = wallNow();
+  const budgetMs =
+    options.budgetMs ??
+    options.sliceMs ??
+    (options.deadlineAt
+      ? Math.max(1, options.deadlineAt.getTime() - wallNow())
+      : 45_000);
   const stopStartAt = Math.min(RETENTION_STOP_START_MS, Math.max(1, budgetMs - 1000));
   const maxProjects = Math.max(1, options.maxProjects ?? RETENTION_MAX_PROJECTS);
   const maxRows = Math.max(1, options.maxRowsPerType ?? RETENTION_MAX_ROWS_PER_TYPE);
@@ -95,10 +100,10 @@ export async function runRetentionSweep(
 
   for (const [projectId, projectPolicies] of byProject.entries()) {
     if (projectsProcessed >= maxProjects) break;
-    if (Date.now() - started >= stopStartAt) break;
+    if (wallNow() - started >= stopStartAt) break;
     projectsProcessed += 1;
     for (const policy of projectPolicies) {
-      if (Date.now() - started >= stopStartAt) break;
+      if (wallNow() - started >= stopStartAt) break;
       const cutoff = new Date(at.getTime() - policy.retentionDays * 24 * 60 * 60 * 1000);
       let rowsAffected = 0;
       if (policy.dataType === 'buyer_contact') {

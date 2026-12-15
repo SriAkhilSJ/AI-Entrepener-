@@ -324,6 +324,12 @@ export async function processDataRequest(
   const now = options.now ?? (() => new Date());
   const logger = options.logger ?? sharedLogger;
   const request = await getDataRequest(db, projectId, requestId);
+  if (request.state !== 'Requested') {
+    throw new CommerceError(
+      'INVALID_STATE_TRANSITION',
+      'Only a Requested data request can be processed.',
+    );
+  }
   const at = now();
   const failRequest = async (): Promise<never> => {
     await updateDataRequest(db, projectId, request.requestId, {

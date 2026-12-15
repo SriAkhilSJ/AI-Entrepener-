@@ -1133,6 +1133,39 @@ export async function updateRefund(
   return row;
 }
 
+/**
+ * State-conditional non-terminal refund transition: only rows still in an
+ * unresolved state may be updated. Succeeded/Failed are terminal and never
+ * overwritten by a late reconcile/manual result. Returns null when no row was
+ * updated (already terminal), so callers treat it as a no-op.
+ */
+export async function updateUnresolvedRefund(
+  tx: Handle,
+  rawProjectId: string,
+  refundId: string,
+  patch: Partial<
+    Pick<
+      RefundRow,
+      'state' | 'refundRef' | 'dispatchStartedAt' | 'providerRefundId' | 'completedAt' | 'failureCode' | 'updatedAt'
+    >
+  >,
+  allowedStates: Array<RefundRow['state']> = ['Requested', 'Dispatching', 'Uncertain', 'Processing'],
+): Promise<RefundRow | null> {
+  const projectId = scope(rawProjectId).projectId;
+  const [row] = await tx
+    .update(refunds)
+    .set(patch)
+    .where(
+      and(
+        eq(refunds.projectId, projectId),
+        eq(refunds.refundId, refundId),
+        inArray(refunds.state, allowedStates),
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
 export async function listRefunds(
   db: Handle,
   rawProjectId: string,

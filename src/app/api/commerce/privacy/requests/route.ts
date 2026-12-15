@@ -1,7 +1,7 @@
 /** Owner privacy requests: create/process/retrieve export and list. */
 
 import { z } from 'zod';
-import { jsonResponse } from '@/foundation/auth/request';
+import { failureResponse, jsonResponse } from '@/foundation/auth/request';
 import {
   commerceRefusal,
   guard,
@@ -55,12 +55,15 @@ export async function GET(request: Request): Promise<Response> {
       access.owner.ownerId,
       url.searchParams.get('projectId') ?? '',
     );
-    const requestId = url.searchParams.get('requestId');
-    if (requestId) {
-      const result = await retrieveDataRequestExport(access.db, projectId, requestId, {
-        logger: undefined,
-      });
-      return jsonResponse({ ok: true, request: result.request, payload: result.payload });
+    if (url.searchParams.get('requestId')) {
+      return failureResponse(
+        {
+          code: 'INVALID_INPUT',
+          message: 'Use the signed write action to retrieve an export.',
+          retryable: false,
+        },
+        400,
+      );
     }
     const page = await listDataRequestsService(access.db, projectId, {
       ...(url.searchParams.get('cursor') ? { cursor: url.searchParams.get('cursor')! } : {}),

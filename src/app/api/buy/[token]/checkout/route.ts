@@ -15,7 +15,11 @@ import {
 } from '@/foundation/auth/request';
 import { checkRateLimit } from '@/foundation/auth/rate-limit';
 import { createCheckoutForListing } from '@/foundation/commerce/checkout';
-import { commerceHttpStatus, CommerceError } from '@/foundation/commerce/errors';
+import {
+  commerceHttpStatus,
+  CommerceError,
+  requestFailureLogFields,
+} from '@/foundation/commerce/errors';
 import { logger } from '@/shared/logger';
 
 export const dynamic = 'force-dynamic';
@@ -62,9 +66,7 @@ export async function POST(
         commerceHttpStatus(error.code),
       );
     }
-    logger.error('commerce.public_checkout_failed', {
-      message: error instanceof Error ? error.message : 'unknown',
-    });
+    logger.error('shop.request_failed', requestFailureLogFields('buy_checkout'));
     return failureResponse(
       { code: 'DELIVERY_UNAVAILABLE', message: 'Checkout is not available right now.', retryable: true },
       503,

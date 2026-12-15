@@ -4,17 +4,19 @@
  */
 
 import type { ZodType } from 'zod';
-import { guard, refusalFor, type Guarded } from '@/app/api/projects/shared';
+import { guard, type Guarded } from '@/app/api/projects/shared';
 import { failureResponse, readJson } from '@/foundation/auth/request';
 import { scope } from '@/foundation/db/tenancy';
 import { requireOwnedProject } from '@/foundation/project/repo';
 import { ContentError } from '@/foundation/content/contentRepo';
 import { MissingProjectScope } from '@/foundation/db/tenancy';
 import { ProjectNotFound } from '@/foundation/project/repo';
+import { logger } from '@/shared/logger';
 import {
   CommerceError,
   commerceHttpStatus,
   mapApprovalCode,
+  requestFailureLogFields,
 } from '@/foundation/commerce/errors';
 
 export { guard };
@@ -71,5 +73,20 @@ export function commerceRefusal(error: unknown, event: string): Response {
   if (error instanceof MissingProjectScope) {
     return failureResponse({ code: 'INVALID_INPUT', message: error.message, retryable: false }, 400);
   }
-  return refusalFor(error, event);
+  if (error instanceof TypeError) {
+    return failureResponse(
+      { code: 'INVALID_INPUT', message: 'The request is not valid.', retryable: false },
+      400,
+    );
+  }
+  void event;
+  logger.error('shop.request_failed', requestFailureLogFields('commerce_owner_route'));
+  return failureResponse(
+    {
+      code: 'DELIVERY_UNAVAILABLE',
+      message: 'The commerce service is not available right now. Try again in a moment.',
+      retryable: true,
+    },
+    503,
+  );
 }

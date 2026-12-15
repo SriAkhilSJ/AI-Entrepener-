@@ -83,16 +83,19 @@ tables; retired tables (`sale`, `refund`, `delivery`, `click_out`, `publication`
 - The plan named the U6 delivery enum `delivery_state`; the retired schema already owns `delivery_state`, so U6 uses `commerce_delivery_state` with the same five values (`Issued`, `Downloaded`, `Exhausted`, `Expired`, `Revoked`) to avoid touching retired objects and avoid enum-name collision.
 - `src/foundation/media/store.ts` (`hasDeliveredSale`) was extended additively so C6 `deleteMedia` refuses deleting a `product_file` referenced by a `Delivered` `commerce_sale`, as required by BR6.4/C6; existing retired-shop behavior and tests remain unchanged. This path is listed in `source-manifest.json`.
 - `tests/setup.ts` also sets test-only payment-related env defaults (test webhook secret/keys) alongside `clearU6Tables`; no production secret is committed.
+- Code review iteration 1 fixes: all non-terminal refund transitions are state-conditional (`updateUnresolvedRefund`, terminal Succeeded/Failed never overwritten by late reconcile/manual result); retention sweep uses the injected wall clock/budget seam; internal failure logs use closed `shop.job_failed`/`shop.request_failed` shapes added to `nfr-design/observability-design.md` and `nfr-requirements/observability-requirements.md` (closed reasonCode, no free-text message; unexpected route failures return closed `DELIVERY_UNAVAILABLE` 503); privacy GET is read-only and export retrieval only runs through the CSRF write action, `processDataRequest` requires state `Requested`; `media/store.ts` delivered-sale guard fails closed on DB error.
 
 ## Test coverage summary
 
 - Unit command: `npx vitest run tests/commerce tests/api/u6-commerce.test.ts tests/api/u6-webhook.test.ts tests/api/u6-public.test.ts tests/api/u6-tick.test.ts`
-  — 20 files, 140 tests passed on PGlite.
+  — 20 files, 143 tests passed on PGlite.
 - Covers schema/constraints/indexes, repository/project isolation/pagination,
   C11 adapter mocked fetch and lookup exact matching, listing/U4 binding, checkout
   authorization/expiry, webhook 401/400/404/200 + replay/concurrency + refund
   receipt mismatch/direct Succeeded, delivery 7d/5/timeout/exhaustion/expiry/
-  revocation, durable refund recovery/stale-Requested/race/manual resolution,
+  revocation, durable refund recovery/stale-Requested/race/manual resolution and
+  late reconcile/manual result vs committed-Succeeded guard, injected-clock
+  retention sweep, closed failure log shapes,
   affiliate/commission/content-deal/privacy/retention/outbox/tick, NFR
   code set/hash vectors/module graph/planted PII-secret checks/timing, owner and
   public routes with CSRF/session/CSRF/rate-limit/cross-project isolation.

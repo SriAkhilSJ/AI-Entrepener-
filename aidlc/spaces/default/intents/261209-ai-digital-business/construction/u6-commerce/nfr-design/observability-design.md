@@ -11,6 +11,11 @@ Every log line is structured JSON carrying exactly the fields listed in NFR33.1�
 - `shop.fact_drain`: `{ projectId, processed, sent, failed, durationMs }` per drained project batch (NFR33.7).
 - `privacy.retention`: `{ projectId, policyId, dataType, action, rowsAffected }` per swept policy (NFR33.7).
 
+## Internal failure events (closed; added during code-generation review)
+
+- `shop.job_failed`: `{ job: "checkout_expiry" | "refund_reconcile" | "fact_drain" | "retention_sweep", reasonCode: CommerceErrorCode }` — exact two-field shape; `reasonCode` is from the closed 19-code set (`CommerceError.code` when available, otherwise `DELIVERY_UNAVAILABLE`); no free-text `message` field; no PII/secrets.
+- `shop.request_failed`: `{ route: "buy_checkout" | "delivery_download" | "commerce_tick" | "commerce_owner_route", reasonCode: "DELIVERY_UNAVAILABLE" }` — exact two-field shape for unexpected route errors; no free-text `message` field; route responses use closed code `DELIVERY_UNAVAILABLE` (HTTP 503) instead of `ENGINE_ERROR`/`DB_UNAVAILABLE`; no PII/secrets.
+
 ## Audit trail (U1 audit)
 
 Every public action/state change appends one U1 audit entry in the same transaction: `{ projectId: string | null, actor: "owner" | "system" | "worker", occurredAt: string (ISO-8601 UTC), action: stable verb, reasonCode: string | null }`, details restricted to safe ids/codes/counts. Representative action verbs: `listing.updated`, `listing.approved`, `checkout.created`, `checkout.expired`, `payment.webhook`, `sale.confirmed`, `delivery.issued`, `delivery.downloaded`, `delivery.link_failed`, `refund.requested`, `refund.reconciled`, `refund.failed`, `affiliate_link.created`, `click.recorded`, `commission.imported`, `content_deal.transitioned`, `privacy.requested`, `privacy.exported`, `privacy.deleted`, `retention.swept`. Portfolio-level unresolved webhook refusals (401 `BAD_SIGNATURE`, 400 `INVALID_WEBHOOK_BODY`, 404 `UNKNOWN_REF`) all use the identical audit shape: `projectId = null`, actor `system`, action `payment.webhook`, reasonCode equal to the refusal code, and details exactly `{ providerEventId: string | null, eventType: string | null }` (both null for 401 and 400 where the body could not be verified or parsed; `event.id` and `event.event` for 404). Audit details never include customer records, email/name/ref values, secrets, card data or raw webhooks.

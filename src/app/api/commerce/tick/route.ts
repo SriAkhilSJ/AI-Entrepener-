@@ -3,6 +3,7 @@
 import { openDb } from '@/db/client';
 import { constantTimeEquals, failureResponse, jsonResponse } from '@/foundation/auth/request';
 import { drainCommerceTick } from '@/foundation/commerce/tick';
+import { requestFailureLogFields } from '@/foundation/commerce/errors';
 import { logger } from '@/shared/logger';
 
 export const dynamic = 'force-dynamic';
@@ -28,13 +29,11 @@ export async function POST(request: Request): Promise<Response> {
       result.factsProcessed +
       result.retentionPolicies;
     return jsonResponse({ ok: true, commerceJobs, ...result });
-  } catch (error) {
-    logger.error('commerce.tick_failed', {
-      message: error instanceof Error ? error.message : 'unknown',
-    });
+  } catch {
+    logger.error('shop.request_failed', requestFailureLogFields('commerce_tick'));
     return failureResponse(
-      { code: 'ENGINE_ERROR', message: 'The commerce drain could not run.', retryable: true },
-      500,
+      { code: 'DELIVERY_UNAVAILABLE', message: 'The commerce drain could not run.', retryable: true },
+      503,
     );
   }
 }

@@ -56,7 +56,7 @@ import {
   requireUuid,
   selectRefundsForReconcile,
   selectStaleRequestedRefunds,
-  updateRefund,
+  updateUnresolvedRefund,
 } from './repo';
 
 type Handle = Db | Tx;
@@ -505,12 +505,13 @@ export async function executeRefund(
   const failRequest = async (failureCode: CommerceErrorCode, message?: string): Promise<never> => {
     const failedAt = now();
     const failed = await transaction(async (tx) => {
-      const row = await updateRefund(tx, projectId, refundId, {
+      const row = await updateUnresolvedRefund(tx, projectId, refundId, {
         state: 'Failed',
         failureCode,
         completedAt: failedAt,
         updatedAt: failedAt,
       });
+      if (!row) return null;
       await appendCommerceAudit(tx, {
         projectId,
         actor,
@@ -523,6 +524,13 @@ export async function executeRefund(
       });
       return row;
     }, db);
+    if (!failed) {
+      // A terminal row (for example Succeeded by webhook or Failed by stale
+      // recovery) is never overwritten by a late refusal path.
+      const current = await getRefund(db, projectId, refundId);
+      const code = isCommerceErrorCode(current.failureCode) ? current.failureCode : failureCode;
+      throw new CommerceError(code, message ?? code);
+    }
     emitRefundLog(logger, failed);
     throw new CommerceError(failureCode, message ?? failureCode);
   };
@@ -600,12 +608,13 @@ export async function executeRefund(
     }
     const processingAt = now();
     const processing = await transaction(async (tx) => {
-      const row = await updateRefund(tx, projectId, refundId, {
+      const row = await updateUnresolvedRefund(tx, projectId, refundId, {
         state: 'Processing',
         refundRef: result.refundRef,
         failureCode: null,
         updatedAt: processingAt,
       });
+      if (!row) return null;
       await appendCommerceAudit(tx, {
         projectId,
         actor,
@@ -618,6 +627,11 @@ export async function executeRefund(
       });
       return row;
     }, db);
+    if (!processing) {
+      // A webhook or manual confirmation already made the row terminal while the
+      // provider call was in flight; never regress Succeeded/Failed.
+      return getRefund(db, projectId, refundId);
+    }
     emitRefundLog(logger, processing);
     return processing;
   } catch (error) {
@@ -625,12 +639,13 @@ export async function executeRefund(
     if (error instanceof PaymentProviderError && error.definitive) {
       const failureCode = closedFailureCode(error.failureCode, 'INVALID_INPUT');
       const failed = await transaction(async (tx) => {
-        const row = await updateRefund(tx, projectId, refundId, {
+        const row = await updateUnresolvedRefund(tx, projectId, refundId, {
           state: 'Failed',
           failureCode,
           completedAt: failedAt,
           updatedAt: failedAt,
         });
+        if (!row) return null;
         await appendCommerceAudit(tx, {
           projectId,
           actor,
@@ -643,15 +658,17 @@ export async function executeRefund(
         });
         return row;
       }, db);
+      if (!failed) return getRefund(db, projectId, refundId);
       emitRefundLog(logger, failed);
       return failed;
     }
     const uncertain = await transaction(async (tx) => {
-      const row = await updateRefund(tx, projectId, refundId, {
+      const row = await updateUnresolvedRefund(tx, projectId, refundId, {
         state: 'Uncertain',
         refundRef: null,
         updatedAt: failedAt,
       });
+      if (!row) return null;
       await appendCommerceAudit(tx, {
         projectId,
         actor,
@@ -664,6 +681,7 @@ export async function executeRefund(
       });
       return row;
     }, db);
+    if (!uncertain) return getRefund(db, projectId, refundId);
     emitRefundLog(logger, uncertain);
     return uncertain;
   }
@@ -675,6 +693,17 @@ export async function executeRefund(
 
 type ReconcileOneOutcome = 'Succeeded' | 'Failed' | 'Processing' | 'Unresolved';
 
+function outcomeFromRefundState(state: RefundRow['state']): ReconcileOneOutcome {
+  if (state === 'Succeeded') return 'Succeeded';
+  if (state === 'Failed') return 'Failed';
+  if (state === 'Processing') return 'Processing';
+  return 'Unresolved';
+}
+
+function shouldLogNonTerminal(row: RefundRow): boolean {
+  return row.state !== 'Succeeded' && row.state !== 'Failed';
+}
+
 async function applyProviderProcessing(
   db: Db,
   row: RefundRow,
@@ -683,13 +712,14 @@ async function applyProviderProcessing(
   actor: 'owner' | 'system' | 'worker',
 ): Promise<RefundRow> {
   const updated = await transaction(async (tx) => {
-    const next = await updateRefund(tx, row.projectId, row.refundId, {
+    const next = await updateUnresolvedRefund(tx, row.projectId, row.refundId, {
       state: 'Processing',
       refundRef: result.refundRef,
       ...(result.providerRefundId ? { providerRefundId: result.providerRefundId } : {}),
       failureCode: null,
       updatedAt: at,
     });
+    if (!next) return null;
     await appendCommerceAudit(tx, {
       projectId: row.projectId,
       actor,
@@ -702,7 +732,7 @@ async function applyProviderProcessing(
     });
     return next;
   }, db);
-  return updated;
+  return updated ?? getRefund(db, row.projectId, row.refundId);
 }
 
 async function applyProviderFailed(
@@ -716,13 +746,14 @@ async function applyProviderFailed(
 ): Promise<RefundRow> {
   const failureCode = closedFailureCode(failureCodeInput, 'INVALID_INPUT');
   const updated = await transaction(async (tx) => {
-    const next = await updateRefund(tx, row.projectId, row.refundId, {
+    const next = await updateUnresolvedRefund(tx, row.projectId, row.refundId, {
       state: 'Failed',
       failureCode,
       completedAt: at,
       ...(providerRefundId ? { providerRefundId } : {}),
       updatedAt: at,
     });
+    if (!next) return null;
     await appendCommerceAudit(tx, {
       projectId: row.projectId,
       actor,
@@ -735,6 +766,10 @@ async function applyProviderFailed(
     });
     return next;
   }, db);
+  if (!updated) {
+    // Terminal state (Succeeded/Failed) won the race; do not overwrite or log.
+    return getRefund(db, row.projectId, row.refundId);
+  }
   emitRefundLog(logger, updated);
   return updated;
 }
@@ -748,11 +783,12 @@ async function markUnresolved(
   keepRefundRef: string | null,
 ): Promise<RefundRow> {
   const updated = await transaction(async (tx) => {
-    const next = await updateRefund(tx, row.projectId, row.refundId, {
+    const next = await updateUnresolvedRefund(tx, row.projectId, row.refundId, {
       state: 'Uncertain',
       refundRef: keepRefundRef,
       updatedAt: at,
     });
+    if (!next) return null;
     await appendCommerceAudit(tx, {
       projectId: row.projectId,
       actor,
@@ -769,7 +805,7 @@ async function markUnresolved(
     });
     return next;
   }, db);
-  return updated;
+  return updated ?? getRefund(db, row.projectId, row.refundId);
 }
 
 function getRefundMatches(
@@ -808,13 +844,13 @@ async function reconcileOneRow(
       );
     } catch {
       const next = await markUnresolved(db, row, now, actor, 'Unavailable', row.refundRef);
-      emitRefundLog(logger, next);
-      return { row: next, outcome: 'Unresolved' };
+      if (shouldLogNonTerminal(next)) emitRefundLog(logger, next);
+      return { row: next, outcome: outcomeFromRefundState(next.state) };
     }
     if (!getRefundMatches(row, sale, result)) {
       const next = await markUnresolved(db, row, now, actor, 'Mismatch', row.refundRef);
-      emitRefundLog(logger, next);
-      return { row: next, outcome: 'Unresolved' };
+      if (shouldLogNonTerminal(next)) emitRefundLog(logger, next);
+      return { row: next, outcome: outcomeFromRefundState(next.state) };
     }
     if (result.status === 'Succeeded') {
       const applied = await transaction(async (tx) => {
@@ -841,7 +877,7 @@ async function reconcileOneRow(
         actor,
         logger,
       );
-      return { row: next, outcome: 'Failed' };
+      return { row: next, outcome: outcomeFromRefundState(next.state) };
     }
     const next = await applyProviderProcessing(
       db,
@@ -850,8 +886,8 @@ async function reconcileOneRow(
       now,
       actor,
     );
-    emitRefundLog(logger, next);
-    return { row: next, outcome: 'Processing' };
+    if (shouldLogNonTerminal(next)) emitRefundLog(logger, next);
+    return { row: next, outcome: outcomeFromRefundState(next.state) };
   }
 
   let result: RefundLookupResult;
@@ -866,8 +902,8 @@ async function reconcileOneRow(
     );
   } catch {
     const next = await markUnresolved(db, row, now, actor, 'Unavailable', null);
-    emitRefundLog(logger, next);
-    return { row: next, outcome: 'Unresolved' };
+    if (shouldLogNonTerminal(next)) emitRefundLog(logger, next);
+    return { row: next, outcome: outcomeFromRefundState(next.state) };
   }
   if (result.status === 'Succeeded' && result.found) {
     const applied = await transaction(async (tx) => {
@@ -894,7 +930,7 @@ async function reconcileOneRow(
       actor,
       logger,
     );
-    return { row: next, outcome: 'Failed' };
+    return { row: next, outcome: outcomeFromRefundState(next.state) };
   }
   if (result.status === 'Processing' && result.found) {
     const next = await applyProviderProcessing(
@@ -908,12 +944,12 @@ async function reconcileOneRow(
       now,
       actor,
     );
-    emitRefundLog(logger, next);
-    return { row: next, outcome: 'Processing' };
+    if (shouldLogNonTerminal(next)) emitRefundLog(logger, next);
+    return { row: next, outcome: outcomeFromRefundState(next.state) };
   }
   const next = await markUnresolved(db, row, now, actor, result.status, null);
-  emitRefundLog(logger, next);
-  return { row: next, outcome: 'Unresolved' };
+  if (shouldLogNonTerminal(next)) emitRefundLog(logger, next);
+  return { row: next, outcome: outcomeFromRefundState(next.state) };
 }
 
 export type ReconcileOptions = {
@@ -1138,13 +1174,14 @@ export async function resolveUncertainRefund(
       return { refund: applied, outcome: 'Succeeded' };
     }
     const processing = await transaction(async (tx) => {
-      const next = await updateRefund(tx, row.projectId, row.refundId, {
+      const next = await updateUnresolvedRefund(tx, row.projectId, row.refundId, {
         state: 'Processing',
         refundRef: result.refundRef,
         providerRefundId: result.providerRefundId,
         failureCode: null,
         updatedAt: at,
       });
+      if (!next) return null;
       await appendCommerceAudit(tx, {
         projectId: row.projectId,
         actor: 'owner',
@@ -1157,6 +1194,10 @@ export async function resolveUncertainRefund(
       });
       return next;
     }, db);
+    if (!processing) {
+      const current = await getRefund(db, row.projectId, row.refundId);
+      return { refund: current, outcome: outcomeFromRefundState(current.state) };
+    }
     emitRefundLog(logger, processing);
     return { refund: processing, outcome: 'Processing' };
   }
@@ -1209,12 +1250,19 @@ export async function resolveUncertainRefund(
     );
   }
   const failed = await transaction(async (tx) => {
-    const next = await updateRefund(tx, row.projectId, row.refundId, {
-      state: 'Failed',
-      failureCode: 'NOT_FOUND',
-      completedAt: at,
-      updatedAt: at,
-    });
+    const next = await updateUnresolvedRefund(
+      tx,
+      row.projectId,
+      row.refundId,
+      {
+        state: 'Failed',
+        failureCode: 'NOT_FOUND',
+        completedAt: at,
+        updatedAt: at,
+      },
+      ['Uncertain'],
+    );
+    if (!next) return null;
     await appendCommerceAudit(tx, {
       projectId: row.projectId,
       actor: 'owner',
@@ -1227,6 +1275,10 @@ export async function resolveUncertainRefund(
     });
     return next;
   }, db);
+  if (!failed) {
+    const current = await getRefund(db, row.projectId, row.refundId);
+    return { refund: current, outcome: outcomeFromRefundState(current.state) };
+  }
   emitRefundLog(logger, failed);
   return { refund: failed, outcome: 'Failed' };
 }

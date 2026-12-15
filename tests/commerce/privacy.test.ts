@@ -119,11 +119,19 @@ describe('privacy', () => {
     expect(JSON.stringify(data)).not.toContain(otherSubject.saleId);
     expect(JSON.stringify(lines)).not.toContain(buyerRef);
     expect(JSON.stringify(lines)).not.toContain(saleA.saleId);
+    // Once ExportReady, processing again is refused (only Requested is processable).
+    await expect(
+      processDataRequest(db, PROJECT_A, request.requestId, { now: () => NOW, logger }),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
     const retrieved = await retrieveDataRequestExport(db, PROJECT_A, request.requestId, {
       now: () => NOW,
       logger,
     });
     expect(retrieved.request.state).toBe('Completed');
+    // A Completed request cannot be processed again either.
+    await expect(
+      processDataRequest(db, PROJECT_A, request.requestId, { now: () => NOW, logger }),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
     expect(retrieved.request.completedAt).not.toBeNull();
     expect(JSON.parse(retrieved.payload.body).sales[0].saleId).toBe(saleA.saleId);
     // CSV export also returns named format.

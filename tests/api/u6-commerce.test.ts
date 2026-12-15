@@ -18,7 +18,7 @@ import { SESSION_COOKIE, sealCookieValue } from '../../src/foundation/auth/sessi
 import { sessionStore } from '../../src/foundation/session/store';
 import { configureCommerceRuntime, resetCommerceRuntime } from '../../src/foundation/commerce/runtime';
 import { approveItem } from '../../src/foundation/content/reviewDesk';
-import { commerceDeliveries, commerceRefunds } from '../../src/foundation/db/u6-schema';
+import { commerceDataRequests, commerceDeliveries, commerceRefunds } from '../../src/foundation/db/u6-schema';
 import { createDelivery, createRefundRow } from '../../src/foundation/commerce/repo';
 import { auditRows } from '../fixtures/u1';
 import { closeTestDb, openTestDb } from '../setup';
@@ -489,10 +489,28 @@ describe('owner /api/commerce routes', () => {
     expect(processedBody.payload.data.buyer.buyerRef).toBe('subject-ref-route');
     expect(JSON.stringify(logs.lines)).not.toContain('subject-ref-route');
 
-    const retrieved = await requestsGet(
+    // GET stays read-only: it must refuse retrieval (no state mutation/audit).
+    const refusedGet = await requestsGet(
       request(
         `/api/commerce/privacy/requests?projectId=${PROJECT_A}&requestId=${exportRequest.request.requestId}`,
       ),
+    );
+    expect(refusedGet.status).toBe(400);
+    const [stillReady] = await db
+      .select()
+      .from(commerceDataRequests)
+      .where(eq(commerceDataRequests.requestId, exportRequest.request.requestId));
+    expect(stillReady?.state).toBe('ExportReady');
+    // Retrieval (state Completed + audit) happens only through the CSRF write action.
+    const retrieved = await requestsPost(
+      request('/api/commerce/privacy/requests', {
+        method: 'POST',
+        body: {
+          action: 'retrieve',
+          projectId: PROJECT_A,
+          requestId: exportRequest.request.requestId,
+        },
+      }),
     );
     expect(retrieved.status).toBe(200);
     expect(((await retrieved.json()) as { request: { state: string } }).request.state).toBe(

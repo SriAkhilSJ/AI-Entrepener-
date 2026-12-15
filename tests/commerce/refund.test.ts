@@ -14,7 +14,8 @@ import {
   refundOperationKey,
   resolveUncertainRefund,
 } from '../../src/foundation/commerce/refund';
-import { createRefundRow, getSale } from '../../src/foundation/commerce/repo';
+import { createRefundRow, findUnresolvedRefundForSale, getSale } from '../../src/foundation/commerce/repo';
+import type { GetRefundResult, RefundLookupResult } from '../../src/foundation/commerce/paymentClient';
 import { closeTestDb, openTestDb } from '../setup';
 import {
   NOW,
@@ -472,6 +473,105 @@ describe('refund', () => {
       { now: () => NOW, paymentClient: pay2.client },
     );
     expect(fresh.state).toBe('Processing');
+  });
+
+  it('late reconcile/check results (Processing, Failed, NotFound) never overwrite committed Succeeded and sale stays refundable', async () => {
+    async function waitFor(predicate: () => boolean): Promise<void> {
+      for (let i = 0; i < 200; i += 1) {
+        if (predicate()) return;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      throw new Error('waitFor timed out');
+    }
+    const cases: Array<{ state: 'Processing' | 'Uncertain'; mode: 'get' | 'lookup'; status: 'Processing' | 'Failed' | 'NotFound' }> = [
+      { state: 'Processing', mode: 'get', status: 'Processing' },
+      { state: 'Processing', mode: 'get', status: 'Failed' },
+      { state: 'Uncertain', mode: 'lookup', status: 'NotFound' },
+    ];
+    for (const testCase of cases) {
+      const sale = await seedPaidSale(db, fx, { amountMinor: 49_900 });
+      const seeded = await seedRefund(sale.saleId, {
+        state: testCase.state,
+        refundRef: testCase.mode === 'get' ? `rfnd_guard_${testCase.status}` : null,
+        updatedAt: new Date(NOW.getTime() - 5 * 60_000),
+        amountMinor: 20_000,
+      });
+      const pay = makeFakePaymentClient({ [sale.saleId]: sale.providerPaymentId });
+      let releaseGet!: (value: GetRefundResult) => void;
+      let releaseLookup!: (value: RefundLookupResult) => void;
+      let called = false;
+      const client = {
+        ...pay.client,
+        getRefund: (_projectId: string, refundRef: string) => {
+          called = true;
+          return new Promise<GetRefundResult>((resolve) => {
+            releaseGet = resolve;
+            void refundRef;
+          });
+        },
+        lookupRefund: () => {
+          called = true;
+          return new Promise<RefundLookupResult>((resolve) => {
+            releaseLookup = resolve;
+          });
+        },
+      };
+      const reconcilePromise = reconcileRefunds(db, { now: NOW, paymentClient: client });
+      await waitFor(() => called);
+      const applied = await applyRefundSucceeded(db, seeded.refundId, {
+        refundRef: testCase.mode === 'get' ? `rfnd_guard_${testCase.status}` : 'rfnd_guard_nf',
+        providerRefundId: testCase.mode === 'get' ? `rfnd_guard_${testCase.status}` : 'rfnd_guard_nf',
+        at: NOW,
+      });
+      expect(applied.state).toBe('Succeeded');
+      if (testCase.mode === 'get') {
+        releaseGet({
+          refundRef: `rfnd_guard_${testCase.status}`,
+          providerRefundId: `rfnd_guard_${testCase.status}`,
+          status: testCase.status as 'Processing' | 'Failed',
+          amountMinor: 20_000,
+          currency: 'INR',
+          paymentId: sale.providerPaymentId,
+          receipt: seeded.operationKey,
+          failureCode: testCase.status === 'Failed' ? 'INVALID_INPUT' : null,
+        });
+      } else {
+        releaseLookup({
+          found: false,
+          refundRef: null,
+          providerRefundId: null,
+          status: 'NotFound',
+          amountMinor: null,
+          currency: null,
+          paymentId: null,
+        });
+      }
+      await reconcilePromise;
+      const [row] = await db
+        .select()
+        .from(commerceRefunds)
+        .where(eq(commerceRefunds.refundId, seeded.refundId));
+      expect(row?.state).toBe('Succeeded');
+      const saleRow = await getSale(db, PROJECT_A, sale.saleId);
+      expect(saleRow.refundedMinor).toBe(20_000);
+      expect(saleRow.state).toBe('PartiallyRefunded');
+      expect(await findUnresolvedRefundForSale(db, PROJECT_A, sale.saleId)).toBeNull();
+      // The sale is not blocked for a further refund after the guard prevented
+      // the terminal regression.
+      const nextRefundId = crypto.randomUUID();
+      await createRefundRow(db, {
+        projectId: PROJECT_A,
+        refundId: nextRefundId,
+        saleId: sale.saleId,
+        provider: 'razorpay',
+        amountMinor: 10_000,
+        reason: 'remaining partial',
+        operationKey: `u6r-${nextRefundId}`,
+        state: 'Requested',
+        requestedAt: NOW,
+        updatedAt: NOW,
+      });
+    }
   });
 
   it('duplicate webhook + concurrent reconciliation cannot increment refundedMinor twice', async () => {

@@ -14,7 +14,10 @@ import {
 } from '../../src/foundation/db/u6-schema';
 import {
   COMMERCE_ERROR_CODES,
+  CommerceError,
   commerceHttpStatus,
+  jobFailureLogFields,
+  requestFailureLogFields,
 } from '../../src/foundation/commerce/errors';
 import {
   commissionFactId,
@@ -351,6 +354,41 @@ describe('U6 NFR verification', () => {
       .from(commerceFactOutbox)
       .where(eq(commerceFactOutbox.state, 'Pending'));
     expect(left).toHaveLength(5);
+  });
+
+  it('internal failure logs use closed two-field shapes and closed reason codes with no free-text message', () => {
+    const unexpected = jobFailureLogFields('checkout_expiry', new Error('SENTINEL raw db error'));
+    expect(Object.keys(unexpected).sort()).toEqual(['job', 'reasonCode']);
+    expect(unexpected).toEqual({ job: 'checkout_expiry', reasonCode: 'DELIVERY_UNAVAILABLE' });
+    expect(JSON.stringify(unexpected)).not.toContain('SENTINEL');
+    for (const job of ['checkout_expiry', 'refund_reconcile', 'fact_drain', 'retention_sweep'] as const) {
+      expect(jobFailureLogFields(job, new CommerceError('REFUND_PROCESSING', 'x'))).toEqual({
+        job,
+        reasonCode: 'REFUND_PROCESSING',
+      });
+    }
+    for (const route of ['buy_checkout', 'delivery_download', 'commerce_tick', 'commerce_owner_route'] as const) {
+      const fields = requestFailureLogFields(route);
+      expect(Object.keys(fields).sort()).toEqual(['reasonCode', 'route']);
+      expect(fields).toEqual({ route, reasonCode: 'DELIVERY_UNAVAILABLE' });
+    }
+    const tickSource = readFileSync(
+      join(process.cwd(), 'src', 'foundation', 'commerce', 'tick.ts'),
+      'utf8',
+    );
+    expect(tickSource).toContain("'shop.job_failed'");
+    expect(tickSource).not.toContain('commerce.tick_job_failed');
+    const routeSources = [
+      'src/app/api/commerce/tick/route.ts',
+      'src/app/api/buy/[token]/checkout/route.ts',
+      'src/app/api/commerce/delivery/[deliveryId]/route.ts',
+      'src/app/api/commerce/shared.ts',
+    ].map((path) => readFileSync(join(process.cwd(), path), 'utf8'));
+    for (const source of routeSources) {
+      expect(source).toContain("'shop.request_failed'");
+      expect(source).not.toMatch(/commerce\.(tick_failed|public_checkout_failed|delivery_download_failed|privacy_requests_)/);
+      expect(source).not.toContain('ENGINE_ERROR');
+    }
   });
 
   it('prevents PII, secrets and raw webhook payloads from reaching logs, audit details, outbox payloads and responses', async () => {

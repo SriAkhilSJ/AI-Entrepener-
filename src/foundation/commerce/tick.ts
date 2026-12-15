@@ -18,6 +18,7 @@ import type { MediaStore } from '../media/store';
 import type { Logger } from '../../shared/logger';
 import type { PaymentClient } from './paymentClient';
 import { resolveCommerceRuntime } from './runtime';
+import { jobFailureLogFields } from './errors';
 import { expireCheckouts } from './checkout';
 import { reconcileRefunds, type ReconcileResult } from './refund';
 import { drainFactOutbox, type DrainOutboxResult } from './outbox';
@@ -134,7 +135,8 @@ export async function runRetentionSweep(
   const budgetMs = budgetFor(now, options, DEDICATED_TICK_BUDGET_MS);
   return retentionSweep(db, {
     now,
-    deadlineAt: new Date(now.getTime() + budgetMs),
+    budgetMs,
+    wallNow: resolveWallNow(options),
     maxProjects: 10,
     maxRowsPerType: 500,
     logger: options.logger ?? runtime.logger,
@@ -182,10 +184,7 @@ export async function drainCommerceTick(
       });
       result.checkoutExpired = expired.expired;
     } catch (error) {
-      logger.error('commerce.tick_job_failed', {
-        job: 'checkout_expiry',
-        message: error instanceof Error ? error.message : 'unknown',
-      });
+      logger.error('shop.job_failed', jobFailureLogFields('checkout_expiry', error));
     }
   }
 
@@ -205,10 +204,7 @@ export async function drainCommerceTick(
       result.refundsFailed = reconciled.failed;
       result.refundsUnresolved = reconciled.unresolved;
     } catch (error) {
-      logger.error('commerce.tick_job_failed', {
-        job: 'refund_reconcile',
-        message: error instanceof Error ? error.message : 'unknown',
-      });
+      logger.error('shop.job_failed', jobFailureLogFields('refund_reconcile', error));
     }
   }
 
@@ -227,10 +223,7 @@ export async function drainCommerceTick(
       result.factsSent = drained.sent;
       result.factsFailed = drained.failed;
     } catch (error) {
-      logger.error('commerce.tick_job_failed', {
-        job: 'fact_drain',
-        message: error instanceof Error ? error.message : 'unknown',
-      });
+      logger.error('shop.job_failed', jobFailureLogFields('fact_drain', error));
     }
   }
 
@@ -238,7 +231,8 @@ export async function drainCommerceTick(
     try {
       const swept = await retentionSweep(db, {
         now,
-        deadlineAt: new Date(now.getTime() + remaining()),
+        budgetMs: remaining(),
+        wallNow,
         maxProjects: 10,
         maxRowsPerType: 500,
         logger,
@@ -248,10 +242,7 @@ export async function drainCommerceTick(
       result.retentionPolicies = swept.policiesProcessed;
       result.retentionRowsAffected = swept.rowsAffected;
     } catch (error) {
-      logger.error('commerce.tick_job_failed', {
-        job: 'retention_sweep',
-        message: error instanceof Error ? error.message : 'unknown',
-      });
+      logger.error('shop.job_failed', jobFailureLogFields('retention_sweep', error));
     }
   }
 

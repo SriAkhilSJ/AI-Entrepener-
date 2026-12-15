@@ -1,9 +1,16 @@
 /** Bounded U6 tick jobs: four runners, 45 s dedicated / 10 s reserved slices. */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../src/db/client';
-import { commerceCheckouts, commerceFactOutbox, commerceRefunds } from '../../src/foundation/db/u6-schema';
+import {
+  commerceBuyers,
+  commerceCheckouts,
+  commerceFactOutbox,
+  commerceRefunds,
+  commerceRetentionPolicies,
+} from '../../src/foundation/db/u6-schema';
+import { setRetentionPolicyService } from '../../src/foundation/commerce/privacy';
 import {
   drainCommerceTick,
   runCheckoutExpiry,
@@ -214,5 +221,36 @@ describe('U6 tick', () => {
   it('unfinished retention work stays for the next tick (<=10 projects per tick)', async () => {
     const result = await runRetentionSweep(db, { now: NOW });
     expect(result.projectsProcessed).toBeLessThanOrEqual(10);
+  });
+
+  it('drainCommerceTick retention sweep uses the injected wall clock/budget and still processes when injected now differs from wall time', async () => {
+    await seedPaidSale(db, fx, { amountMinor: 10_000 });
+    await db
+      .update(commerceBuyers)
+      .set({ createdAt: new Date(NOW.getTime() - 5 * 24 * 60 * 60 * 1000) })
+      .where(eq(commerceBuyers.projectId, PROJECT_A));
+    await setRetentionPolicyService(db, PROJECT_A, {
+      dataType: 'buyer_contact',
+      retentionDays: 1,
+      action: 'anonymize',
+    });
+    await db
+      .update(commerceRetentionPolicies)
+      .set({ updatedAt: new Date(NOW.getTime() - 2 * 24 * 60 * 60 * 1000) })
+      .where(
+        and(
+          eq(commerceRetentionPolicies.projectId, PROJECT_A),
+          eq(commerceRetentionPolicies.dataType, 'buyer_contact'),
+        ),
+      );
+    const { logger } = captureLogger();
+    // NOW is days behind the real wall clock in tests; the sweep must use the
+    // same wall clock/budget seam as the tick rather than Date.now() vs deadline.
+    const result = await drainCommerceTick(db, { now: NOW, maxSliceMs: 45_000, logger });
+    expect(result.retentionProjects).toBeGreaterThanOrEqual(1);
+    expect(result.retentionPolicies).toBeGreaterThanOrEqual(1);
+    expect(result.retentionRowsAffected).toBeGreaterThanOrEqual(1);
+    const [buyer] = await db.select().from(commerceBuyers).where(eq(commerceBuyers.projectId, PROJECT_A));
+    expect(buyer?.anonymizedAt).not.toBeNull();
   });
 });

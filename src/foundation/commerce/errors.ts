@@ -82,6 +82,36 @@ export function isCommerceError(error: unknown, code?: CommerceErrorCode): error
   return error instanceof CommerceError && (code === undefined || error.code === code);
 }
 
+export type FailureLogRoute =
+  | 'buy_checkout'
+  | 'delivery_download'
+  | 'commerce_tick'
+  | 'commerce_owner_route';
+
+export type TickJobName =
+  | 'checkout_expiry'
+  | 'refund_reconcile'
+  | 'fact_drain'
+  | 'retention_sweep';
+
+/** Closed failure reason for log events: CommerceError code or generic unavailable. */
+export function failureLogReason(error: unknown): CommerceErrorCode {
+  return error instanceof CommerceError ? error.code : 'DELIVERY_UNAVAILABLE';
+}
+
+export function jobFailureLogFields(
+  job: TickJobName,
+  error: unknown,
+): { job: TickJobName; reasonCode: CommerceErrorCode } {
+  return { job, reasonCode: failureLogReason(error) };
+}
+
+export function requestFailureLogFields(
+  route: FailureLogRoute,
+): { route: FailureLogRoute; reasonCode: 'DELIVERY_UNAVAILABLE' } {
+  return { route, reasonCode: 'DELIVERY_UNAVAILABLE' };
+}
+
 /** Maps a U4 / content-gate refusal code into the closed U6 set. */
 export function mapApprovalCode(code: unknown): CommerceErrorCode {
   if (code === 'APPROVAL_STALE' || code === 'AUTHORIZATION_EXPIRED') return 'APPROVAL_STALE';

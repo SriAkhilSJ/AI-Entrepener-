@@ -11,7 +11,11 @@ import {
 } from '@/foundation/auth/request';
 import { checkRateLimit } from '@/foundation/auth/rate-limit';
 import { downloadDelivery } from '@/foundation/commerce/delivery';
-import { commerceHttpStatus, CommerceError } from '@/foundation/commerce/errors';
+import {
+  commerceHttpStatus,
+  CommerceError,
+  requestFailureLogFields,
+} from '@/foundation/commerce/errors';
 import { logger } from '@/shared/logger';
 
 export const dynamic = 'force-dynamic';
@@ -51,9 +55,7 @@ export async function GET(
         commerceHttpStatus(error.code),
       );
     }
-    logger.error('commerce.delivery_download_failed', {
-      message: error instanceof Error ? error.message : 'unknown',
-    });
+    logger.error('shop.request_failed', requestFailureLogFields('delivery_download'));
     return failureResponse(
       { code: 'DELIVERY_UNAVAILABLE', message: 'The download is not available right now.', retryable: true },
       503,
