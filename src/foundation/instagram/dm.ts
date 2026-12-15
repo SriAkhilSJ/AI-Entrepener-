@@ -410,6 +410,7 @@ export async function reconcileDmMessage(
   const items: RecentMessageItem[] = [];
   try {
     let cursor: string | undefined;
+    let finished = false;
     for (let page = 0; page < MAX_CURSOR_PAGES; page += 1) {
       const result = await deps.client.listRecentMessages(
         projectId,
@@ -419,15 +420,20 @@ export async function reconcileDmMessage(
         cursor,
       );
       items.push(...result.items);
+      if (result.nextCursor) {
+        cursor = result.nextCursor;
+        if (page === MAX_CURSOR_PAGES - 1) {
+          throw new InstagramClientError('RECONCILIATION_UNAVAILABLE');
+        }
+        continue;
+      }
       if (!result.complete) {
         throw new InstagramClientError('RECONCILIATION_UNAVAILABLE');
       }
-      if (result.nextCursor === null || result.nextCursor === undefined) break;
-      cursor = result.nextCursor;
-      if (page === MAX_CURSOR_PAGES - 1) {
-        throw new InstagramClientError('RECONCILIATION_UNAVAILABLE');
-      }
+      finished = true;
+      break;
     }
+    if (!finished) throw new InstagramClientError('RECONCILIATION_UNAVAILABLE');
   } catch {
     const updated =
       (await updateDm(
@@ -1289,8 +1295,28 @@ export async function recordInboundDm(
       ),
     )
     .limit(1);
-  let conversation: ConversationRow;
   if (existingConversation) {
+    // Claim the inbound message first. A replayed provider message id must not
+    // extend or reopen the conversation window.
+    const [insertedMessage] = await tx
+      .insert(dmMessages)
+      .values({
+        projectId,
+        conversationId: existingConversation.conversationId,
+        direction: 'inbound',
+        providerMessageId: input.providerMessageId,
+        text: input.text,
+        state: 'Received',
+        createdAt: input.at,
+        updatedAt: input.at,
+      })
+      .onConflictDoNothing({
+        target: [dmMessages.projectId, dmMessages.providerMessageId],
+      })
+      .returning();
+    if (!insertedMessage) {
+      return { conversation: existingConversation, message: null };
+    }
     const [updated] = await tx
       .update(conversations)
       .set({
@@ -1306,30 +1332,28 @@ export async function recordInboundDm(
         ),
       )
       .returning();
-    conversation = updated ?? existingConversation;
-  } else {
-    const [inserted] = await tx
-      .insert(conversations)
-      .values({
-        projectId,
-        participantRef: input.participantRef,
-        state: 'Open',
-        lastInboundAt: input.at,
-        windowExpiresAt,
-        qualified: false,
-        outcome: 'None',
-        createdAt: input.at,
-        updatedAt: input.at,
-      })
-      .returning();
-    if (!inserted) throw new Error('conversation insert wrote no row');
-    conversation = inserted;
+    return { conversation: updated ?? existingConversation, message: insertedMessage };
   }
+  const [inserted] = await tx
+    .insert(conversations)
+    .values({
+      projectId,
+      participantRef: input.participantRef,
+      state: 'Open',
+      lastInboundAt: input.at,
+      windowExpiresAt,
+      qualified: false,
+      outcome: 'None',
+      createdAt: input.at,
+      updatedAt: input.at,
+    })
+    .returning();
+  if (!inserted) throw new Error('conversation insert wrote no row');
   const [insertedMessage] = await tx
     .insert(dmMessages)
     .values({
       projectId,
-      conversationId: conversation.conversationId,
+      conversationId: inserted.conversationId,
       direction: 'inbound',
       providerMessageId: input.providerMessageId,
       text: input.text,
@@ -1341,7 +1365,20 @@ export async function recordInboundDm(
       target: [dmMessages.projectId, dmMessages.providerMessageId],
     })
     .returning();
-  return { conversation, message: insertedMessage ?? null };
+  if (!insertedMessage) {
+    // A conflicting provider message id on a brand-new conversation cannot claim
+    // a window: remove the unused conversation row and report no new message.
+    await tx
+      .delete(conversations)
+      .where(
+        and(
+          eq(conversations.projectId, projectId),
+          eq(conversations.conversationId, inserted.conversationId),
+        ),
+      );
+    return { conversation: inserted, message: null };
+  }
+  return { conversation: inserted, message: insertedMessage };
 }
 
 export async function recordConversationOutcome(

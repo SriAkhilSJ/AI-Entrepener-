@@ -376,6 +376,7 @@ export async function reconcilePublication(
   }> = [];
   try {
     let cursor: string | undefined;
+    let finished = false;
     for (let page = 0; page < MAX_CURSOR_PAGES; page += 1) {
       const result = await deps.client.listRecentMedia(
         projectId,
@@ -384,15 +385,20 @@ export async function reconcilePublication(
         cursor,
       );
       items.push(...result.items);
+      if (result.nextCursor) {
+        cursor = result.nextCursor;
+        if (page === MAX_CURSOR_PAGES - 1) {
+          throw new InstagramClientError('RECONCILIATION_UNAVAILABLE');
+        }
+        continue;
+      }
       if (!result.complete) {
         throw new InstagramClientError('RECONCILIATION_UNAVAILABLE');
       }
-      if (result.nextCursor === null || result.nextCursor === undefined) break;
-      cursor = result.nextCursor;
-      if (page === MAX_CURSOR_PAGES - 1) {
-        throw new InstagramClientError('RECONCILIATION_UNAVAILABLE');
-      }
+      finished = true;
+      break;
     }
+    if (!finished) throw new InstagramClientError('RECONCILIATION_UNAVAILABLE');
   } catch {
     const updated =
       (await updatePublication(
@@ -684,22 +690,60 @@ export async function executePublishJob(
       },
       claimed.operationRef,
     );
-    const updated =
-      (await updatePublication(
-        db,
-        claimed,
-        {
-          state: 'Published',
-          platformPostId: result.publicationId,
-          permalink: result.permalink,
-          publishedAt: at,
-          failureCode: null,
-          failureReason: null,
-          nextAttemptAt: null,
-          updatedAt: at,
-        },
-        { whereState: 'Publishing' },
-      )) ?? claimed;
+    let updated: PublicationRow;
+    try {
+      updated =
+        (await updatePublication(
+          db,
+          claimed,
+          {
+            state: 'Published',
+            platformPostId: result.publicationId,
+            permalink: result.permalink,
+            publishedAt: at,
+            failureCode: null,
+            failureReason: null,
+            nextAttemptAt: null,
+            updatedAt: at,
+          },
+          { whereState: 'Publishing' },
+        )) ?? claimed;
+    } catch (error) {
+      if (sqlErrorCode(error) === '23505') {
+        const conflict =
+          (await updatePublication(
+            db,
+            claimed,
+            {
+              state: 'ManualReview',
+              failureCode: 'RECONCILIATION_AMBIGUOUS',
+              failureReason:
+                'Provider returned a post id already claimed by another publication; no resend was attempted.',
+              updatedAt: at,
+            },
+            { whereState: 'Publishing' },
+          )) ?? { ...claimed, state: 'ManualReview' as const };
+        await appendAudit(db, {
+          projectId,
+          actor,
+          action: 'instagram.publication_manual_review',
+          subjectKind: 'instagram_publication',
+          subjectId: claimed.publicationId,
+          details: { code: 'RECONCILIATION_AMBIGUOUS', attempt: claimed.attempt },
+          occurredAt: at,
+        });
+        logger.warn('instagram.publish', {
+          projectId,
+          publicationId: claimed.publicationId,
+          operationRef: claimed.operationRef,
+          state: conflict.state,
+          attempt: claimed.attempt,
+          failureCode: 'RECONCILIATION_AMBIGUOUS',
+        });
+        return { publicationId: claimed.publicationId, outcome: 'ManualReview' };
+      }
+      throw error;
+    }
     await appendAudit(db, {
       projectId,
       actor,

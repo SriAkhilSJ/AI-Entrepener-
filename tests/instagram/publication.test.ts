@@ -508,4 +508,89 @@ describe('publication lifecycle', () => {
       ),
     ).rejects.toMatchObject({ code: 'PLATFORM_POST_ALREADY_CLAIMED' });
   });
+
+  it('follows reconciliation cursor pages even when an intermediate page has complete=false and nextCursor', async () => {
+    const approved = await approvedContentItem(db, fx, { projectId: PROJECT_A, caption: 'paged caption' });
+    let pageCalls = 0;
+    const client = makeFakeClient({
+      async publish() {
+        throw new InstagramClientError('TIMEOUT', 'timed out');
+      },
+      async listRecentMedia(_projectId, _since, _until, after) {
+        pageCalls += 1;
+        if (!after) {
+          return {
+            items: [
+              {
+                providerMediaId: 'other-media',
+                caption: 'not our caption',
+                mediaType: 'IMAGE',
+                permalink: 'https://instagram.example/other',
+                timestamp: NOW.toISOString(),
+              },
+            ],
+            nextCursor: 'page-2',
+            complete: false,
+          };
+        }
+        expect(after).toBe('page-2');
+        return {
+          items: [
+            {
+              providerMediaId: 'ig-paged-match',
+              caption: 'paged caption',
+              mediaType: 'IMAGE',
+              mediaProductType: null,
+              permalink: 'https://www.instagram.com/p/ig-paged-match/',
+              timestamp: NOW.toISOString(),
+            },
+          ],
+          nextCursor: null,
+          complete: true,
+        };
+      },
+    });
+    configure(client);
+    const started = await startPublication(db, startInput(approved), { now: () => NOW });
+    await runPublish();
+    const after = await publicationById(started.publication.publicationId);
+    expect(after.state).toBe('Published');
+    expect(after.platformPostId).toBe('ig-paged-match');
+    expect(pageCalls).toBe(2);
+  });
+
+  it('handles a publish success whose provider post id is already claimed as ManualReview RECONCILIATION_AMBIGUOUS, without resending', async () => {
+    const approved = await approvedContentItem(db, fx, { projectId: PROJECT_A, caption: 'fresh caption' });
+    // Another Publication in the same project already claimed the id the provider will return.
+    await db.insert(publications).values({
+      projectId: PROJECT_A,
+      operationRef: 'existing-claim-op',
+      reviewItemId: approved.reviewItemId,
+      version: 99,
+      contentHash: 'existing-claim-hash',
+      kind: 'image',
+      payload: { kind: 'image', caption: 'old', media: [{ mediaId: 'm', order: 0 }] },
+      operationMarker: 'existing-claim-marker',
+      state: 'Published',
+      attempt: 1,
+      platformPostId: 'ig-post-1',
+      permalink: 'https://www.instagram.com/p/ig-post-1/',
+      publishedAt: NOW,
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    const client = makeFakeClient(); // default publish returns ig-post-1
+    configure(client);
+    const started = await startPublication(db, startInput(approved), { now: () => NOW });
+    await runPublish();
+    const after = await publicationById(started.publication.publicationId);
+    expect(after.state).toBe('ManualReview');
+    expect(after.failureCode).toBe('RECONCILIATION_AMBIGUOUS');
+    expect(after.failureReason).toContain('already claimed');
+    expect(after.platformPostId).toBeNull();
+    expect(client.calls.publish).toHaveLength(1);
+    expect(client.calls.listRecentMedia).toHaveLength(0);
+    const audits = await auditRows(db, PROJECT_A);
+    expect(audits.some((a) => a.action === 'instagram.publication_manual_review')).toBe(true);
+  });
 });

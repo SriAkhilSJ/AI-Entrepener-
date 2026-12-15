@@ -530,4 +530,86 @@ describe('dm lifecycle', () => {
     });
     expect(JSON.stringify(metrics.facts)).not.toContain('buyer-privacy');
   });
+
+  it('follows cursor pages in DM reconciliation when intermediate pages are complete=false with nextCursor', async () => {
+    const { conversation, reply } = await setupReply({ participantRef: 'buyer-paged' });
+    let pageCalls = 0;
+    const client = makeFakeClient({
+      async sendDm() {
+        throw new InstagramClientError('TIMEOUT', 'timed out');
+      },
+      async listRecentMessages(_projectId, _conversationRef, _since, _until, after) {
+        pageCalls += 1;
+        if (!after) {
+          return {
+            items: [
+              {
+                providerMessageId: 'other-msg',
+                conversationRef: 'buyer-paged',
+                fromRef: 'ig-account-alpha',
+                toRef: 'buyer-paged',
+                text: 'different text',
+                createdAt: NOW.toISOString(),
+              },
+            ],
+            nextCursor: 'dm-page-2',
+            complete: false,
+          };
+        }
+        expect(after).toBe('dm-page-2');
+        return {
+          items: [
+            {
+              providerMessageId: 'ig-paged-dm',
+              conversationRef: 'buyer-paged',
+              fromRef: 'ig-account-alpha',
+              toRef: 'buyer-paged',
+              text: reply.text,
+              createdAt: NOW.toISOString(),
+            },
+          ],
+          nextCursor: null,
+          complete: true,
+        };
+      },
+    });
+    configure(client);
+    const started = await startDmReply(db, startInput(conversation, reply), { now: () => NOW });
+    await runNextDmJob(db, { now: () => NOW });
+    const after = await dmById(started.message.messageId);
+    expect(after.state).toBe('Sent');
+    expect(after.providerMessageId).toBe('ig-paged-dm');
+    expect(pageCalls).toBe(2);
+  });
+
+  it('does not extend or reopen the 24h window when an existing inbound providerMessageId is replayed', async () => {
+    const conversation = await createConversation(db, { projectId: PROJECT_A, participantRef: 'buyer-replay' });
+    const first = await recordInboundDm(db, PROJECT_A, {
+      providerMessageId: 'inbound-dup',
+      participantRef: 'buyer-replay',
+      text: 'first delivery',
+      at: NOW,
+    });
+    expect(first.message).not.toBeNull();
+    await closeConversation(
+      db,
+      { projectId: PROJECT_A, conversationId: conversation.conversationId },
+      { now: () => NOW },
+    );
+    const later = new Date(NOW.getTime() + 2 * 60 * 60 * 1000);
+    const replay = await recordInboundDm(db, PROJECT_A, {
+      providerMessageId: 'inbound-dup',
+      participantRef: 'buyer-replay',
+      text: 'first delivery',
+      at: later,
+    });
+    expect(replay.message).toBeNull();
+    const rows = await db
+      .select()
+      .from(conversations)
+      .where(eq(conversations.conversationId, conversation.conversationId));
+    expect(rows[0]?.state).toBe('Closed');
+    expect(rows[0]?.lastInboundAt.getTime()).toBe(NOW.getTime());
+    expect(rows[0]?.windowExpiresAt.getTime()).toBe(NOW.getTime() + 24 * 60 * 60 * 1000);
+  });
 });

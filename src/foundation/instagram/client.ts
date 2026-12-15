@@ -213,7 +213,15 @@ export function createInstagramClient(config: InstagramAdapterConfig): Instagram
       const created = await requestJson<{ id?: string }>(projectId, `/${userId}/media`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...content, operation_ref: operationRef }),
+        // Only approved content fields travel to the provider. operationRef is
+        // kept local for audit/correlation and is never sent to Instagram.
+        body: JSON.stringify({
+          kind: content.kind,
+          caption: content.caption,
+          media: content.media,
+          ...(content.firstComment === undefined ? {} : { firstComment: content.firstComment }),
+          ...(content.locationId === undefined ? {} : { locationId: content.locationId }),
+        }),
       });
       if (!created.id) throw new InstagramClientError('UNKNOWN_OUTCOME', 'No container id returned.');
       const published = await requestJson<{ id?: string }>(projectId, `/${userId}/media_publish`, {
@@ -248,7 +256,8 @@ export function createInstagramClient(config: InstagramAdapterConfig): Instagram
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ recipient: { id: to }, message: { text }, operation_ref: operationRef }),
+          // No operation_ref / local correlation metadata is sent to Instagram.
+          body: JSON.stringify({ recipient: { id: to }, message: { text } }),
         },
       );
       const id = body.message_id ?? body.id;
@@ -284,8 +293,11 @@ export function createInstagramClient(config: InstagramAdapterConfig): Instagram
           permalink: row.permalink ?? null,
           timestamp: row.timestamp,
         }));
-        const next = body.paging?.next ? body.paging.cursors?.after ?? null : null;
-        return { items, nextCursor: next, complete: next === null };
+        const hasNext = Boolean(body.paging?.next);
+        const next = hasNext ? body.paging?.cursors?.after ?? null : null;
+        // complete is true only when no further page is indicated. A next page
+        // without a cursor is incomplete-and-unusable (callers treat as unavailable).
+        return { items, nextCursor: next, complete: !hasNext };
       } catch (error) {
         if (error instanceof InstagramClientError && error.code === 'RATE_LIMITED') throw error;
         throw new InstagramClientError(
@@ -324,8 +336,17 @@ export function createInstagramClient(config: InstagramAdapterConfig): Instagram
           text: row.message ?? null,
           createdAt: row.created_time,
         }));
-        const next = body.paging?.next ? body.paging.cursors?.after ?? null : null;
-        return { items, nextCursor: next, complete: next === null };
+        const hasNext = Boolean(body.paging?.next);
+        const next = hasNext ? body.paging?.cursors?.after ?? null : null;
+        // Meta Instagram Messaging exposes only the 20 most recent messages in a
+        // conversation. A full 20-item page is visibility-limited (not complete)
+        // even when the provider indicates no further page.
+        const visibilityLimited = items.length >= RECENT_MESSAGE_PAGE_LIMIT;
+        return {
+          items,
+          nextCursor: next,
+          complete: !hasNext && !visibilityLimited,
+        };
       } catch (error) {
         if (error instanceof InstagramClientError && error.code === 'RATE_LIMITED') throw error;
         throw new InstagramClientError(

@@ -142,6 +142,81 @@ describe('InstagramClient stub and adapter', () => {
     expect(RECENT_MESSAGE_PAGE_LIMIT).toBe(20);
   });
 
+  it('never sends operation_ref or local correlation metadata in provider publish/sendDm bodies', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      if (bodies.length === 1) return new Response(JSON.stringify({ id: 'container-1' }), { status: 200 });
+      if (bodies.length === 2) return new Response(JSON.stringify({ id: 'published-1' }), { status: 200 });
+      return new Response(JSON.stringify({ message_id: 'msg-1' }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const client = createInstagramClient({ getToken: async () => 't', fetchImpl });
+    await client.publish(
+      'p',
+      { kind: 'image', caption: 'approved caption', media: [{ mediaId: 'm', order: 0 }], firstComment: 'fc' },
+      auth,
+      'local-operation-ref-SECRET',
+    );
+    await client.sendDm('p', 'buyer', 'approved text', auth, 'local-dm-ref-SECRET');
+    expect(bodies).toHaveLength(3);
+    for (const body of bodies) {
+      const text = JSON.stringify(body);
+      expect(Object.keys(body)).not.toContain('operation_ref');
+      expect(Object.keys(body)).not.toContain('operationMarker');
+      expect(text).not.toContain('local-operation-ref-SECRET');
+      expect(text).not.toContain('local-dm-ref-SECRET');
+    }
+    expect(bodies[2]).toEqual({ recipient: { id: 'buyer' }, message: { text: 'approved text' } });
+  });
+
+  it('marks paging.next without a cursor and a full 20-message page as incomplete', async () => {
+    const responses = [
+      new Response(
+        JSON.stringify({
+          data: [{ id: 'm1', caption: 'c', media_type: 'IMAGE', timestamp: NOW.toISOString() }],
+          paging: { next: 'https://next-without-cursor' },
+        }),
+        { status: 200 },
+      ),
+      new Response(
+        JSON.stringify({
+          data: Array.from({ length: 20 }, (_, i) => ({
+            id: `msg-${i}`,
+            created_time: NOW.toISOString(),
+            from: { id: 'account' },
+            to: [{ id: 'buyer' }],
+            message: `text ${i}`,
+          })),
+        }),
+        { status: 200 },
+      ),
+      new Response(
+        JSON.stringify({
+          data: Array.from({ length: 19 }, (_, i) => ({
+            id: `short-${i}`,
+            created_time: NOW.toISOString(),
+            from: { id: 'account' },
+            to: [{ id: 'buyer' }],
+            message: `short ${i}`,
+          })),
+        }),
+        { status: 200 },
+      ),
+    ];
+    let index = 0;
+    const fetchImpl = (async () => responses[index++]!) as unknown as typeof fetch;
+    const client = createInstagramClient({ getToken: async () => 't', fetchImpl });
+    const media = await client.listRecentMedia('p', NOW.toISOString(), NOW.toISOString());
+    expect(media.complete).toBe(false);
+    expect(media.nextCursor).toBeNull();
+    const fullMessages = await client.listRecentMessages('p', 'buyer', NOW.toISOString(), NOW.toISOString());
+    expect(fullMessages.items).toHaveLength(20);
+    expect(fullMessages.complete).toBe(false);
+    const shortMessages = await client.listRecentMessages('p', 'buyer', NOW.toISOString(), NOW.toISOString());
+    expect(shortMessages.items).toHaveLength(19);
+    expect(shortMessages.complete).toBe(true);
+  });
+
   it('mounts incomplete/failed provider listings as RECONCILIATION_UNAVAILABLE and aborts timeouts', async () => {
     const fetchImpl = (async () => new Response('nope', { status: 500 })) as unknown as typeof fetch;
     const client = createInstagramClient({ getToken: async () => 't', fetchImpl });
