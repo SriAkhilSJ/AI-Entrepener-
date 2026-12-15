@@ -7,7 +7,7 @@ rules:
     category: authorization
     applies_to: Listing, U4 ReviewItem, U4 Approval
     trigger: creating, editing, publishing or checking out a listing
-    logic: IF a listing is shown publicly or checkout is requested THEN require state Approved and current version/contentHash matching an Approved U4 ReviewItem of kind listing + Active Approval; preview must show title, formatted priceMinor, whatBuyerReceives and real checkoutPath/URL; any edit increments version, recomputes canonical listing contentHash via shared reviewContentHash and returns to InReview; a public listing missing any required preview field is refused
+    logic: IF a listing is shown publicly or checkout is requested THEN read the U4 review item via reviewDesk.getReviewItem(db, projectId, reviewItemId) and approval via reviewDesk.getApproval(db, projectId, approvalId), require ReviewItem kind listing state Approved with current version/contentHash and Approval state Active bound to that exact version/contentHash; preview must show title, formatted priceMinor, whatBuyerReceives and real checkoutPath/URL; any edit increments version, recomputes canonical listing contentHash via shared reviewContentHash and returns to InReview; a public listing missing any required preview field is refused
     violation: an unapproved, edited or incomplete listing is never shown as purchasable
     source: FR7.2
 
@@ -16,16 +16,16 @@ rules:
     category: authorization
     applies_to: Listing, Sale, U4 Authorization
     trigger: buyer starts checkout for a listing
-    logic: IF checkout is requested THEN request a U4 Authorization via ApprovalGate.authorize with action sell, subjectId listingId, contentHash = listing.contentHash for the still-Active Approval; consume it via consumeAuthorization before calling C11 PaymentClient.createCheckout with (projectId, listingId, amountMinor, auth); amountMinor must equal listing priceMinor integer paise and the listing must still be Approved/version-matched; missing/expired/reused/mismatched authorization or paused project is refused and no provider call is made; createCheckout returns checkoutUrl + providerRef and creates a PendingCheckout Sale/checkout record, never a Paid sale
+    logic: IF checkout is requested THEN request a U4 Authorization via U4 approvalGate.authorize(db, ownerId, req) with action sell, subjectId listingId, contentHash = listing.contentHash for the still-Active Approval, then consume it via U4 approvalGate.consumeAuthorization(db, ownerId, authorizationId, tuple, options) (the U4 implementation handoff beside C9 request/approve/authorize) immediately before calling C11 PaymentClient.createCheckout with (projectId, listingId, amountMinor, auth); amountMinor must equal listing priceMinor integer paise and the listing must still be Approved/version-matched; missing/expired/reused/mismatched authorization or paused project is refused and no provider call is made; createCheckout returns checkoutUrl + providerRef and U6 records a Checkout row in state Pending, never a Sale or Paid sale
     violation: no checkout exists without owner approval and no sale is recorded from createCheckout alone
     source: FR7.3
 
   - id: BR6.3
     statement: A sale is recorded only from a signed payment webhook matching a known checkout, and replay cannot create a second sale.
     category: validation
-    applies_to: Sale, WebhookEvent, Buyer
+    applies_to: Checkout, Sale, WebhookEvent, Buyer
     trigger: POST /api/webhooks/payment arrives
-    logic: IF payment webhook arrives THEN verify raw-body signature with payment provider secret before parsing/writing (invalid/missing returns 401/403 and is audited with no domain row); parse event id and required payload (missing event id rejected 400 audited); resolve project/listing/checkout by providerRef written at checkout creation before any write; dedupe on (projectId, pay, event.id) so replay returns 200 with no second sale; only a confirmed payment event for the matching amount/currency marks the PendingCheckout Sale Paid (or records one Sale Paid if checkout record is separate), binds/creates minimized Buyer ref (no card data) and sets paidAt; providerPaymentId unique; amount/currency mismatch is refused and audited; sale writes one C7 fact kind sale with amountMinor/revenueMinor
+    logic: IF payment webhook arrives THEN verify raw-body signature with payment provider secret before parsing/writing (invalid/missing returns 401/403 and is audited with no domain row); parse event id and required payload (missing event id rejected 400 audited); resolve project/listing/Checkout by providerRef written at checkout creation before any write; record a payment WebhookEvent with unique (projectId, providerEventId = event.id) using ON CONFLICT DO NOTHING so replay returns 200 with no second sale; only a confirmed payment event for the matching Checkout amount/currency creates exactly one Sale in Paid (or DeliveryPending when a product file awaits delivery) linked to that Checkout, marks Checkout Confirmed/saleId, binds/creates minimized Buyer ref (no card data) and sets paidAt; at most one Sale per Checkout; providerPaymentId unique; amount/currency mismatch refused and audited; the Sale writes one C7 fact kind sale with amountMinor/revenueMinor
     violation: an unsigned or replayed webhook never creates or duplicates a sale, and a sale is never recorded without provider confirmation
     source: FR7.3, FR11.3
 
@@ -43,7 +43,7 @@ rules:
     category: authorization
     applies_to: Refund, Sale, U4 Authorization
     trigger: owner requests/authorizes refund or provider reports refund
-    logic: IF a refund is executed THEN require a consumed single-use U4 Authorization action refund bound to (projectId, saleId, amountMinor) with contentHash sha256('refund:<saleId>:<amountMinor>'); call C11 PaymentClient.refund(projectId, saleId, amountMinor, auth) with 30 s timeout; refuse reused/expired/mismatched/auth missing; IF provider reports a refund by signed webhook/result for providerRefundId THEN record/reconcile one Refund (dedupe providerRefundId) state Succeeded, increment Sale.refundedMinor and set PartiallyRefunded or Refunded; a refund never exceeds remaining refundable amount and never targets another sale; automation/AI never initiates a refund
+    logic: IF a refund is executed THEN require an owner-approved U4 ReviewItem kind refund and Active Approval, request Authorization via U4 approvalGate.authorize(db, ownerId, req) with action refund, subjectId saleId, amountMinor bound to contentHash sha256('refund:<saleId>:<amountMinor>'), consume it via U4 approvalGate.consumeAuthorization(db, ownerId, authorizationId, tuple, options) immediately before calling C11 PaymentClient.refund(projectId, saleId, amountMinor, auth) with 30 s timeout; refuse reused/expired/mismatched/auth missing; IF provider reports a refund by signed webhook/result for providerRefundId THEN record/reconcile one Refund (provider inherited from Sale; dedupe providerRefundId per provider) state Succeeded, increment Sale.refundedMinor and set PartiallyRefunded or Refunded; a refund never exceeds remaining refundable amount and never targets another sale; automation/AI never initiates a refund
     violation: no refund is issued without owner authorization and no sale is reversed by a mismatched refund
     source: FR7.5
 
@@ -95,11 +95,29 @@ rules:
   - id: BR6.11
     statement: Every U6 record is project-scoped, uses U2 MediaStore for product files, U4 Authorization for money/platform actions, C11 for provider calls and C7 for facts.
     category: authorization
-    applies_to: Offer, Listing, AffiliateLink, ClickOut, Sale, Buyer, Delivery, Refund, ContentDeal, DataRequest, RetentionPolicy, CommissionImport
+    applies_to: Offer, Listing, AffiliateLink, ClickOut, Checkout, Sale, Buyer, Delivery, Refund, ContentDeal, DataRequest, RetentionPolicy, CommissionImport, WebhookEvent
     trigger: any U6 read, write or external call
     logic: IF a record belongs to another project THEN NotFound; IF product file media is read/stored THEN use U2 MediaStore project-scoped MediaObject/deliveryLink and never accept cross-project media; IF checkout/refund is called THEN call PaymentClient C11 only with a consumed U4 Authorization; IF money/click/sale facts are emitted THEN use C7 MetricsPort.recordFact with deterministic factId (no PII); U6 never approves listings, never sends Instagram messages, never calls the payment provider for checkout or refund without a consumed owner authorization, and never reads another unit's private tables except typed ports; secrets stay in U1 Vault and never appear in logs/responses/bundles
     violation: no cross-project access, no provider call without authorization, no secret or PII leak, no bypass of typed boundaries
     source: FR11.2, FR11.5
+
+  - id: BR6.12
+    statement: Links shared in DM sales are only the project's approved listing/checkout path or active tracked affiliate link; U6 supplies link/outcome facts while U5 owns DM sending and the 24-hour window.
+    category: authorization
+    applies_to: Listing, AffiliateLink, Checkout, ClickOut, Sale, U5 dm_reply
+    trigger: a DM reply shares a link/listing or a DM-originated visit is attributed
+    logic: IF a DM reply would share a purchase link THEN U6 returns only an approved same-project listing checkoutPath (/buy/<token> for an Approved listing) or an active same-project AffiliateLink token (`/go/<token>`); U6 never creates/edits U5 dm_reply items or sends DMs — U5 requires its own approved dm_reply ReviewItem, DM hash and open 24-hour window; DM sales/clicks are recorded by U6 as ordinary ClickOut/Sale facts (with deterministic factIds) through C7 MetricsPort so U7 learns from them, never by reading U5 tables
+    violation: no DM reply can share an unapproved or foreign-project link, and DM outcomes reach learning only through recorded C7 click/sale facts
+    source: FR7.8
+
+  - id: BR6.13
+    statement: Every public action is audited with actor, time, project and reason/action, and no public action bypasses owner approval or the typed ports.
+    category: policy
+    applies_to: Checkout, Sale, Delivery, Refund, AffiliateLink, ClickOut, ContentDeal, DataRequest, WebhookEvent
+    trigger: checkout creation, signed payment confirmation, delivery issuance/download, refund execution/provider report, affiliate link creation/redirect, content-deal transitions, privacy request/export/deletion
+    logic: IF any public action or state change occurs THEN append one U1 audit entry in the same transaction naming projectId, actor (owner/system/worker), occurredAt, stable action verb and reason/code where applicable, with no customer PII/secrets/raw webhook body in details; checkout/refund require a consumed U4 owner authorization; signed webhook events record system actor and event/outcome; data export/deletion audit names requestId/kind/resultRef only; all external calls use C11/U2 MediaStore/C7/U4 ports
+    violation: no public action is unaudited or runs without actor/time/reason and required authorization
+    source: FR11.4
 ```
 
 ## Summary
@@ -117,3 +135,5 @@ rules:
 | BR6.9 | Customer data minimized, project-scoped, retained per policy, never logged | FR11.5 |
 | BR6.10 | Export named format same subject; deletion anonymizes PII, keeps audited financial records | FR11.5 |
 | BR6.11 | Project-scoped; MediaStore/C11/C7/U4 ports; no cross-project or secret/PII leak | FR11.2/FR11.5 |
+| BR6.12 | DM sales share only approved `/buy`/active `/go` links; U5 owns DM send/window; C7 click/sale facts feed learning | FR7.8 |
+| BR6.13 | Every public action audited with actor/time/project/reason; no unauthorized public action | FR11.4 |

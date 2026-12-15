@@ -10,15 +10,15 @@ Stories implemented here: **US9.1** (sell through DMs — U6 supplies approved `
 
 1. The owner creates an `Offer` for the project (kind `affiliate | own_product | content_deal`; own-product price is integer paise). U6 persists it project-scoped and audits.
 2. For a listing, U6 creates/edits a `Listing` Draft/InReview with title, price, currency, what the buyer receives, checkout path/URL and optional same-project U2 MediaStore `product_file` media id. Any edit increments `version`, recomputes the canonical listing content hash through the shared `reviewContentHash('listing', preview)` helper, and sets state `InReview`.
-3. The listing's preview (title, price, whatBuyerReceives, real checkout link, file visibility) is submitted into U4 ReviewDesk as a `ReviewItem` of kind `listing`; the owner approves it there (C9). U6 reads the Approved ReviewItem + Active Approval bound to the current version/contentHash and sets the Listing `Approved` (public). An unapproved or edited listing can never be shown as purchasable (BR6.1).
+3. The listing's preview (title, price, whatBuyerReceives, real checkout link, file visibility) is submitted into U4 ReviewDesk as a `ReviewItem` of kind `listing`; the owner approves it there (C9). U6 reads the Approved ReviewItem + Active Approval via the U4 reviewDesk typed accessors `getReviewItem(db, projectId, reviewItemId)` and `getApproval(db, projectId, approvalId)`, requires kind listing, state Approved, current version/contentHash and Approval state Active, and sets the Listing `Approved` (public). An unapproved or edited listing can never be shown as purchasable (BR6.1).
 4. Public preview always shows the price, what the buyer receives and the real `/buy/<token>` checkout path/URL; missing fields refuse public display/checkout (BR6.1).
 
 ### W2 — Checkout and confirmed sale
 
-1. Buyer opens the approved listing's checkout path. U6 requires `Listing.state = Approved` with current version/contentHash matching the U4 Approved ReviewItem; it requests a U4 `Authorization` with action `sell`, subjectId `listingId`, contentHash `listing.contentHash` via `ApprovalGate.authorize`, then consumes it via U4's `consumeAuthorization` (exact project/action/subject/version/hash/amount tuple) immediately before the provider call (BR6.2).
-2. U6 calls C11 `PaymentClient.createCheckout(projectId, listingId, amountMinor, auth)` with a 30 s timeout, amount integer paise equal to listing price. U6 records a `Sale` in `PendingCheckout` (or checkout record linked to providerRef) with `providerRef`, listing id/version/hash, buyer minimized reference, amount/currency; createCheckout alone never creates a Paid sale. Missing/expired/reused/mismatched authorization, paused project or non-approved listing refuses with no provider call (BR6.2).
-3. `POST /api/webhooks/payment` receives provider callbacks. U6 verifies the raw body signature against the provider secret before parsing or writing; invalid/missing signature returns 401/403 and is audited with no domain row. A body without an event id is rejected 400 and audited (C12). After verification, U6 resolves project/listing/checkout from `providerRef` before any domain write, records a dedupe event key `(projectId, "pay", event.id)` with unique/`ON CONFLICT DO NOTHING` handling; a replay returns 200 with no second sale (BR6.3).
-4. A confirmed payment event for a known checkout with matching amount/currency marks the Sale `Paid` (sets `paidAt`, providerPaymentId, one minimized Buyer reference, `state = Paid` or `DeliveryPending` if a product file awaits delivery). ProviderPaymentId is unique. Amount/currency mismatch is refused and audited. A sale records one C7 `MetricsPort.recordFact` kind `sale` with deterministic factId, amount/revenueMinor and no PII (BR6.3). A Paid sale without a Delivery is visibly `DeliveryPending` when read by U8/U7 (BR6.4).
+1. Buyer opens the approved listing's checkout path. U6 requires `Listing.state = Approved` with current version/contentHash matching the U4 Approved ReviewItem (read via U4 `getReviewItem`/`getApproval`); it requests a U4 `Authorization` with action `sell`, subjectId `listingId`, contentHash `listing.contentHash` via the U4 `approvalGate.authorize(db, ownerId, req)` call, then consumes it via the U4 `approvalGate.consumeAuthorization(db, ownerId, authorizationId, tuple, options)` handoff (exact project/action/subject/version/hash/amount tuple) immediately before the provider call (BR6.2).
+2. U6 calls C11 `PaymentClient.createCheckout(projectId, listingId, amountMinor, auth)` with a 30 s timeout, amount integer paise equal to listing price. U6 records a separate `Checkout` row in state `Pending` with unique `(provider, providerRef)`, listing id/version/hash, amount/currency; createCheckout alone never creates a `Sale`. Missing/expired/reused/mismatched authorization, paused project or non-approved listing refuses with no provider call (BR6.2).
+3. `POST /api/webhooks/payment` receives provider callbacks. U6 verifies the raw body signature against the provider secret before parsing or writing; invalid/missing signature returns 401/403 and is audited with no domain row. A body without an event id is rejected 400 and audited (C12). After verification, U6 resolves project/listing/Checkout from `providerRef` before any domain write, records a payment `WebhookEvent` with unique `(projectId, providerEventId = event.id)` using `ON CONFLICT DO NOTHING`; a replay returns 200 with no second sale (BR6.3, BR6.13).
+4. A confirmed payment event for a known Checkout with matching amount/currency creates exactly one `Sale` in `Paid` (or `DeliveryPending` when a product file awaits delivery) linked to that Checkout (`Checkout.state = Confirmed`, `saleId`), sets `paidAt`, providerPaymentId, one minimized Buyer reference. At most one Sale exists per Checkout; ProviderPaymentId is unique. Amount/currency mismatch is refused and audited. The Sale records one C7 `MetricsPort.recordFact` kind `sale` with deterministic factId, amount/revenueMinor and no PII (BR6.3). A Paid sale without a Delivery is visibly `DeliveryPending` when read by U8/U7 (BR6.4). All state changes audit actor/time/project/reason (BR6.13).
 
 ### W3 — Private delivery
 
@@ -29,7 +29,7 @@ Stories implemented here: **US9.1** (sell through DMs — U6 supplies approved `
 ### W4 — Refund
 
 1. The owner initiates a refund for a named Sale and amount through the console/U4 approval flow; U4 `authorizeRefund`/ApprovalGate mints a single-use Authorization with action `refund`, subjectId `saleId`, amountMinor and contentHash `sha256('refund:<saleId>:<amountMinor>')` from an Approved refund ReviewItem. U6 never creates a refund authorization and the AI/automation never issues a refund (BR6.5).
-2. On owner refund execution, U6 consumes that Authorization via U4's `consumeAuthorization` (exact tuple, single-use, hash recomputed) before calling C11 `PaymentClient.refund(projectId, saleId, amountMinor, auth)` with a 30 s timeout. Missing/expired/reused/mismatched/unapproved/paused is refused and no provider call is made; U6 records a `Refund` `Requested/Processing` linked to the named Sale and amount (BR6.5).
+2. On owner refund execution, U6 requests the Authorization via U4 `approvalGate.authorize(db, ownerId, req)` and consumes it via U4 `approvalGate.consumeAuthorization(db, ownerId, authorizationId, tuple, options)` (exact tuple, single-use, hash recomputed) before calling C11 `PaymentClient.refund(projectId, saleId, amountMinor, auth)` with a 30 s timeout. Missing/expired/reused/mismatched/unapproved/paused is refused and no provider call is made; U6 records a `Refund` `Requested/Processing` linked to the named Sale and amount (BR6.5).
 3. Provider report/result/webhook for `providerRefundId` is recorded/reconciled once (dedupe providerRefundId) as `Succeeded`, increments `Sale.refundedMinor` without exceeding `amountMinor`, and sets `Sale.state = Refunded` when fully refunded or `PartiallyRefunded` when partial. A failure records `Failed` with `failureCode`; a mismatch target/amount is never applied to another sale. The reversal is visible in the dashboard/profit facts via C7 (BR6.5).
 
 ### W5 — Affiliate links, tracked clicks and commission imports
@@ -65,20 +65,33 @@ stateDiagram-v2
   Archived --> [*]
 ```
 
+### Checkout
+
+```mermaid
+stateDiagram-v2
+  [*] --> Pending : createCheckout returns providerRef (Checkout only, no Sale)
+  Pending --> Confirmed : signed confirmed payment webhook creates one Sale
+  Pending --> Pending : replayed/mismatched webhook - no second Sale
+  Pending --> Expired : checkout expires
+  Confirmed --> [*]
+  Expired --> [*]
+```
+
 ### Sale
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PendingCheckout : createCheckout returns providerRef (not a sale)
-  PendingCheckout --> Paid : signed confirmed payment webhook matches providerRef/amount
-  PendingCheckout --> PendingCheckout : replayed webhook - no second sale
+  [*] --> Paid : signed confirmed payment webhook creates Sale for known Checkout
   Paid --> DeliveryPending : product file pending delivery
   Paid --> Delivered : no file / delivery issued
   DeliveryPending --> Delivered : private delivery issued
   Paid --> PartiallyRefunded : provider-confirmed partial refund
-  Delivered --> PartiallyRefunded : provider-confirmed partial refund
-  PartiallyRefunded --> Refunded : provider-confirmed full remaining refund
   Paid --> Refunded : provider-confirmed full refund
+  DeliveryPending --> PartiallyRefunded : provider-confirmed partial refund
+  DeliveryPending --> Refunded : provider-confirmed full refund
+  Delivered --> PartiallyRefunded : provider-confirmed partial refund
+  Delivered --> Refunded : provider-confirmed full refund
+  PartiallyRefunded --> Refunded : provider-confirmed full remaining refund
 ```
 
 ### Delivery
@@ -105,7 +118,8 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> Requested : owner refund authorization + provider call
   Requested --> Processing : provider accepted
-  Processing --> Succeeded : provider-confirmed refundRefundId
+  Requested --> Failed : provider error - failureCode
+  Processing --> Succeeded : provider-confirmed providerRefundId
   Processing --> Failed : provider error - failureCode
   Succeeded --> [*]
   Failed --> [*]
@@ -147,7 +161,8 @@ erDiagram
   Offer ||--o{ Listing : offers
   Offer ||--o{ AffiliateLink : links
   AffiliateLink ||--o{ ClickOut : redirects
-  Listing ||--o{ Sale : sold_as
+  Listing ||--o{ Checkout : checked_out
+  Checkout ||--o| Sale : confirms
   Buyer ||--o{ Sale : buys
   Sale ||--o| Delivery : delivers
   Sale ||--o{ Refund : refunded_by
@@ -155,6 +170,7 @@ erDiagram
   Offer ||--o{ ContentDeal : deals
   Project ||--o{ RetentionPolicy : governs
   Project ||--o{ DataRequest : requests
+  Project ||--o{ WebhookEvent : dedupes
 ```
 
 ## Derived rules summary
@@ -172,3 +188,5 @@ erDiagram
 | BR6.9 | Customer data minimized, project-scoped, retained, never logged |
 | BR6.10 | Same-subject export; deletion anonymizes PII and keeps audited financial records |
 | BR6.11 | Project-scoped; MediaStore/C11/C7/U4 ports; no secret/PII leak |
+| BR6.12 | DM sales share only approved `/buy`/active `/go` links; U5 owns DM send/window; C7 facts feed learning |
+| BR6.13 | Every public action audited with actor/time/project/reason; no unauthorized public action |

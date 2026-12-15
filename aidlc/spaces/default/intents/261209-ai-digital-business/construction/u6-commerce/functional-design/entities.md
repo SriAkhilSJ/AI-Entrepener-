@@ -87,8 +87,29 @@ entities:
       - "buyerRef is project-scoped and minimizes PII; raw payment credentials/card data are never stored"
       - "deletion request sets buyerRef/email/name to anonymized placeholder, sets anonymizedAt, and leaves Sale/Refund financial records intact in minimized form"
 
+  - name: Checkout
+    description: The checkout intent created by C11 createCheckout and resolved by the signed payment webhook; createCheckout alone never creates a Sale.
+    attributes:
+      - {name: checkoutId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: listingId, type: identifier, required: true}
+      - {name: listingVersion, type: integer, required: true}
+      - {name: listingContentHash, type: string, required: true}
+      - {name: provider, type: string, required: true}
+      - {name: providerRef, type: string, required: true, unique: true, scope: provider}
+      - {name: amountMinor, type: integer, required: true, min: 0}
+      - {name: currency, type: string, required: true}
+      - {name: state, type: enum, required: true, values: [Pending, Confirmed, Expired]}
+      - {name: saleId, type: identifier, required: false, unique: true}
+      - {name: createdAt, type: timestamp, required: true}
+      - {name: completedAt, type: timestamp, required: false}
+    constraints:
+      - "created only after a consumed single-use U4 sell authorization for an Approved listing version/contentHash; amountMinor equals listing priceMinor integer paise"
+      - "(provider, providerRef) is unique; a payment webhook resolves the Checkout by providerRef before any domain write"
+      - "Pending -> Confirmed happens only when the matching signed payment webhook creates the one Sale and sets saleId; at most one Sale exists per Checkout; createCheckout alone never creates a Sale"
+
   - name: Sale
-    description: One provider-confirmed purchase of a listing; created only from a signed payment webhook matching a checkout.
+    description: One provider-confirmed purchase of a listing; created only by the signed payment webhook that confirms a known Checkout.
     attributes:
       - {name: saleId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
@@ -101,14 +122,14 @@ entities:
       - {name: providerRef, type: string, required: true, description: "checkout/order reference from createCheckout"}
       - {name: amountMinor, type: integer, required: true, min: 0}
       - {name: currency, type: string, required: true}
-      - {name: state, type: enum, required: true, values: [PendingCheckout, Paid, DeliveryPending, Delivered, PartiallyRefunded, Refunded]}
+      - {name: state, type: enum, required: true, values: [Paid, DeliveryPending, Delivered, PartiallyRefunded, Refunded]}
       - {name: paidAt, type: timestamp, required: false}
       - {name: refundedMinor, type: integer, required: true, default: 0, min: 0}
       - {name: createdAt, type: timestamp, required: true}
       - {name: updatedAt, type: timestamp, required: true}
     constraints:
-      - "a Sale is created only after a signed payment webhook confirms payment for a known providerRef; createCheckout alone never creates a Sale"
-      - "providerPaymentId and (provider, providerRef) uniqueness ensure a replayed webhook creates no second Sale"
+      - "a Sale is created only by the signed payment webhook that confirms a known Checkout (providerRef); createCheckout creates only a Checkout Pending row and never creates a Sale"
+      - "at most one Sale exists per Checkout (unique checkoutId); providerPaymentId and (provider, providerRef) uniqueness plus the payment WebhookEvent dedupe ensure a replayed webhook creates no second Sale"
       - "amountMinor is integer paise equal to the approved listing price at checkout; a mismatch is refused and audited"
       - "refundedMinor <= amountMinor; Refunded requires refundedMinor = amountMinor; PartiallyRefunded requires 0 < refundedMinor < amountMinor"
       - "a Paid sale without a Delivery remains visibly DeliveryPending until delivery is issued/recorded"
@@ -138,6 +159,7 @@ entities:
       - {name: refundId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
       - {name: saleId, type: identifier, required: true}
+      - {name: provider, type: string, required: true, description: "payment provider inherited from the Sale for providerRefundId dedupe"}
       - {name: amountMinor, type: integer, required: true, min: 0}
       - {name: reason, type: string, required: true}
       - {name: providerRefundId, type: string, required: false, unique: true, scope: provider}
@@ -173,6 +195,7 @@ entities:
     attributes:
       - {name: dealId, type: identifier, required: true, unique: true}
       - {name: projectId, type: identifier, required: true}
+      - {name: offerId, type: identifier, required: true, description: "same-project Offer of kind content_deal"}
       - {name: clientRef, type: string, required: true}
       - {name: title, type: string, required: true}
       - {name: deliverables, type: array, required: true, shape: "[{name, dueAt?, approvedAt?, approvedBy?}]"}
@@ -184,6 +207,7 @@ entities:
       - {name: createdAt, type: timestamp, required: true}
       - {name: updatedAt, type: timestamp, required: true}
     constraints:
+      - "offerId must reference a same-project Offer of kind content_deal; another project's offer is refused NotFound"
       - "deliverables are non-empty; each deliverable records approval before the deal can be Approved"
       - "Payment is owner-confirmed only (ownerConfirmedPayment=true + timestamp); no automated invoice is generated or sent in v1"
 
@@ -220,8 +244,21 @@ entities:
       - "deletion removes or anonymizes customer PII and leaves Sale/Refund financial records retained in minimized form; completion is audited"
       - "every request/export/deletion is audited; logs and bundles never contain secrets or customer records"
       - "project-scoped; another project's data is never included"
+
+  - name: WebhookEvent
+    description: Signed payment webhook dedupe record keyed by project + provider event id (C12).
+    attributes:
+      - {name: eventId, type: identifier, required: true, unique: true}
+      - {name: projectId, type: identifier, required: true}
+      - {name: providerEventId, type: string, required: true, unique: true, scope: project}
+      - {name: eventType, type: string, required: true}
+      - {name: receivedAt, type: timestamp, required: true}
+      - {name: processedAt, type: timestamp, required: false}
+    constraints:
+      - "recorded only after raw-body signature verification; missing event id rejected 400 and audited before any domain write"
+      - "(projectId, providerEventId) unique with ON CONFLICT DO NOTHING so a replayed webhook returns 200 with no second Sale/domain row; event key is (projectId, pay, event.id)"
 ```
 
 ## Summary
 
-Eleven records. Offers, listings, affiliate links, click-outs, buyers, sales, deliveries, refunds, commission imports, content deals, retention policies and data requests cover U6's money/customer path. Approval/authorization remain U4's (C9) and checkout/refund calls go only through C11 `PaymentClient`; facts go to U7 through C7 `MetricsPort`; media links come only from U2 MediaStore (C6); privacy never retains more customer PII than the financial record needs.
+Fourteen records. Checkout records checkout intent while Sale exists only after signed payment confirmation; WebhookEvent stores payment event dedupe. Offers, listings, affiliate links, click-outs, buyers, sales, deliveries, refunds, commission imports, content deals, retention policies and data requests cover U6's money/customer path. Approval/authorization remain U4's (C9) and checkout/refund calls go only through C11 `PaymentClient`; facts go to U7 through C7 `MetricsPort`; media links come only from U2 MediaStore (C6); privacy never retains more customer PII than the financial record needs.
