@@ -63977,3 +63977,574 @@
 **Context**: construction > u5-instagram > code-generation > unit-test-instructions.md
 
 ---
+
+## Question Asked
+**Timestamp**: 2026-12-15T11:55:06Z
+**Event**: QUESTION_ASKED
+**Question Id**: e62a9fc0
+**Question Type**: plan-approval
+**Question Chat**: ses_da46e606affe6a11VzqR7xxyRZ
+**Question Shows**: sha256:fc3d2c0cc95060ac1269d5a24a7176e9836c5bd5b2eadd37387abdb271ea3b75
+**Stage**: code-generation
+**Unit**: u5-instagram
+**Ask Id**: 364b0e4361d4a478859c6bc482903618
+**Options**: ["Approve Plan","Request Changes","I'll edit the files"]
+**Question Text SHA-256**: 217a75ce785437cd1a8b489a824ee04f37b26d545796f6d44ea43e83df600768
+**Questions File**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-questions.md
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-15T12:09:58Z
+**Event**: HUMAN_TURN
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Origin**: person
+**Source**: typed
+**Message Id**: b86c5b27
+**Open Questions**: cb386885, e62a9fc0
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-questions.md","entries":{"Plan Approval":"34733ff1a0561e8f"}}
+
+---
+
+## Question Answered
+**Timestamp**: 2026-12-15T12:10:58Z
+**Event**: QUESTION_ANSWERED
+**Stage**: code-generation
+**Details**: Request Changes
+**Checkpoint**: plan-approval
+**Plan Target**: unit:u5-instagram
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Asked By**: engine
+**User Input**: Fix DmMessage.providerMessageId nullability so inbound Received and outbound Sent require it while outbound Pending/Reconciling/ManualReview/Failed/BlockedReconnect may have null. Remove stale operation-marker retry behavior from DmMessage constraints and BR5.12 heading. Make ManualReview resolution concurrency-safe with an atomic state-conditional claim so only one request claims the row, consumes the fresh authorization, and enqueues the public operation; add a unique partial index on publication(project_id, platform_post_id) where platform_post_id is not null and concurrent resolution tests. Align shared C10 contract to distinguish local intent deduplication from provider-side idempotency, treat 5xx as uncertain without automatic resend, allow only definitive rate-limit controlled retry or explicit owner-authorized new attempt from ManualReview.
+**Person Reply**: Worked for 1m 31s\n\nI found one blocking inconsistency in `88285db`, so I’m not ready to approve it yet.\n\nThe plan defines `dm_message.provider_message_id` as NOT NULL, but also requires U5 to insert an outbound `Pending` intent before calling Instagram. At that point, the provider message ID does not exist. The column must be nullable for pending outbound messages, while remaining required for inbound `Received` messages and outbound `Sent` messages. The entity definition and SQL/Drizzle plan need to agree on that distinction.\n\n### Decision: 2\. Request Changes\n\nNot approved yet\n\nThe important reliability correction is now in place: uncertain outcomes do not automatically resend, and a clean-but-empty reconciliation result goes to `ManualReview`, not another public attempt. That resolves the major issue from the previous review.\n\nI found four remaining items to close before implementation approval.\n\n### 1\. Fix `DmMessage.providerMessageId` nullability\n\nThis is the blocking schema inconsistency described above. It appears in both the code-generation plan and `functional-design/entities.md`.\n\nRequired behavior:\n\n| Direction / state                   | Provider message ID                        |\n| ----------------------------------- | ------------------------------------------ |\n| Inbound Received                    | Required                                   |\n| Outbound Pending                    | Nullable                                   |\n| Outbound Reconciling / ManualReview | Nullable                                   |\n| Outbound Sent                       | Required                                   |\n| Outbound Failed / BlockedReconnect  | Nullable where no provider ID was received |\n\nUpdate the SQL migration, Drizzle schema, entity definition and constraint tests together.\n\n### 2\. Remove the stale operation-marker retry behavior\n\nThe final `DmMessage` constraint in `entities.md` still says:\n\n* Reconciliation happens by operation marker.\n\n* It happens before one controlled retry.\n\n* The message is never sent twice.\n\nThat contradicts the revised design: the marker is local-only, matching uses provider-returned fields, and uncertain outcomes require owner resolution rather than an automatic retry.\n\nAlso update the BR5.12 heading, which still describes reconciliation as operation-marker based.\n\n### 3\. Make ManualReview resolution concurrency-safe\n\nThe owner can explicitly request a new attempt using the same row and `operationRef`. The plan specifies a fresh authorization and one attempt increment, but does not explicitly specify an atomic claim of that resolution.\n\nRequire an atomic, state-conditional transition so that two requests or workers cannot both start the same new attempt. Only one should be able to claim `ManualReview`, consume the authorization and enqueue the public operation.\n\nAdd a concurrent-request test proving that duplicate owner actions cannot create two Instagram calls.\n\nThere is a related integrity gap: the publication indexes do not enforce that one `platform_post_id` can only be claimed by one Publication per project. Add a unique partial index on `(project_id, platform_post_id)` where the ID is not null, or specify an equally strong atomic claiming mechanism.\n\n### 4\. Align the shared C10 contract with the revised behavior\n\nThe shared contract still describes C10 as idempotent on `operationRef` and says retries may occur on `429/5xx`.\n\nThat wording needs to distinguish local intent deduplication from provider-side idempotency. Instagram does not receive a provider idempotency key in this design. Also, a `5xx` is an uncertain outcome and must not trigger an automatic resend.\n\nUpdate the contract so its failure behavior agrees with the new U5 rules: a definitive rate-limit rejection may follow its controlled retry path; uncertain outcomes reconcile without resending; only an explicit owner-authorized new attempt can initiate another send from `ManualReview`.\n\nFiles to update:\n\n* [Code-generation plan](https://github.com/SriAkhilSJ/AI-Entrepener-/blob/88285db/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md?utm_source=chatgpt.com)\n\n* [Entity definitions](https://github.com/SriAkhilSJ/AI-Entrepener-/blob/88285db/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/entities.md?utm_source=chatgpt.com)\n\n* [Business rules](https://github.com/SriAkhilSJ/AI-Entrepener-/blob/88285db/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/rules.md?utm_source=chatgpt.com)\n\n* [Shared C10 contract](https://github.com/SriAkhilSJ/AI-Entrepener-/blob/88285db/aidlc/spaces/default/intents/261209-ai-digital-business/inception/contract-design/contract-summary.md?utm_source=chatgpt.com)\n\nMy recommendation: fix these items and submit the next commit. I would not reopen the overall U5 design; the uncertain-outcome approach is now substantially safer. Approval will still authorize implementation only. Tests, typecheck, lint, coverage, build and production qualification remain separate gates.
+**Message Id**: b86c5b27
+**Unit**: u5-instagram
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T12:11:28Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T12:11:28Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T12:11:28Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T12:11:28Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T12:11:30Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/entities.md
+**Context**: construction > u5-instagram > functional-design > entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T12:11:30Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/entities.md
+**Context**: construction > u5-instagram > functional-design > entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T12:11:30Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/entities.md
+**Context**: construction > u5-instagram > functional-design > entities.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T12:11:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/entities.md
+**Context**: construction > u5-instagram > functional-design > entities.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T12:11:58Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T12:11:59Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T12:11:59Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T12:11:59Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\rules.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T12:11:59Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T12:12:01Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/rules.md
+**Context**: construction > u5-instagram > functional-design > rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T12:12:01Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/rules.md
+**Context**: construction > u5-instagram > functional-design > rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T12:12:02Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/rules.md
+**Context**: construction > u5-instagram > functional-design > rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T12:12:02Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/rules.md
+**Context**: construction > u5-instagram > functional-design > rules.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T12:12:02Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/rules.md
+**Context**: construction > u5-instagram > functional-design > rules.md
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-15T13:37:28Z
+**Event**: HUMAN_TURN
+**Session**: ses_da46e606affe6a11VzqR7xxyRZ
+**Origin**: person
+**Source**: typed
+**Message Id**: e0ee708a
+**Open Questions**: cb386885
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-questions.md","entries":{"Plan Approval":"34733ff1a0561e8f"}}
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:38:21Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
+**Context**: construction > u5-instagram > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:38:21Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
+**Context**: construction > u5-instagram > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:38:21Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
+**Context**: construction > u5-instagram > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:38:21Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
+**Context**: construction > u5-instagram > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:38:21Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
+**Context**: construction > u5-instagram > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:38:22Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
+**Context**: construction > u5-instagram > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:38:22Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
+**Context**: construction > u5-instagram > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:38:45Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
+**Context**: construction > u5-instagram > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:38:45Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/code-generation-plan.md
+**Context**: construction > u5-instagram > code-generation > code-generation-plan.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T13:39:04Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: infrastructure-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\infrastructure-design\infrastructure-specification.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T13:39:04Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: infrastructure-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\infrastructure-design\infrastructure-specification.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T13:39:04Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\nfr-design\performance-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T13:39:04Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\nfr-design\performance-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:07Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/inception/contract-design/contract-summary.md
+**Context**: inception > contract-design > contract-summary.md
+**Summary Authorization Id**: 9d336a2cc0cc9b7b2776be1f32adca2ae60b190fe90e44a84d2aede91896bd94
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:08Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/inception/contract-design/contract-summary.md
+**Context**: inception > contract-design > contract-summary.md
+**Summary Authorization Id**: 9d336a2cc0cc9b7b2776be1f32adca2ae60b190fe90e44a84d2aede91896bd94
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:09Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/infrastructure-specification.md
+**Context**: construction > u5-instagram > infrastructure-design > infrastructure-specification.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:09Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/performance-design.md
+**Context**: construction > u5-instagram > nfr-design > performance-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:09Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/performance-design.md
+**Context**: construction > u5-instagram > nfr-design > performance-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:09Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/infrastructure-specification.md
+**Context**: construction > u5-instagram > infrastructure-design > infrastructure-specification.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T13:39:37Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: infrastructure-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\infrastructure-design\infrastructure-specification.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T13:39:37Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T13:39:37Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\functional-spec.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T13:39:37Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: nfr-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\nfr-design\reliability-design.md
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-15T13:39:37Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: review-freeze
+**Authority**: grant
+**Grant**: turn-marker
+**Actor**: main
+**Stage**: functional-design
+**Tool**: Edit
+**Details**: <project-dir>\aidlc\spaces\default\intents\261209-ai-digital-business\construction\u5-instagram\functional-design\functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:41Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/functional-spec.md
+**Context**: construction > u5-instagram > functional-design > functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:41Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/functional-spec.md
+**Context**: construction > u5-instagram > functional-design > functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:41Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/infrastructure-design/infrastructure-specification.md
+**Context**: construction > u5-instagram > infrastructure-design > infrastructure-specification.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:41Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/functional-design/functional-spec.md
+**Context**: construction > u5-instagram > functional-design > functional-spec.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:41Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/nfr-design/reliability-design.md
+**Context**: construction > u5-instagram > nfr-design > reliability-design.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:49Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/unit-test-instructions.md
+**Context**: construction > u5-instagram > code-generation > unit-test-instructions.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-15T13:39:49Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-instagram/code-generation/unit-test-instructions.md
+**Context**: construction > u5-instagram > code-generation > unit-test-instructions.md
+
+---
