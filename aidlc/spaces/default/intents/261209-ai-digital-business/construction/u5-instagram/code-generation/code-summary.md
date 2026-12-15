@@ -29,7 +29,9 @@ The approved plan named tables `publication`, `comment`, etc. The retired founda
 
 ## Test command
 
-`npx vitest run tests/instagram tests/api/u5-instagram.test.ts tests/api/u5-webhook.test.ts tests/api/u5-tick.test.ts` — 12 files, 72 tests passed. `npm run typecheck` clean; `npx eslint` on new/modified files has 0 errors (unused-import warnings remain on a few files). Coverage floor/build are verified by the unit checkpoint command in Build and Test/checkpoint.
+`npx vitest run tests/instagram tests/api/u5-instagram.test.ts tests/api/u5-webhook.test.ts tests/api/u5-tick.test.ts` — 12 files, 78 tests passed. `npm run typecheck` clean; `npx eslint` on new/modified files has 0 errors (unused-import warnings remain on a few files). Coverage floor/build are verified by the unit checkpoint command in Build and Test/checkpoint.
+
+Review-01 fixes applied before completion: provider request bodies send no `operation_ref`/local correlation metadata; reconciliation pagination follows cursor pages when `complete=false` with `nextCursor` and treats missing cursor/full 20-message page as incomplete; publish-success unique `platform_post_id` conflicts become `ManualReview RECONCILIATION_AMBIGUOUS` without resend; replaying an existing inbound `providerMessageId` no longer extends/reopens the DM window.
 
 ## Deliberately left out
 
