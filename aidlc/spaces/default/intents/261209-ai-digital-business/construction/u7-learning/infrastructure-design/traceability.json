@@ -50,6 +50,6 @@
     { "id": "NFR40.4", "status": "OK", "target": "infrastructure-specification.md Blocking prerequisite/Shared Infrastructure + cicd-pipeline.md: additive U4 getApprovalForItem and U1 applyApprovedNicheChange contract addendum recorded first before codegen, reuse U3/U4 ports" },
     { "id": "NFR40.5", "status": "OK", "target": "infrastructure-specification.md Background jobs/Infrastructure Services + cicd-pipeline.md: /api/learning/* owner routes, dedicated POST /api/learning/tick maxDuration 60/45 s/20 projects with constant-time token, U2 runner, /api/tick untouched" },
     { "id": "NFR40.6", "status": "OK", "target": "infrastructure-specification.md Storage strategy/cicd-pipeline.md: shared reviewContentHash preview binding, ISO-8601 UTC, owner answer stored only in DB never logged" },
-    { "id": "NFR40.7", "status": "OK", "target": "cicd-pipeline.md Stage gate mapping/What U7 contributes + monitoring-design.md SLIs: PGlite deterministic clock, real U3/U4 modules, stub seams/network spy, isolation, payload bounds, module-graph/SQL scan, >= 80% line coverage threshold via npm run test:coverage" }
+    { "id": "NFR40.7", "status": "OK", "target": "cicd-pipeline.md Stage gate mapping/What U7 contributes + monitoring-design.md SLIs: PGlite deterministic clock, real U3/U4 modules, stub seams/network spy, isolation, payload bounds, module-graph/SQL scan, >= 80% line coverage threshold; Bolt 7 unit checkpoint gate is npm run ci (typecheck+lint+test:shop:no-live+test:coverage+build+test:e2e)" }
   ]
 }
