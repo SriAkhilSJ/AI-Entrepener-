@@ -86,7 +86,9 @@ export type FailureLogRoute =
   | 'buy_checkout'
   | 'delivery_download'
   | 'commerce_tick'
-  | 'commerce_owner_route';
+  | 'commerce_owner_route'
+  | 'payment_webhook'
+  | 'go_redirect';
 
 export type TickJobName =
   | 'checkout_expiry'

@@ -14,7 +14,7 @@ Every log line is structured JSON carrying exactly the fields listed in NFR33.1�
 ## Internal failure events (closed; added during code-generation review)
 
 - `shop.job_failed`: `{ job: "checkout_expiry" | "refund_reconcile" | "fact_drain" | "retention_sweep", reasonCode: CommerceErrorCode }` — exact two-field shape; `reasonCode` is from the closed 19-code set (`CommerceError.code` when available, otherwise `DELIVERY_UNAVAILABLE`); no free-text `message` field; no PII/secrets.
-- `shop.request_failed`: `{ route: "buy_checkout" | "delivery_download" | "commerce_tick" | "commerce_owner_route", reasonCode: "DELIVERY_UNAVAILABLE" }` — exact two-field shape for unexpected route errors; no free-text `message` field; route responses use closed code `DELIVERY_UNAVAILABLE` (HTTP 503) instead of `ENGINE_ERROR`/`DB_UNAVAILABLE`; no PII/secrets.
+- `shop.request_failed`: `{ route: "buy_checkout" | "delivery_download" | "commerce_tick" | "commerce_owner_route" | "payment_webhook" | "go_redirect", reasonCode: "DELIVERY_UNAVAILABLE" }` — exact two-field shape for unexpected route errors; no free-text `message` field; route responses use closed code `DELIVERY_UNAVAILABLE` (HTTP 503) instead of `ENGINE_ERROR`/`DB_UNAVAILABLE`; no PII/secrets.
 
 ## Audit trail (U1 audit)
 

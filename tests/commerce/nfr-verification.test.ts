@@ -367,7 +367,7 @@ describe('U6 NFR verification', () => {
         reasonCode: 'REFUND_PROCESSING',
       });
     }
-    for (const route of ['buy_checkout', 'delivery_download', 'commerce_tick', 'commerce_owner_route'] as const) {
+    for (const route of ['buy_checkout', 'delivery_download', 'commerce_tick', 'commerce_owner_route', 'payment_webhook', 'go_redirect'] as const) {
       const fields = requestFailureLogFields(route);
       expect(Object.keys(fields).sort()).toEqual(['reasonCode', 'route']);
       expect(fields).toEqual({ route, reasonCode: 'DELIVERY_UNAVAILABLE' });
@@ -383,10 +383,14 @@ describe('U6 NFR verification', () => {
       'src/app/api/buy/[token]/checkout/route.ts',
       'src/app/api/commerce/delivery/[deliveryId]/route.ts',
       'src/app/api/commerce/shared.ts',
+      'src/app/api/webhooks/payment/route.ts',
+      'src/app/go/[token]/route.ts',
     ].map((path) => readFileSync(join(process.cwd(), path), 'utf8'));
     for (const source of routeSources) {
       expect(source).toContain("'shop.request_failed'");
       expect(source).not.toMatch(/commerce\.(tick_failed|public_checkout_failed|delivery_download_failed|privacy_requests_)/);
+      expect(source).not.toContain('payment.webhook_failed');
+      expect(source).not.toContain('shop.go.crashed');
       expect(source).not.toContain('ENGINE_ERROR');
     }
   });

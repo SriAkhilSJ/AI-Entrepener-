@@ -12,6 +12,7 @@ import { clientAddress } from '@/foundation/auth/request';
 import { checkRateLimit } from '@/foundation/auth/rate-limit';
 import { openLink } from '@/foundation/shop/links';
 import { resolveGoRedirect } from '@/foundation/commerce/affiliate';
+import { requestFailureLogFields } from '@/foundation/commerce/errors';
 import { logger } from '@/shared/logger';
 
 export const dynamic = 'force-dynamic';
@@ -72,8 +73,8 @@ export async function GET(
       status: 302,
       headers: { location: result.value.redirectTo, 'cache-control': 'no-store' },
     });
-  } catch (error) {
-    logger.error('shop.go.crashed', { error });
+  } catch {
+    logger.error('shop.request_failed', requestFailureLogFields('go_redirect'));
     return sentencePage('That link could not be opened just now. Try again in a moment.', 503);
   }
 }

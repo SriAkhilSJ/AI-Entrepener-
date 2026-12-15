@@ -6,6 +6,7 @@
 import { openDb } from '@/db/client';
 import { failureResponse, jsonResponse } from '@/foundation/auth/request';
 import { handlePaymentWebhook } from '@/foundation/commerce/webhook';
+import { requestFailureLogFields } from '@/foundation/commerce/errors';
 import { logger } from '@/shared/logger';
 
 export const dynamic = 'force-dynamic';
@@ -38,10 +39,8 @@ export async function POST(request: Request): Promise<Response> {
       { code, message: messages[code] ?? 'Webhook refused.', retryable: false },
       result.status,
     );
-  } catch (error) {
-    logger.error('payment.webhook_failed', {
-      message: error instanceof Error ? error.message : 'unknown',
-    });
+  } catch {
+    logger.error('shop.request_failed', requestFailureLogFields('payment_webhook'));
     return failureResponse(
       { code: 'DELIVERY_UNAVAILABLE', message: 'Webhook processing failed.', retryable: true },
       503,
