@@ -443,6 +443,68 @@ u3-brain's own command:
 npx vitest run tests/brain tests/api/u3-brain.test.ts
 ```
 
+## The content pipeline: plans, rendering, review and authorization (u4-content)
+
+The U4 Content unit turns a strategy into approved, hash-bound content without
+publishing anything itself. Migration `0009_u4_content.sql` adds seven additive
+tables (`content_plan`, `content_item`, `render_job`, `content_evaluation`,
+`review_item`, `approval`, `authorization`). It ships no screens and never calls
+Instagram, a payment provider, a DM sender or any paid service.
+
+- **Plans and items.** A project-scoped content plan holds an objective, up to
+  50 pillars, 30 calendar entries and campaigns. A content item carries its
+  format (`single_image`, `carousel` or `reel`), caption, media and version;
+  affiliate items require the disclosure on caption line 1. Every item
+  version is bound to a canonical `contentHash` computed by
+  `src/shared/contracts/v1.ts` (`publish:v1`, `dm:v1`, `refund:` and generic
+  review hashes) with sorted keys, media sorted by `order`, optional fields
+  omitted when absent and `single_image -> image` mapped for C10.
+- **Deterministic local rendering.** `src/foundation/content/renderer.ts`
+  produces real 1080x1080 PNG slides for images and carousels and a real
+  Reel-compatible 1080x1920 H.264/AVC (`avc1`) MP4 through the free bundled
+  `h264-mp4-encoder` WASM package — never an animated GIF or a script/URL.
+  Rendering runs as a U2 job (`content_render`): Canva is used only when its
+  seam reports healthy and any Canva failure falls back to the local renderer;
+  Gemini Omni requires owner-approved budget and goes through `ProviderHub`.
+  Media is stored only through U2's `MediaStore` under the project prefix.
+- **Evaluation gate.** `src/foundation/content/evaluator.ts` makes one
+  `ProviderHub.complete` `reasoning` call and scores `hook`, `relevance`,
+  `brand`, `quality` and `cta` (0..1, rubric threshold 0.6). Only a passed
+  evaluation for the current version and hash lets an item enter review; a
+  failure stores `failureReasons` and leaves the item Draft.
+- **ReviewDesk.** `src/foundation/content/reviewDesk.ts` is the owner's single
+  cross-project queue (keyset cursor, max 50 per page). Submit requires a
+  passed evaluation, valid disclosure and a complete preview under 200 KB.
+  Approve binds the exact `version` and `contentHash`; Edit increments the
+  version, recomputes the hash, invalidates active approvals and returns the
+  item to Waiting; Reject needs one line of reason and feeds the next redraft
+  query. Pausing a project holds waiting and approved-unscheduled items;
+  resuming returns held approved-unscheduled items to Waiting with their
+  approval invalidated.
+- **ApprovalGate.** `src/foundation/content/approvalGate.ts` issues single-use
+  15-minute Authorizations bound to the exact tuple
+  `(projectId, approvalId, contentHash, action, subjectId, version, amountMinor)`
+  and revalidates everything after locks on consume. Every U4 decision
+  transaction locks in one global order — `lifecycle_state -> content_item ->
+  review_item -> approval -> authorization` — and a deadlock/serialization
+  retry restarts the whole transaction and revalidates from scratch.
+- **Owner-only routes.** `POST /api/content` (`create_plan`, `create_item`,
+  `render`, `evaluate`, `submit`) and `GET /api/content?projectId=...` expose
+  the content pipeline; `GET /api/review` and `POST /api/review` (`approve`,
+  `reject`, `edit`) expose the queue and decisions. Both use the shared owner
+  guard with same-origin writes, strict Zod bodies and project ownership
+  checks; another owner's project or item is `NotFound`. Every mutation
+  appends a U1 audit entry in the same transaction, and logs carry ids, codes,
+  counts and hashes only — never captions, DM text, preview bodies, media
+  bytes or provider keys.
+
+u4-content's own command, with ProviderHub, Canva and the renderer stubbed and
+never called live:
+
+```bash
+npx vitest run tests/content tests/api/u4-content.test.ts
+```
+
 ## How it is put together
 
 ```

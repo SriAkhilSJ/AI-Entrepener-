@@ -319,6 +319,8 @@ export type SecretKind = (typeof secretKindValue.enumValues)[number];
 export type ConnectionState = (typeof connectionStateValue.enumValues)[number];
 export type AuditActor = (typeof auditActorValue.enumValues)[number];
 
-/* u3-brain's records live beside u1's in `./u3-schema`; re-exported so a reader
- * of the foundation schema sees every unit's tables. */
+/* u3-brain's and u4-content's records live beside u1's in `./u3-schema` and
+ * `./u4-schema`; re-exported so a reader of the foundation schema sees every
+ * unit's tables. */
 export * from './u3-schema';
+export * from './u4-schema';

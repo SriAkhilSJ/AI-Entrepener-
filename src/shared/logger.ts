@@ -15,7 +15,7 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export type LogFields = Record<string, unknown>;
 
-const SECRET_KEY = /pass(word)?|token|secret|authorization|cookie|apikey|api_key|key/i;
+const SECRET_KEY = /\bpass(word)?\b|token|secret|authorization(?!Id)|cookie|apikey|api_key|key/i;
 const SECRET_VALUE = /(\bbearer\s+\S+)|\b(sbp_[A-Za-z0-9]+)|(\beyJ[A-Za-z0-9._-]{10,})/i;
 
 const MASK = '[masked]';

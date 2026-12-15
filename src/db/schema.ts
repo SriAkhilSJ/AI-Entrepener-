@@ -57,6 +57,24 @@ import {
   strategies,
   u3Schema,
 } from '../foundation/db/u3-schema';
+import {
+  approvalStateValue,
+  approvals,
+  authorizations,
+  authorityActionValue,
+  contentEvaluations,
+  contentFormatValue,
+  contentItemStateValue,
+  contentItems,
+  contentPlans,
+  renderJobs,
+  renderStatusValue,
+  rendererKindValue,
+  reviewItems,
+  reviewKindValue,
+  reviewStateValue,
+  u4Schema,
+} from '../foundation/db/u4-schema';
 
 export const queueKind = pgEnum('queue_kind', ['post', 'reply', 'listing', 'link', 'plan_change']);
 
@@ -940,6 +958,7 @@ export const schema = {
   shopOrphans,
   ...u2Schema,
   ...u3Schema,
+  ...u4Schema,
 };
 
 export {
@@ -967,6 +986,21 @@ export {
   researchReportStatusValue,
   creativeBriefFormatValue,
   decisionRecordStateValue,
+  contentPlans,
+  contentItems,
+  renderJobs,
+  contentEvaluations,
+  reviewItems,
+  approvals,
+  authorizations,
+  contentFormatValue,
+  contentItemStateValue,
+  rendererKindValue,
+  renderStatusValue,
+  reviewKindValue,
+  reviewStateValue,
+  approvalStateValue,
+  authorityActionValue,
 };
 
 export type QueueItemRow = typeof queueItems.$inferSelect;

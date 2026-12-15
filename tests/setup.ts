@@ -72,6 +72,7 @@ export async function openTestDb(): Promise<Db> {
 export async function freshDb(db: Db, now: Date = NOW): Promise<SeedResult> {
   await reset(db);
   await clearU2Tables(db);
+  await clearContentTables(db);
   await clearBrainTables(db);
   seedResult = await seed(db, now);
   return seedResult;
@@ -99,6 +100,20 @@ export async function clearBrainTables(db: Db): Promise<void> {
     sql`TRUNCATE TABLE
       creative_brief, decision_record, strategy, source,
       affiliate_candidate, opportunity, research_report
+      RESTART IDENTITY CASCADE`,
+  );
+}
+
+/**
+ * Empties the seven u4-content tables. Test fixtures only.
+ * Declared before the brain tables are cleared so the strategy/brief foreign
+ * keys never need a cascade to reach them.
+ */
+export async function clearContentTables(db: Db): Promise<void> {
+  await db.execute(
+    sql`TRUNCATE TABLE
+      "authorization", "approval", "review_item", "content_evaluation",
+      "render_job", "content_item", "content_plan"
       RESTART IDENTITY CASCADE`,
   );
 }
