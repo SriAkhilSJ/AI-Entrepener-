@@ -17,12 +17,12 @@ Each newly recorded InsightSnapshot emits C7 facts `{ factId, projectId, kind, o
 
 DM facts also use C7 `MetricsPort.recordFact` with kind `dm`:
 - **Message fact:** `factId = sha256("fact:ig-dm-msg:v1:" + messageId)`, `occurredAt = sentAt` (outbound sent) or `createdAt` (inbound received), payload exactly `{ messageId, conversationId, direction, state }`.
-- **Conversation outcome fact:** `factId = sha256("fact:ig-dm-outcome:v1:" + conversationId + ":" + outcome)`, `occurredAt = updatedAt`, payload exactly `{ conversationId, qualified, outcome }`.
-- **Excluded data:** free-text `outcomeNote`, message text, participantRef, authorRef and any customer data are never included in a C7 fact payload. A contract-shape test pins the C7 fields and replay idempotency for both insight and DM facts.
+- **Conversation outcome fact:** `factId = sha256("fact:ig-dm-outcome:v1:" + conversationId + ":" + outcome)`, `occurredAt = updatedAt`, payload exactly `{ conversationId, qualified, outcome }`; `outcomeNote` is included only when present and already a redacted owner-entered note (max 200 chars, never copied from DM text or customer data); otherwise omitted.
+- **Excluded data:** raw message text, participantRef, authorRef, unredacted outcomeNote and any customer data are never included in a C7 fact payload. A contract-shape test pins the C7 fields and replay idempotency for both insight and DM facts.
 
 ## Audit and refusal visibility (NFR27.5)
 
-Every refusal/failure code U5 can raise is logged with its code and appended to U1 audit: `APPROVAL_STALE`, `APPROVAL_NOT_ACTIVE`, `APPROVAL_SCOPE_MISMATCH`, `PROJECT_PAUSED`, `TOKEN_REVOKED`, `WINDOW_EXPIRED`, `RATE_LIMITED`, `ACCOUNT_ALREADY_BOUND`, publish/DM failure codes, webhook signature failure (401) and unknown account (404). Failed Publication/DmMessage rows stay visible to the owner with failureCode/failureReason. Render failures belong to U4 and are not emitted by U5.
+Every refusal/failure code U5 can raise is logged with its code and appended to U1 audit: `APPROVAL_STALE`, `APPROVAL_NOT_ACTIVE`, `APPROVAL_SCOPE_MISMATCH`, `PROJECT_PAUSED`, `TOKEN_REVOKED`, `WINDOW_EXPIRED`, `RATE_LIMITED`, `ACCOUNT_ALREADY_BOUND`, publish/DM failure codes, webhook signature failure (401) and unknown account (404). Audit `details` and error envelopes carry ids, codes, counts and hashes only — never comment text, DM text, raw webhook body or PII; `failureReason` is a safe code/description, never raw message/comment text. Unresolved-project webhook refusals are portfolio-level audit entries (`projectId = null`, actor `system`, action `instagram.webhook_refused`, subjectKind `webhook_security`, subjectId `signature_failure` or `unknown_account:<hash prefix>`, details `{ outcome, status }`). Failed Publication/DmMessage rows stay visible to the owner with failureCode/failureReason. Render failures belong to U4 and are not emitted by U5.
 
 ## Connection health (NFR27.6)
 
