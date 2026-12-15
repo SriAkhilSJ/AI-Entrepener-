@@ -106,8 +106,17 @@ rules:
     category: authorization
     applies_to: Authorization, Approval, ReviewItem
     trigger: a unit requests permission for publish, sell, reply, refund, quality_override or over_cap
-    logic: IF authorize is called THEN re-read the ReviewItem and require state Approved with matching version and contentHash; bind Authorization to (projectId, approvalId, contentHash, action, subjectId, version, amountMinor) with singleUse true and expiresAt 15 minutes; refuse APPROVAL_SCOPE_MISMATCH on project/action/subject/amount mismatch, APPROVAL_NOT_ACTIVE unless Approved, APPROVAL_STALE on hash/version mismatch; for refund require amountMinor and recompute the refund contentHash sha256('refund:<saleId>:<amountMinor>'); IF consume is called THEN in one transaction lock Authorization, Approval and ReviewItem and revalidate the exact tuple, Approval still Active, ReviewItem still Approved at the same version/hash, project not Paused, consumedAt null and expiresAt in the future before setting consumedAt once; a previously issued authorization whose item was edited, approval invalidated or project paused is refused
+    logic: IF authorize is called THEN re-read the ReviewItem and require state Approved with matching version and contentHash; bind Authorization to (projectId, approvalId, contentHash, action, subjectId, version, amountMinor) with singleUse true and expiresAt 15 minutes; refuse APPROVAL_SCOPE_MISMATCH on project/action/subject/amount mismatch, APPROVAL_NOT_ACTIVE unless Approved, APPROVAL_STALE on hash/version mismatch; for refund require amountMinor and recompute the refund contentHash sha256('refund:<saleId>:<amountMinor>'); IF consume is called THEN in one transaction acquiring locks in the global order lifecycle_state -> content_item -> review_item -> approval -> authorization, revalidate the exact tuple, Approval still Active, ReviewItem still Approved at the same version/hash, project not Paused, consumedAt null and expiresAt in the future before setting consumedAt once; a previously issued authorization whose item was edited, approval invalidated or project paused is refused
     violation: no external action runs on an unbound, stale, reused, expired or mismatched authorization
+    source: FR10.6
+
+  - id: BR4.15
+    statement: Every U4 decision transaction uses one global lock order.
+    category: constraint
+    applies_to: ContentItem, ReviewItem, Approval, Authorization
+    trigger: approve, edit, reject, submit, authorize, consume, pause or resume
+    logic: IF a transaction touches any of lifecycle_state (project), content_item, review_item, approval or authorization THEN acquire locks only in the order lifecycle_state (project row) -> content_item (ordered by contentItemId) -> review_item (ordered by itemId) -> approval (ordered by approvalId) -> authorization (ordered by authorizationId); never lock a later record before an earlier one; retries from a deadlock or serialization failure restart the whole transaction and repeat every check rather than reusing an earlier validation
+    violation: no U4 transaction waits on a lock held by another in the opposite order; a retried consume never acts on a stale validation
     source: FR10.6
 
   - id: BR4.13
@@ -147,3 +156,4 @@ rules:
 | BR4.12 | Single-use 15-minute tuple-bound authorization | FR10.6 |
 | BR4.13 | Plan/niche preview has evidence; U4 never applies it | FR10.2 |
 | BR4.14 | Project-scoped records; U4 performs no public action | FR10.2 |
+| BR4.15 | One global lock order for all decision transactions | FR10.6 |

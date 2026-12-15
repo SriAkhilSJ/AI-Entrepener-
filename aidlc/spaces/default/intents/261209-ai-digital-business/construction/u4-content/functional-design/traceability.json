@@ -27,6 +27,7 @@
     { "id": "BR4.5", "status": "OK", "target": "FR5.5 affiliate disclosure on line 1" },
     { "id": "BR4.12", "status": "OK", "target": "C9 approval and authorization binding rule" },
     { "id": "BR4.13", "status": "OK", "target": "FR10.2 plan and niche change approval" },
-    { "id": "BR4.14", "status": "OK", "target": "FR10.2 tenancy and no public action by U4" }
+    { "id": "BR4.14", "status": "OK", "target": "FR10.2 tenancy and no public action by U4" },
+    { "id": "BR4.15", "status": "OK", "target": "FR10.6 consistent lock order for decision transactions" }
   ]
 }

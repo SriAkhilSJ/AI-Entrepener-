@@ -11,6 +11,23 @@ One shared module `contracts/v1` exposes `contentHash(kind, payload)`: determini
 - other kinds: `sha256(kind + ":v1:" + JSON.stringify(preview, sortedKeys))`
 The same function is used by U4 to create versions and by U5/U6 to verify; any mismatch is `APPROVAL_STALE`.
 
+## Global lock order (NFR19.3, BR4.15)
+
+Every U4 transaction that locks any of these records acquires locks in one global order:
+1. `lifecycle_state` (project row) — `FOR SHARE` for decision transactions, `FOR UPDATE` for pause/resume hooks.
+2. `content_item` (when involved) — `FOR UPDATE` ordered by `contentItemId`.
+3. `review_item` — `FOR UPDATE` ordered by `itemId`.
+4. `approval` — `FOR UPDATE` ordered by `approvalId`.
+5. `authorization` — `FOR UPDATE` ordered by `authorizationId`.
+
+No transaction locks a later table before an earlier one:
+- **submit/edit:** lifecycle_state -> content_item -> review_item -> approval (active rows).
+- **approve/reject:** lifecycle_state -> review_item -> approval.
+- **authorize:** lifecycle_state -> review_item -> approval -> insert authorization.
+- **consume:** resolve the authorization's keys with a non-locking read, then lock lifecycle_state -> review_item (from approval's itemId) -> approval -> authorization and revalidate every field after the locks are held.
+- **pause/resume:** lifecycle_state -> review_item (ordered) -> approval (ordered).
+A deadlock or serialization retry restarts the entire transaction and repeats every lock and revalidation from scratch; no earlier validation may be reused and consumedAt is only written after all checks pass in the final committed transaction.
+
 ## Approval, edit and reject (NFR19.1, NFR19.2, NFR19.6)
 
 - **approve:** transaction locks the `review_item` row `FOR UPDATE`; if project Paused -> `PROJECT_PAUSED`; requires state `Waiting`, `version` and `contentHash` equal the current row; creates `approval` Active for that tuple (state Approved too) and sets `review_item.state = Approved`. Replaying the same tuple returns the existing active approval idempotently. A stale tuple is refused `APPROVAL_STALE`.
@@ -20,7 +37,7 @@ The same function is used by U4 to create versions and by U5/U6 to verify; any m
 ## Authorization (NFR19.3, NFR19.9)
 
 - **authorize:** transaction reads approval + item; refuses `PROJECT_PAUSED`, `APPROVAL_NOT_ACTIVE` unless item Approved and approval Active, `APPROVAL_STALE` on hash/version mismatch, `APPROVAL_SCOPE_MISMATCH` on project/action/subject/amount mismatch, and for refund recomputes `sha256("refund:<saleId>:<amountMinor>")`. Creates `authorization` with `singleUse = true`, `expiresAt = now + 15 minutes`, exact tuple copy.
-- **consume:** one transaction locks the Authorization, its Approval and the ReviewItem (`FOR UPDATE` in consistent order), then revalidates: presented tuple equals the stored Authorization exactly; Approval state is still `Active`; ReviewItem state is still `Approved` with the same version and contentHash; the project lifecycle is not `Paused`; `consumedAt` is null; `expiresAt > now`. Only after all checks pass, set `consumedAt = now` once and commit. Under two concurrent requests exactly one passes and the other receives `AUTHORIZATION_CONSUMED`; an authorization issued before an edit, approval invalidation or pause is refused `APPROVAL_STALE` / `APPROVAL_NOT_ACTIVE` / `PROJECT_PAUSED` and consumedAt stays null; expired receives `AUTHORIZATION_EXPIRED`. U4 exposes `consumeAuthorization` for receiving units; U4 never calls the external service.
+- **consume:** one transaction locks in the global order (lifecycle_state -> review_item -> approval -> authorization), then revalidates: presented tuple equals the stored Authorization exactly; Approval state is still `Active`; ReviewItem state is still `Approved` with the same version and contentHash; the project lifecycle is not `Paused`; `consumedAt` is null; `expiresAt > now`. Only after all checks pass, set `consumedAt = now` once and commit. Under two concurrent requests exactly one passes and the other receives `AUTHORIZATION_CONSUMED`; an authorization issued before an edit, approval invalidation or pause is refused `APPROVAL_STALE` / `APPROVAL_NOT_ACTIVE` / `PROJECT_PAUSED` and consumedAt stays null; expired receives `AUTHORIZATION_EXPIRED`. An edit racing with consume cannot deadlock: the edit locks review_item before approval, and consume also locks review_item before approval and authorization; whichever commits first, consume revalidates after acquiring locks and never consumes a stale authorization. U4 exposes `consumeAuthorization` for receiving units; U4 never calls the external service.
 - No code path returns or consumes an Authorization for a stale item, invalidated approval, paused project or a different amount/project.
 
 ## Render and evaluation (NFR19.4, NFR19.5)

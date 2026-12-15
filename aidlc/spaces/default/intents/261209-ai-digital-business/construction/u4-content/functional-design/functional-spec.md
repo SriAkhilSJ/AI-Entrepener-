@@ -31,7 +31,7 @@ Stories implemented here: **US3.1** (approve across projects), **US7.1** (produc
 1. A receiving unit (U5 publish/reply, U6 sell/refund, U2 over-cap/quality override) calls `ApprovalGate.authorize(req)` with `projectId`, `approvalId`, `contentHash`, `action`, `subjectId` and, for refund/over_cap, `amountMinor`.
 2. ReviewDesk re-reads the ReviewItem behind the approval and requires state `Approved` with matching current version and contentHash. A hash/version mismatch is refused `APPROVAL_STALE`; a project, action, subject or amount mismatch is `APPROVAL_SCOPE_MISMATCH`; anything not Approved is `APPROVAL_NOT_ACTIVE`; a paused project is `PROJECT_PAUSED` (BR4.11, BR4.12).
 3. On success ReviewDesk creates an `Authorization` bound to the exact tuple `(projectId, approvalId, contentHash, action, subjectId, version, amountMinor)`, `singleUse = true`, `expiresAt = now + 15 minutes`, action in `publish | sell | reply | refund | quality_override | over_cap`. For refund the contentHash is `sha256('refund:<saleId>:<amountMinor>')`; U6 recomputes and compares it before any provider call (BR4.12).
-4. The receiving unit calls `consumeAuthorization` in a single transaction that locks the Authorization, Approval and ReviewItem and revalidates the exact tuple `(projectId, approvalId, contentHash, action, subjectId, version, amountMinor)`, that the Approval is still Active, the ReviewItem is still Approved at the same version/contentHash, the project is not Paused, consumedAt is null and expiresAt is in the future; only then sets `consumedAt` once. An authorization issued before an edit, an approval invalidation, a pause, expiry, consumption or any tuple mismatch is refused and consumedAt stays null. U4 itself never calls Instagram, a payment provider or a DM caller (BR4.14).
+4. The receiving unit calls `consumeAuthorization` in a single transaction that acquires locks in the global order — `lifecycle_state` (project) -> `content_item` -> `review_item` -> `approval` -> `authorization` — and revalidates the exact tuple `(projectId, approvalId, contentHash, action, subjectId, version, amountMinor)`, that the Approval is still Active, the ReviewItem is still Approved at the same version/contentHash, the project is not Paused, consumedAt is null and expiresAt is in the future; only then sets `consumedAt` once. An authorization issued before an edit, an approval invalidation, a pause, expiry, consumption or any tuple mismatch is refused and consumedAt stays null. Every approve, edit, reject, submit, authorize, consume and pause/resume transaction uses that same global lock order (BR4.15), and any deadlock/serialization retry restarts the whole transaction and repeats every check. U4 itself never calls Instagram, a payment provider or a DM caller (BR4.14).
 
 ## State machines
 
@@ -117,6 +117,7 @@ erDiagram
 | BR4.12 | single-use 15-minute tuple-bound authorization |
 | BR4.13 | plan/niche preview has evidence; U4 never applies it |
 | BR4.14 | project-scoped records; U4 performs no public action |
+| BR4.15 | one global lock order for all decision transactions |
 
 ## Edge cases
 
@@ -131,4 +132,5 @@ erDiagram
 - **Refund amount changed after approval:** refund recomputes `sha256('refund:<saleId>:<amountMinor>')` and the mismatch refuses `APPROVAL_STALE` or `APPROVAL_SCOPE_MISMATCH`; amount equality is checked.
 - **Paused project:** waiting and approved-but-unscheduled items are held; approvals and authorizations are refused; on resume approved-but-unscheduled items return to Waiting and need approval again.
 - **Plan or niche change approved:** U4 records the approval; U7/U1 applies it. U4 never writes the PlanChange or the project niche.
+- **Edit racing with consume:** all decision transactions lock in the order lifecycle_state -> content_item -> review_item -> approval -> authorization, so an edit (ReviewItem first) and a consume (Authorization last) cannot deadlock; a consume that waited for an edit revalidates after the edit commits and refuses the now-stale authorization with consumedAt null. A deadlock/serialization retry restarts the entire transaction and never reuses a pre-retry validation.
 - **Publishing, retry and insights:** belong to U5; U4 only supplies the approved ContentItem, ReviewItem, Approval and Authorization.
