@@ -13,6 +13,7 @@ import {
 } from '../../src/foundation/db/u6-schema';
 import {
   appendCommerceAudit,
+  asDate,
   createAffiliateLinkRow,
   createBuyer,
   createCheckoutRow,
@@ -23,6 +24,9 @@ import {
   createOffer,
   createRefundRow,
   createSaleRow,
+  decodeCursor,
+  encodeCursor,
+  iso,
   findAffiliateLinkByToken,
   findCheckoutByProviderRef,
   findSaleByProviderKeys,
@@ -43,6 +47,10 @@ import {
   listCheckouts,
   listListings,
   listOffers,
+  normalizeLimit,
+  requireNonBlank,
+  requireNonNegativeInt,
+  requireUuid,
   saveRetentionPolicy,
   updateContentDeal,
   updateDataRequest,
@@ -539,6 +547,65 @@ describe('U6 repository', () => {
         reasonCode: 'NOT_A_CODE' as never,
       }),
     ).rejects.toBeInstanceOf(CommerceError);
+  });
+
+  it('validates repo helper inputs, cursor/date/normalization branches and audit reason validation', async () => {
+    const uuid = '11111111-1111-4111-8111-111111111111';
+    expect(requireUuid(uuid, 'id')).toBe(uuid);
+    expect(() => requireUuid('bad', 'id')).toThrow(CommerceError);
+    expect(() => requireUuid(123, 'id')).toThrow(CommerceError);
+    expect(requireNonBlank('  hello  ', 'field', 10)).toBe('hello');
+    expect(() => requireNonBlank(null, 'field')).toThrow(CommerceError);
+    expect(() => requireNonBlank('   ', 'field')).toThrow(CommerceError);
+    expect(() => requireNonBlank('toolongvalue', 'field', 3)).toThrow(CommerceError);
+    expect(requireNonNegativeInt(0, 'amount')).toBe(0);
+    expect(() => requireNonNegativeInt(-1, 'amount')).toThrow(CommerceError);
+    expect(() => requireNonNegativeInt(1.5, 'amount')).toThrow(CommerceError);
+    expect(() => requireNonNegativeInt('1', 'amount')).toThrow(CommerceError);
+    expect(normalizeLimit(undefined)).toBe(50);
+    expect(normalizeLimit('20')).toBe(50);
+    expect(normalizeLimit(0)).toBe(50);
+    expect(normalizeLimit(Number.NaN)).toBe(50);
+    expect(normalizeLimit(12.9)).toBe(12);
+    expect(normalizeLimit(500)).toBe(50);
+
+    const cursorDate = encodeCursor(NOW, uuid);
+    expect(decodeCursor(cursorDate)).toEqual({ at: NOW, id: uuid });
+    const cursorString = encodeCursor(NOW.toISOString(), uuid);
+    expect(decodeCursor(cursorString).id).toBe(uuid);
+    expect(() => decodeCursor('not-base64-json')).toThrow(CommerceError);
+    expect(() =>
+      decodeCursor(Buffer.from(JSON.stringify({ at: 'not-a-date', id: uuid })).toString('base64url')),
+    ).toThrow(CommerceError);
+    expect(() =>
+      decodeCursor(Buffer.from(JSON.stringify({ at: NOW.toISOString() })).toString('base64url')),
+    ).toThrow(CommerceError);
+
+    const d = new Date(NOW.getTime());
+    expect(asDate(d)).toBe(d);
+    expect(asDate(NOW.toISOString()).getTime()).toBe(NOW.getTime());
+    expect(iso(null)).toBeNull();
+    expect(iso(undefined)).toBeNull();
+    expect(iso(d)).toBe(NOW.toISOString());
+    expect(iso(NOW.toISOString())).toBe(NOW.toISOString());
+
+    await expect(
+      appendCommerceAudit(db, {
+        projectId: null,
+        actor: 'system',
+        action: 'test.invalid_reason',
+        reasonCode: 'NOT_A_CODE' as never,
+      }),
+    ).rejects.toBeInstanceOf(CommerceError);
+    const auditId = await appendCommerceAudit(db, {
+      projectId: null,
+      actor: 'system',
+      action: 'test.portfolio_audit',
+    });
+    expect(auditId).toBeTruthy();
+    const [audit] = await db.select().from(auditEntries).where(eq(auditEntries.entryId, auditId));
+    expect(audit?.projectId).toBeNull();
+    expect(audit?.subjectKind).toBe('portfolio');
   });
 
   it('reads/writes the remaining tables through project-scoped calls', async () => {
