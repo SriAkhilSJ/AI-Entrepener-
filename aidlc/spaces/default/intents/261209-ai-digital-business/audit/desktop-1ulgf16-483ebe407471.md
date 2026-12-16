@@ -78566,3 +78566,120 @@
 **Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
 
 ---
+
+## Change Accepted
+**Timestamp**: 2026-12-16T10:44:49Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: functional-design
+**Unit**: u8-console
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/functional-design/functional-spec.md
+**Recorded**: sha256:deca95c2d4d1fb0e8fa14e3419c77e224dc0d89d30149026ea32b2137a897c4a
+**Current**: sha256:2c8c87023de360f24c4016e0570be620a62a01578927c2c406a4d8ebb69845e8
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/functional-design/functional-spec.md changed after the console Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-16T10:44:49Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: nfr-requirements
+**Unit**: u8-console
+**Checkpoint**: review-receipt
+**Changed**: (paths unavailable)
+**Recorded**: sha256:42c02200157bd84e0685905b42b6ced0778b7e7bb455176a3e96cbedc70ddc15
+**Current**: sha256:4a785a816a113b9148631d95283b49e64cee9706a24520b951a08c7129049a2f
+**Details**: The console Unit's NFR Requirements documents changed after they were reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-16T10:44:49Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: infrastructure-design
+**Unit**: u8-console
+**Checkpoint**: review-receipt
+**Changed**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/infrastructure-design/monitoring-design.md
+**Recorded**: sha256:d9e0357c0c1d1ca5d8b54cce4c818682fbe1d7b878f88df17e0eba6323aa9f20
+**Current**: sha256:9840e1d112fc98b8dea8474c1bfe663a5a1e1074eafaed7551f31c3c5c617aa9
+**Details**: aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/infrastructure-design/monitoring-design.md changed after the console Unit was reviewed; carrying on.
+
+---
+
+## Checkpoint Verification Recorded
+**Timestamp**: 2026-12-16T10:45:14Z
+**Event**: CHECKPOINT_VERIFICATION_RECORDED
+**Unit**: u8-console
+**Kind**: unit
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Verification Id**: 8d517fb9-cca0-46c5-973b-84524151c487
+**Fingerprint**: sha256:ed15b4f18449b7c49348ff70b557bd5ca31240434443373882c6198e373f9c4d
+**Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Exit Code**: 1
+**Verified**: false
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-16T10:46:19Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u1-foundation
+**Checkpoint**: review-receipt
+**Changed**: drizzle/0001_u1_foundation.sql, src/app/api/projects/[id]/secrets/route.ts, src/foundation/secret/store.ts, tests/api/download.test.ts, tests/api/u1-routes.test.ts, tests/db/u1-schema.test.ts, tests/fixtures/u1.ts, tests/ops/status.test.ts, tests/project/repo.test.ts, tests/recovery/snapshot.test.ts (and 1 more)
+**Recorded**: sha256:738c1c0dc9972b613b1ca1c192e0256fa338b92352b458648fb2077c537c3561
+**Current**: sha256:3660a011a4567d536ffa26475eb22fb09608af465ee2014e7b187d5992bc3fc3
+**Details**: drizzle/0001_u1_foundation.sql, src/app/api/projects/[id]/secrets/route.ts, src/foundation/secret/store.ts, tests/api/download.test.ts, tests/api/u1-routes.test.ts, tests/db/u1-schema.test.ts, tests/fixtures/u1.ts, tests/ops/status.test.ts, tests/project/repo.test.ts, tests/recovery/snapshot.test.ts (and 1 more) changed after the foundation Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-16T10:46:19Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u8-console
+**Checkpoint**: review-receipt
+**Changed**: tests/console/u2-operations.test.ts
+**Recorded**: sha256:6c8face278f9cdc333679d4d78ca9e6e8e6b0b723417506503d23eeb2a3ba4b4
+**Current**: sha256:c0941673ea639e3b3d78fe58e97ca798c06d7ccbb6b9684a11b06320bfca534d
+**Details**: tests/console/u2-operations.test.ts changed after the console Unit was reviewed; carrying on.
+
+---
+
+## Checkpoint Verification Recorded
+**Timestamp**: 2026-12-16T10:57:06Z
+**Event**: CHECKPOINT_VERIFICATION_RECORDED
+**Unit**: u8-console
+**Kind**: unit
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Verification Id**: c9116f16-f77a-42c0-8dd5-9c152b96b609
+**Fingerprint**: sha256:ed15b4f18449b7c49348ff70b557bd5ca31240434443373882c6198e373f9c4d
+**Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Exit Code**: 0
+**Verified**: true
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-16T10:58:11Z
+**Event**: GATE_APPROVED
+**Unit**: u8-console
+**Stage**: code-generation
+**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Gate Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation
+**Gate Scope**: unit-end
+**Checkpoint**: construction-unit
+**Fingerprint**: sha256:ed15b4f18449b7c49348ff70b557bd5ca31240434443373882c6198e373f9c4d
+**Run floor**: STAGE_JUMPED:2026-12-12T12:20:25Z#3
+**Run floors**: {"functional-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","nfr-requirements":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","nfr-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","infrastructure-design":"STAGE_JUMPED:2026-12-12T12:20:25Z#3","code-generation":"STAGE_JUMPED:2026-12-12T12:20:25Z#3"}
+**Verification Command SHA-256**: 07f29383974b9c63ff2dbc82e27d2c9662e29ee5e257ba830ab88ca0ceacf6e0
+**Verification Id**: c9116f16-f77a-42c0-8dd5-9c152b96b609
+**Approved Evidence**: {"functional-design":["sha256:deca95c2d4d1fb0e8fa14e3419c77e224dc0d89d30149026ea32b2137a897c4a",null],"nfr-requirements":["sha256:42c02200157bd84e0685905b42b6ced0778b7e7bb455176a3e96cbedc70ddc15",null],"nfr-design":["sha256:b1b8543e0736e0e17c38f7432872d78fc38f3703c6e8f219a17ea4801df201fe",null],"infrastructure-design":["sha256:d9e0357c0c1d1ca5d8b54cce4c818682fbe1d7b878f88df17e0eba6323aa9f20",null],"code-generation":["sha256:6a6ccaa1e791dfa3d3ed9edf617ec17822c0df7a758bf86216635c3890891989","sha256:6c8face278f9cdc333679d4d78ca9e6e8e6b0b723417506503d23eeb2a3ba4b4"]}
+**Autonomous**: true
+**Review Finding Dispositions**: {"version":1,"dispositions":[{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/functional-design/functional-spec.md","id":"R-11","fingerprint":"sha256:7b9b3d6987d65b05cbbce966de7962fb28a6146b29348182e10a0765fac8dfc0","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u8-console/4ded2848e6ff7b5f/2.json","digest":"sha256:e88af0d1a33e7a6803e3bf221fc74dda4cb668a0f56f952b19607fd753d85a19"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/functional-design/functional-spec.md","id":"R-12","fingerprint":"sha256:00a1fa71541e3196ac9d2c43c0c4cdea8842bf1eb929521c42c849ccf17b0986","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u8-console/4ded2848e6ff7b5f/2.json","digest":"sha256:e88af0d1a33e7a6803e3bf221fc74dda4cb668a0f56f952b19607fd753d85a19"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/functional-design/functional-spec.md","id":"R-13","fingerprint":"sha256:c74b52f8ef7c6aadb72173be14519a8ef25e87eefc899668cfb2c3ba700b94b4","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/functional-design/units/u8-console/4ded2848e6ff7b5f/2.json","digest":"sha256:e88af0d1a33e7a6803e3bf221fc74dda4cb668a0f56f952b19607fd753d85a19"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/infrastructure-design/cicd-pipeline.md","id":"R-08","fingerprint":"sha256:0c7a69e0e1752164e12cb656e66e6557319832832cb0d63f0a07686f3b2887f9","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/infrastructure-design/units/u8-console/4ded2848e6ff7b5f/2.json","digest":"sha256:414da4cebce426675825cade2c91d784c4e6f753b039f4edb50153e206c21945"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/nfr-requirements/security-requirements.md","id":"R-01","fingerprint":"sha256:bebfb74525516b6c32469c534c9d31971a0f92a6de040374a3dcccb5e1a80ed5","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u8-console/4ded2848e6ff7b5f/1.json","digest":"sha256:06e2f36c878543cd098ba20d68ba8fdaf158fb277440d0954ea99947a39ca3e9"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/nfr-requirements/security-requirements.md","id":"R-02","fingerprint":"sha256:92cda7eb1bb62c1051e93535367c797f783f1c1f82b6955c72da71efbabc9c5d","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u8-console/4ded2848e6ff7b5f/1.json","digest":"sha256:06e2f36c878543cd098ba20d68ba8fdaf158fb277440d0954ea99947a39ca3e9"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/nfr-requirements/security-requirements.md","id":"R-03","fingerprint":"sha256:f786b357c25e107a02d0a51f71e7ac1f61f42751c24543a06b3d104c39f2ae9c","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u8-console/4ded2848e6ff7b5f/1.json","digest":"sha256:06e2f36c878543cd098ba20d68ba8fdaf158fb277440d0954ea99947a39ca3e9"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/nfr-requirements/security-requirements.md","id":"R-04","fingerprint":"sha256:c6c98896e045244c43b5f60a00bca5772f66261dc17da5453c274a9b45c38d3d","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u8-console/4ded2848e6ff7b5f/1.json","digest":"sha256:06e2f36c878543cd098ba20d68ba8fdaf158fb277440d0954ea99947a39ca3e9"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/nfr-requirements/security-requirements.md","id":"R-05","fingerprint":"sha256:ebde93ea152e82cfff63669107d7b031acd0a6438f08b6e8147ce5741980d49c","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u8-console/4ded2848e6ff7b5f/1.json","digest":"sha256:06e2f36c878543cd098ba20d68ba8fdaf158fb277440d0954ea99947a39ca3e9"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/nfr-requirements/security-requirements.md","id":"R-06","fingerprint":"sha256:a6293cd3ffd5b848f9eb84c5847065d6c9ccef762e94c41f37dc5026dba0e3c7","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u8-console/4ded2848e6ff7b5f/1.json","digest":"sha256:06e2f36c878543cd098ba20d68ba8fdaf158fb277440d0954ea99947a39ca3e9"}}]}
+
+---
