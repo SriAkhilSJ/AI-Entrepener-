@@ -2,6 +2,8 @@
 
 UI-only unit; this file is the self-contained behavioural source of truth for the console screens and their interaction states. `frontend-components.md` owns component hierarchy, props/state, interaction wiring and API integration points. U8 **owns no business record and no table**: every read is composed through the owning unit's query interface and every mutation is a command to the owning unit (`C14`; U1–U7 own all records).
 
+Sources: `inception/units-generation/unit-of-work.md` (U8 Console definition and boundaries), `inception/units-generation/unit-of-work-story-map.md`, `inception/user-stories/stories.md`, `inception/requirements-analysis/requirements.md`, `inception/domain-design/components.md` (Console), `inception/contract-design/contract-summary.md` (C14 and unit interfaces), and `inception/refined-mockups/*`.
+
 Stories implemented: **US1** (create a project — AC1.1.1–1.1.5), **US2** (portfolio — AC2.1.1–2.1.4), **US3** (approve across projects — AC3.1.1–3.1.7), **US4** (ask the Brain — AC4.1.1–4.1.4), **US10** (sell a product console surfaces — AC10.1.1, 10.1.3, 10.1.4), **US11** (see the money — AC11.1.1–11.1.5), **US13** (choose autonomy — AC13.1.1–13.1.3), **US15** (quality-first — AC15.1.1–15.1.4), **US19** (usable and reliable — AC19.1.1–19.1.3). Requirements: FR1.1, FR1.3, FR3.5–3.7, FR5.5, FR7.2, FR8.1–8.7, FR9.3, FR10.1–10.6, FR11.5, NFR2, NFR5, NFR6, NFR7, NFR10, NFR11.
 
 ## Screen and route map
