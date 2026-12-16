@@ -1,0 +1,42 @@
+name: ops-drill
+
+on:
+  schedule:
+    - cron: '30 21 * * 0'
+  workflow_dispatch: {}
+
+concurrency:
+  group: ops-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Download newest encrypted backup artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: backup-*
+          path: ${{ runner.temp }}/ops-artifacts
+          merge-multiple: true
+      - name: Run isolated monthly restore drill
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          BACKUP_ENCRYPTION_KEY_VERSION: ${{ secrets.BACKUP_ENCRYPTION_KEY_VERSION }}
+          OPS_ENVIRONMENT: ${{ vars.OPS_ENVIRONMENT || 'production' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPS_ARTIFACT_DIR: ${{ runner.temp }}/ops-artifacts
+        run: node scripts/ops-drill.mjs

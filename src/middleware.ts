@@ -31,7 +31,7 @@ const PROTECTED_PREFIXES = [
  * body (a provider sends no `Origin`); `/api/checkout` is the buyer's own public
  * post, guarded by the token and the rate limit.
  */
-const PUBLIC_API = ['/api/health', '/api/tick', '/api/auth', '/api/webhook', '/api/checkout'];
+const PUBLIC_API = ['/api/health', '/api/ready', '/api/tick', '/api/auth', '/api/webhook', '/api/checkout'];
 /**
  * u1's API answers only for a signed-in owner (BR1.2). The edge can check the seal
  * but not the row, so this is a cheap refusal for a forged or absent cookie; the
