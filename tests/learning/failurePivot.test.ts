@@ -283,6 +283,47 @@ describe('failure pivot and owner question', () => {
     expect(newest.decisionId).toBe(nextDecisionId);
   });
 
+  it('carries an unanswered owner question into a later Ready week without creating a fourth plan', async () => {
+    const decisionId = randomUUID();
+    await createDecisionRecord(db, PROJECT_A, {
+      strategyId: fx.strategyA,
+      decisionId,
+      proposedChange: null,
+    });
+    await setupCycle({
+      decisionId,
+      plans: [
+        { state: 'Failed', attempt: 1, scope: 'offer', createdAt: new Date(FIXED.getTime() - 30 * DAY) },
+        { state: 'Failed', attempt: 2, scope: 'format', createdAt: new Date(FIXED.getTime() - 20 * DAY) },
+        { state: 'Applied', attempt: 3, scope: 'angle', createdAt: new Date(FIXED.getTime() - 8 * DAY) },
+      ],
+      activePlanIndex: 2,
+    });
+    await insertWeeklyFactsFor(FIXED);
+    const first = await runWeeklyAnalysis(db, PROJECT_A, {
+      now: FIXED,
+      trigger: 'owner',
+      ownerId: OWNER_ID,
+    });
+    expect(first?.ownerInputRequired).toBe(true);
+    expect(first?.ownerQuestion).toBeTruthy();
+    expect(await repo.listPlanChangeHistory(db, PROJECT_A)).toHaveLength(3);
+
+    const nextWeek = new Date(FIXED.getTime() + 7 * DAY);
+    await insertWeeklyFactsFor(nextWeek);
+    const next = await runWeeklyAnalysis(db, PROJECT_A, {
+      now: nextWeek,
+      trigger: 'owner',
+      ownerId: OWNER_ID,
+    });
+    expect(next?.state).toBe('Ready');
+    expect(next?.ownerInputRequired).toBe(true);
+    expect(next?.ownerQuestion).toBe(first?.ownerQuestion);
+    expect(next?.proposedPlanChangeId).toBeNull();
+    expect(await repo.listPlanChangeHistory(db, PROJECT_A)).toHaveLength(3);
+    expect((await repo.listExperiments(db, PROJECT_A)).items).toHaveLength(1);
+  });
+
   it('refuses owner answers that are blank, over 500 chars, non-applicable, missing or foreign', async () => {
     const readyWaiting = await repo.insertWeeklyAnalysis(db, {
       projectId: PROJECT_A,

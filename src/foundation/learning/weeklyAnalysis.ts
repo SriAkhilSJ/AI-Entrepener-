@@ -19,6 +19,7 @@ import { getPlaybookEntryByPatternKey } from './repo';
 import {
   appendLearningAudit,
   getActivePlanChange,
+  getOpenOwnerQuestion,
   getWeeklyAnalysisByWeek,
   insertWeeklyAnalysis,
   latestOwnerAnswerAt,
@@ -207,8 +208,9 @@ export async function runWeeklyAnalysis(
       let proposedPlanChangeId: string | null = null;
       const experimentId: string | null =
         evaluations.length > 0 ? evaluations[0]!.experiment.experimentId : null;
-      let ownerInputRequired = false;
-      let ownerQuestion: string | null = null;
+      const openQuestion = await getOpenOwnerQuestion(tx, projectId);
+      let ownerInputRequired = openQuestion !== null;
+      let ownerQuestion: string | null = openQuestion?.ownerQuestion ?? null;
 
       const failedEvaluation = evaluations.find((item) => item.outcome === 'Failed');
       if (failedEvaluation) {
@@ -222,21 +224,23 @@ export async function runWeeklyAnalysis(
         );
         if (streak >= 3) {
           ownerInputRequired = true;
-          ownerQuestion = ownerQuestionText(gate);
-          await appendLearningAudit(tx, {
-            projectId,
-            actor,
-            action: 'learning.owner_question',
-            subjectKind: 'learning_analysis',
-            subjectId: analysis.analysisId,
-            details: { weakestGate: gate },
-            occurredAt: at,
-          });
-          log.info('learning.owner_question', {
-            projectId,
-            analysisId: analysis.analysisId,
-            weakestGate: gate,
-          });
+          ownerQuestion = openQuestion?.ownerQuestion ?? ownerQuestionText(gate);
+          if (!openQuestion) {
+            await appendLearningAudit(tx, {
+              projectId,
+              actor,
+              action: 'learning.owner_question',
+              subjectKind: 'learning_analysis',
+              subjectId: analysis.analysisId,
+              details: { weakestGate: gate },
+              occurredAt: at,
+            });
+            log.info('learning.owner_question', {
+              projectId,
+              analysisId: analysis.analysisId,
+              weakestGate: gate,
+            });
+          }
         } else {
           const analysisForPivot: WeeklyAnalysisView = {
             ...analysis,

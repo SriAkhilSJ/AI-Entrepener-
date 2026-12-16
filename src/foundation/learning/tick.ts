@@ -9,11 +9,11 @@
  * weekKey). No external call, no busy loop, existing /api/tick untouched.
  */
 
-import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { lifecycleStates, projects } from '../db/schema';
+import { listLearningTickProjects } from '../project/repo';
 import { runWeeklyAnalysis, type WeeklyAnalysisOptions } from './weeklyAnalysis';
-import type { WeeklyAnalysisView } from './repo';
+import { listAnalyzedProjectIdsForWeek, type WeeklyAnalysisView } from './repo';
+import { weekKeyFor } from './domain';
 import { jobFailureLogFields, LearningError, errorReasonCode } from './errors';
 import { resolveLearningRuntime } from './runtime';
 import { logger as sharedLogger, type Logger } from '../../shared/logger';
@@ -102,23 +102,12 @@ export async function drainLearningTick(
   const startedWall = wallNow();
   const elapsed = (): number => Math.max(0, wallNow() - startedWall);
 
-  const rows = await db
-    .select({
-      projectId: projects.projectId,
-      ownerId: projects.ownerId,
-      autonomyMode: projects.autonomyMode,
-      lifecycle: lifecycleStates.state,
-    })
-    .from(projects)
-    .innerJoin(lifecycleStates, eq(lifecycleStates.projectId, projects.projectId))
-    .where(
-      and(
-        eq(lifecycleStates.state, 'Active'),
-        inArray(projects.autonomyMode, ['Assisted', 'Autonomous']),
-      ),
-    )
-    .orderBy(asc(projects.createdAt), asc(projects.projectId))
-    .limit(maxProjects);
+  const weekKey = weekKeyFor(at);
+  const analyzedProjectIds = await listAnalyzedProjectIdsForWeek(db, weekKey);
+  const { projects: rows, totalEligible } = await listLearningTickProjects(db, {
+    excludeProjectIds: analyzedProjectIds,
+    limit: maxProjects,
+  });
 
   const runProject =
     options.runProject ?? ((targetDb: Db, projectId: string, runOptions: WeeklyAnalysisOptions) => runWeeklyAnalysis(targetDb, projectId, runOptions));
@@ -126,11 +115,11 @@ export async function drainLearningTick(
   let processed = 0;
   let skipped = 0;
   let failed = 0;
-  let deferred = 0;
+  let deferred = Math.max(0, totalEligible - rows.length);
   let index = 0;
   for (; index < rows.length; index += 1) {
     if (elapsed() >= budgetMs) {
-      deferred = rows.length - index;
+      deferred += rows.length - index;
       break;
     }
     const row = rows[index]!;
@@ -152,8 +141,6 @@ export async function drainLearningTick(
       log.error('learning.job_failed', jobFailureLogFields(errorReasonCode(error)));
     }
   }
-  if (deferred === 0 && index < rows.length) deferred = rows.length - index;
-
   return {
     projectsSelected: rows.length,
     projectsProcessed: processed,

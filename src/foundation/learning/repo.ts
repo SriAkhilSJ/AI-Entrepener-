@@ -534,6 +534,7 @@ export async function getPlaybookEntry(
   entryId: string,
 ): Promise<LearningPlaybookEntryRow | null> {
   const guard = scope(rawProjectId);
+  if (!UUID.test(entryId)) return null;
   const [row] = await db
     .select()
     .from(learningPlaybookEntries)
@@ -1539,6 +1540,55 @@ export async function latestWeeklyAnalysisRow(
     .where(guard.where(learningWeeklyAnalyses))
     .orderBy(asc(learningWeeklyAnalyses.createdAt), asc(learningWeeklyAnalyses.analysisId));
   return rows[rows.length - 1] ?? null;
+}
+
+/** Latest analysis with state Ready, skipping NotEnoughData provenance hazards. */
+export async function latestReadyWeeklyAnalysisRow(
+  db: Handle,
+  rawProjectId: string,
+): Promise<LearningWeeklyAnalysisRow | null> {
+  const guard = scope(rawProjectId);
+  const rows = await db
+    .select()
+    .from(learningWeeklyAnalyses)
+    .where(guard.where(learningWeeklyAnalyses))
+    .orderBy(asc(learningWeeklyAnalyses.createdAt), asc(learningWeeklyAnalyses.analysisId));
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    if (rows[index]!.state === 'Ready') return rows[index]!;
+  }
+  return null;
+}
+
+/** Most recent unanswered three-failure owner question for a project, if any. */
+export async function getOpenOwnerQuestion(
+  db: Handle,
+  rawProjectId: string,
+): Promise<WeeklyAnalysisView | null> {
+  const guard = scope(rawProjectId);
+  const rows = await db
+    .select()
+    .from(learningWeeklyAnalyses)
+    .where(guard.where(learningWeeklyAnalyses))
+    .orderBy(asc(learningWeeklyAnalyses.createdAt), asc(learningWeeklyAnalyses.analysisId));
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]!;
+    if (row.ownerInputRequired && row.ownerAnswer === null) {
+      return weeklyAnalysisFromRow(row);
+    }
+  }
+  return null;
+}
+
+/** Project ids already having any weekly analysis for this weekKey (tick selection). */
+export async function listAnalyzedProjectIdsForWeek(
+  db: Handle,
+  weekKey: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ projectId: learningWeeklyAnalyses.projectId })
+    .from(learningWeeklyAnalyses)
+    .where(eq(learningWeeklyAnalyses.weekKey, weekKey));
+  return [...new Set(rows.map((row) => row.projectId))];
 }
 
 export async function countRunningExperiments(

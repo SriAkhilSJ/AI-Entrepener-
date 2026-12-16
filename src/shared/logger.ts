@@ -15,13 +15,14 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export type LogFields = Record<string, unknown>;
 
-const SECRET_KEY = /\bpass(word)?\b|token|secret|authorization(?!Id)|cookie|apikey|api_key|(?:^|_)key$/i;
+const SAFE_KEY_FIELDS = new Set(['weekKey', 'patternKey']);
+const SECRET_KEY = /\bpass(word)?\b|token|secret|authorization(?!Id)|cookie|apikey|api_key|key/i;
 const SECRET_VALUE = /(\bbearer\s+\S+)|\b(sbp_[A-Za-z0-9]+)|(\beyJ[A-Za-z0-9._-]{10,})/i;
 
 const MASK = '[masked]';
 
 export function redactValue(value: unknown, key?: string): unknown {
-  if (key !== undefined && SECRET_KEY.test(key)) return MASK;
+  if (key !== undefined && !SAFE_KEY_FIELDS.has(key) && SECRET_KEY.test(key)) return MASK;
   if (typeof value === 'string') {
     return SECRET_VALUE.test(value) ? MASK : value;
   }

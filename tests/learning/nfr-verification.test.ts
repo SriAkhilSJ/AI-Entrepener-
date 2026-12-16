@@ -39,6 +39,7 @@ import {
 import { validateMetricPayload, FORBIDDEN_KEYS, MAX_PAYLOAD_BYTES } from '../../src/foundation/learning/validation';
 import { weekKeyFor } from '../../src/foundation/learning/domain';
 import { reviewContentHash } from '../../src/shared/contracts/v1';
+import { redact } from '../../src/shared/logger';
 import { approveItem, getApprovalForItem, getReviewItem } from '../../src/foundation/content/reviewDesk';
 import { applyApprovedNicheChange } from '../../src/foundation/project/repo';
 import { learningWeeklyAnalyses, learningPlaybookEvidence } from '../../src/foundation/db/schema';
@@ -602,6 +603,38 @@ describe('NFR40 contract addendum, additive wiring, shared hash and module graph
       for (const pattern of bannedPatterns) {
         expect(pattern.test(source), `${file} matched ${String(pattern)}`).toBe(false);
       }
+    }
+
+    // Tick uses the additive U1 project port, not direct U1 table reads; runtime uses U1 owner port.
+    const tickSource = readFileSync(
+      join(process.cwd(), 'src/foundation/learning/tick.ts'),
+      'utf8',
+    );
+    expect(tickSource).toContain('listLearningTickProjects');
+    expect(tickSource).not.toContain('lifecycleStates');
+    expect(tickSource).not.toContain('from \'../db/schema\'');
+    const runtimeSource = readFileSync(
+      join(process.cwd(), 'src/foundation/learning/runtime.ts'),
+      'utf8',
+    );
+    expect(runtimeSource).toContain('findProjectOwnerId');
+    expect(runtimeSource).not.toContain('from \'../db/schema\'');
+
+    // Shared-logger redaction: safe closed event keys stay visible; key-named secrets are masked.
+    const redacted = redact({
+      weekKey: '2026-W50',
+      patternKey: 'weak-gate:clicks',
+      key: 'sbp_live_value',
+      accessKey: 'access-value',
+      privateKey: 'private-value',
+      'x-api-key': 'header-value',
+      encryptionKey: 'enc-value',
+      signingKey: 'sign-value',
+    });
+    expect(redacted['weekKey']).toBe('2026-W50');
+    expect(redacted['patternKey']).toBe('weak-gate:clicks');
+    for (const secretField of ['key', 'accessKey', 'privateKey', 'x-api-key', 'encryptionKey', 'signingKey']) {
+      expect(redacted[secretField]).toBe('[masked]');
     }
 
     // Deterministic clock/week helper and weekly analysis zero fetch.

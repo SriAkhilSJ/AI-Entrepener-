@@ -211,6 +211,28 @@ describe('/api/learning/tick valid bounded run', () => {
     expect(result.projectsSkipped).toBe(20);
   });
 
+  it('reaches eligible projects beyond the first 20 across repeated ticks (no starvation)', async () => {
+    for (let i = 0; i < 18; i += 1) {
+      await insertLearningProject(db, {
+        projectId: randomUUID(),
+        ownerId: OWNER_ID,
+        autonomyMode: 'Assisted',
+        lifecycle: 'Active',
+      });
+    }
+    const first = await drainLearningTick(db, { now: FIXED });
+    expect(first.projectsSelected).toBe(20);
+    expect(first.projectsProcessed).toBe(20);
+    expect(first.deferred).toBe(1);
+    const second = await drainLearningTick(db, { now: FIXED });
+    expect(second.projectsSelected).toBe(1);
+    expect(second.projectsProcessed).toBe(1);
+    expect(second.deferred).toBe(0);
+    const analyses = await db.select().from(learningWeeklyAnalyses);
+    expect(analyses).toHaveLength(21);
+    expect(new Set(analyses.map((row) => row.projectId)).size).toBe(21);
+  });
+
   it('enforces the wall-clock budget and defers remaining projects', async () => {
     let wall = 1000;
     const result = await drainLearningTick(db, {

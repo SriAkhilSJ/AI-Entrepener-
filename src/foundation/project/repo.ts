@@ -21,7 +21,7 @@
  *   entry or not at all (BR1.11).
  */
 
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
@@ -581,5 +581,73 @@ export function projectRepo(ownerId: string, options: ProjectRepoOptions = {}): 
 
       return outcome.project;
     },
+  };
+}
+
+/** Read-only U1 port used by U7 runtime to resolve a project owner without raw table access. */
+export async function findProjectOwnerId(db: Db, rawProjectId: string): Promise<string | null> {
+  const guard = scope(rawProjectId);
+  const [row] = await db
+    .select({ ownerId: projects.ownerId })
+    .from(projects)
+    .where(and(eq(projects.projectId, guard.projectId)))
+    .limit(1);
+  return row ? String(row.ownerId) : null;
+}
+
+export type LearningTickProject = {
+  projectId: string;
+  ownerId: string;
+  autonomyMode: AutonomyMode;
+};
+
+/**
+ * Read-only U1 port for the U7 learning tick: Active Assisted/Autonomous
+ * projects ordered by creation, optionally excluding projects already analysed
+ * for the current week, plus the total eligible count for bounded deferred
+ * reporting. U7 never queries U1 tables directly.
+ */
+export async function listLearningTickProjects(
+  db: Db,
+  options: { excludeProjectIds?: string[]; limit?: number } = {},
+): Promise<{ projects: LearningTickProject[]; totalEligible: number }> {
+  const exclude = (options.excludeProjectIds ?? []).filter(
+    (id) => typeof id === 'string' && id.trim() !== '',
+  );
+  const limit = Math.min(1000, Math.max(1, Math.trunc(options.limit ?? 20)));
+  const filter =
+    exclude.length > 0
+      ? and(
+          eq(lifecycleStates.state, 'Active'),
+          inArray(projects.autonomyMode, ['Assisted', 'Autonomous']),
+          notInArray(projects.projectId, exclude),
+        )
+      : and(
+          eq(lifecycleStates.state, 'Active'),
+          inArray(projects.autonomyMode, ['Assisted', 'Autonomous']),
+        );
+  const rows = await db
+    .select({
+      projectId: projects.projectId,
+      ownerId: projects.ownerId,
+      autonomyMode: projects.autonomyMode,
+    })
+    .from(projects)
+    .innerJoin(lifecycleStates, eq(lifecycleStates.projectId, projects.projectId))
+    .where(filter)
+    .orderBy(asc(projects.createdAt), asc(projects.projectId))
+    .limit(limit);
+  const [countRow] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(projects)
+    .innerJoin(lifecycleStates, eq(lifecycleStates.projectId, projects.projectId))
+    .where(filter);
+  return {
+    projects: rows.map((row) => ({
+      projectId: String(row.projectId),
+      ownerId: String(row.ownerId),
+      autonomyMode: row.autonomyMode as AutonomyMode,
+    })),
+    totalEligible: Number(countRow?.count ?? 0),
   };
 }

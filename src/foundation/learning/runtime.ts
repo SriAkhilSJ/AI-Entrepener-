@@ -6,9 +6,8 @@
  * local-only arithmetic over its own `learning_*` tables.
  */
 
-import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { projects } from '../db/schema';
+import { findProjectOwnerId } from '../project/repo';
 import { logger as sharedLogger, type Logger } from '../../shared/logger';
 import { LearningError } from './errors';
 
@@ -37,13 +36,9 @@ export type ResolvedLearningRuntime = {
 };
 
 async function defaultOwnerIdForProject(db: Db, projectId: string): Promise<string> {
-  const [row] = await db
-    .select({ ownerId: projects.ownerId })
-    .from(projects)
-    .where(eq(projects.projectId, projectId))
-    .limit(1);
-  if (!row) throw new LearningError('NOT_FOUND', 'That project was not found.');
-  return row.ownerId;
+  const ownerId = await findProjectOwnerId(db, projectId);
+  if (ownerId === null) throw new LearningError('NOT_FOUND', 'That project was not found.');
+  return ownerId;
 }
 
 export function resolveLearningRuntime(db: Db): ResolvedLearningRuntime {

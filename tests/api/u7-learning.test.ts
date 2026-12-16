@@ -349,6 +349,16 @@ describe('owner learning route flows', () => {
     const retiredAgainBody = (await retiredAgain.json()) as { changed: boolean; entry: { state: string; evidence: unknown[] } };
     expect(retiredAgainBody.changed).toBe(false);
     expect(retiredAgainBody.entry.evidence).toHaveLength(2);
+
+    const badRetire = await retirePost(
+      request('/api/learning/playbook/not-a-uuid/retire', {
+        method: 'POST',
+        body: { projectId: PROJECT_A },
+      }),
+      { params: Promise.resolve({ entryId: 'not-a-uuid' }) },
+    );
+    expect(badRetire.status).toBe(404);
+    expect(((await badRetire.json()) as { error: { code: string } }).error.code).toBe('NOT_FOUND');
   });
 
   it('runs weekly analysis for the owner (Advisory allowed), lists analyses without answer text, refuses Paused', async () => {

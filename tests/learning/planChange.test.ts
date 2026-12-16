@@ -29,6 +29,7 @@ import {
 } from '../../src/foundation/learning/planChange';
 import * as repo from '../../src/foundation/learning/repo';
 import { getExperimentByPlanChange } from '../../src/foundation/learning/repo';
+import { runWeeklyAnalysis } from '../../src/foundation/learning/weeklyAnalysis';
 import { LearningError } from '../../src/foundation/learning/errors';
 import {
   createDecisionRecord,
@@ -519,6 +520,34 @@ describe('syncPlanChangeApproval binding', () => {
     expect(logs.lines.filter((line) => line.event === 'learning.plan_change').length).toBeGreaterThanOrEqual(
       logsAfter,
     );
+  });
+
+  it('syncs an approved plan when the latest analysis is NotEnoughData via a Ready provenance row', async () => {
+    const notEnough = await runWeeklyAnalysis(db, PROJECT_A, {
+      now: FIXED,
+      trigger: 'owner',
+      ownerId: OWNER_ID,
+    });
+    expect(notEnough?.state).toBe('NotEnoughData');
+    const proposed = await proposeAndGet();
+    const item = await getReviewItem(db, PROJECT_A, proposed.reviewItemId);
+    await approveItem(db, OWNER_ID, PROJECT_A, item!.itemId, item!.version, item!.contentHash, null, {
+      actor: 'owner',
+      now: () => FIXED,
+    });
+    const result = await syncPlanChangeApproval(db, OWNER_ID, PROJECT_A, proposed.planChangeId, {
+      now: () => FIXED,
+    });
+    expect(result.planChange.state).toBe('Applied');
+    expect(result.experiment?.status).toBe('Running');
+    const notEnoughAfter = await repo.getWeeklyAnalysis(db, PROJECT_A, notEnough!.analysisId);
+    expect(notEnoughAfter?.state).toBe('NotEnoughData');
+    expect(notEnoughAfter?.experimentId).toBeNull();
+    const analyses = await repo.listWeeklyAnalyses(db, PROJECT_A, { limit: 50 });
+    const provenance = analyses.items.find((row) => row.analysisId === result.experiment?.analysisId);
+    expect(provenance?.state).toBe('Ready');
+    expect(provenance?.experimentId).toBe(result.experiment?.experimentId);
+    expect(provenance?.weekKey).not.toBe(notEnough!.weekKey);
   });
 
   it('marks a Rejected ReviewItem as terminal Rejected without approval', async () => {

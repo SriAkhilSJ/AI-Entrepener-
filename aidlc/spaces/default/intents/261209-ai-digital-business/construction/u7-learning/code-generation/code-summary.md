@@ -93,15 +93,32 @@ tables; retired tables (`playbook_entry`, `weekly_analysis`, `plan_change`,
 - **Owner list responses:** `GET /api/learning/analyses` and answer responses
   omit `ownerAnswer` so free-text owner answers never leave the DB through list
   responses.
-- **Tick selection:** `drainLearningTick` lists Active `Assisted`/`Autonomous`
-  projects (read-only join over U1 `project`/`lifecycle_state`) and passes each
-  row's owner id into the owner-scoped analysis path; no project rows are written.
+- **Tick selection:** `drainLearningTick` uses the additive read-only U1 port
+  `listLearningTickProjects` (Active `Assisted`/`Autonomous`, excluding projects
+  already analysed for the current ISO weekKey, plus total eligible count for
+  deferred reporting) so projects beyond the first 20 are reached on later ticks;
+  it passes each row's owner id into the owner-scoped analysis path and writes no
+  project rows. The U7 runtime resolves owners through U1 `findProjectOwnerId`.
+- **Open owner question carry-forward:** a later Ready week carries forward an
+  unanswered three-failure `ownerInputRequired`/`ownerQuestion` from the latest
+  open analysis row, so the question stays visible until the owner answers and no
+  fourth plan is proposed.
+- **NotEnoughData provenance safety:** approval sync never attaches an Experiment
+  to a `NotEnoughData` analysis; when no Ready analysis exists it creates a Ready
+  provenance analysis with a free past weekKey (never colliding with current or
+  future weekly runs), and only updates `experimentId` on a Ready row.
+- **Logger redaction compatibility:** `src/shared/logger.ts` keeps the broad
+  `key` secret-field redaction and allowlists only the two closed safe U7 fields
+  `weekKey`/`patternKey`, so camelCase key names (`accessKey`, `privateKey`,
+  `x-api-key`, `encryptionKey`, `signingKey`) remain masked.
+- **Playbook lookup UUID guard:** `getPlaybookEntry` returns null for a non-UUID
+  `entryId`, so retire/read routes answer `NOT_FOUND` (404) like other getters.
 
 ## Verification
 
 - Exact unit command:
   `npx vitest run tests/learning tests/api/u7-learning.test.ts tests/api/u7-tick.test.ts`
-  — **12 files, 88 tests passed** (PGlite, no live calls, no network fetch).
+  — **12 files, 91 tests passed** (PGlite, no live calls, no network fetch), after review-01 fixes.
 - `npm run typecheck` — passed.
 - `npm run lint` — 0 errors (only pre-existing warnings in other files).
 - `npm run build` — passed; all `/api/learning/*` routes built.

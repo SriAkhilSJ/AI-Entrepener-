@@ -36,9 +36,11 @@ import {
   getPlanChange,
   getPlanChangeRow,
   getWeeklyAnalysisByProposedPlan,
+  getWeeklyAnalysisByWeek,
   getWeeklyAnalysisRow,
   insertPlanChange,
   latestOwnerAnswerAt,
+  latestReadyWeeklyAnalysisRow,
   latestWeeklyAnalysisRow,
   listPlanChangeHistory,
   updatePlanChange,
@@ -409,6 +411,46 @@ function hypothesisFor(plan: PlanChangeView, gate: LearningGate): string {
   return `Test whether the ${plan.scope} change improves ${gate}: ${plan.proposed}`;
 }
 
+function weeklyAnalysisRowToView(row: {
+  analysisId: string;
+  projectId: string;
+  weekKey: string;
+  windowStart: Date;
+  windowEnd: Date;
+  state: 'NotEnoughData' | 'Ready';
+  weakestGate: LearningGate | null;
+  gateNumbers: Record<string, unknown> | null;
+  patternSummary: string | null;
+  proposedPlanChangeId: string | null;
+  experimentId: string | null;
+  ownerInputRequired: boolean;
+  ownerQuestion: string | null;
+  ownerAnswer: string | null;
+  answeredAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): WeeklyAnalysisView {
+  return {
+    analysisId: row.analysisId,
+    projectId: row.projectId,
+    weekKey: row.weekKey,
+    windowStart: row.windowStart.toISOString(),
+    windowEnd: row.windowEnd.toISOString(),
+    state: row.state,
+    weakestGate: row.weakestGate,
+    gateNumbers: row.gateNumbers ?? {},
+    patternSummary: row.patternSummary,
+    proposedPlanChangeId: row.proposedPlanChangeId,
+    experimentId: row.experimentId,
+    ownerInputRequired: row.ownerInputRequired,
+    ownerQuestion: row.ownerQuestion,
+    ownerAnswer: row.ownerAnswer,
+    answeredAt: row.answeredAt ? row.answeredAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
 async function resolveAnalysisForExperiment(
   tx: Handle,
   projectId: string,
@@ -416,43 +458,33 @@ async function resolveAnalysisForExperiment(
   at: Date,
 ): Promise<{ analysis: WeeklyAnalysisView; gate: LearningGate; baseline: number }> {
   const linked = await getWeeklyAnalysisByProposedPlan(tx, projectId, planChangeId);
-  if (linked) {
+  if (linked && linked.state === 'Ready') {
     const gate = linked.weakestGate ?? 'reach';
     return { analysis: linked, gate, baseline: baselineForAnalysis(linked, gate) };
   }
   const latest = await latestWeeklyAnalysisRow(tx, projectId);
-  if (latest) {
-    const view: WeeklyAnalysisView = {
-      analysisId: latest.analysisId,
-      projectId: latest.projectId,
-      weekKey: latest.weekKey,
-      windowStart: latest.windowStart.toISOString(),
-      windowEnd: latest.windowEnd.toISOString(),
-      state: latest.state,
-      weakestGate: latest.weakestGate,
-      gateNumbers: latest.gateNumbers ?? {},
-      patternSummary: latest.patternSummary,
-      proposedPlanChangeId: latest.proposedPlanChangeId,
-      experimentId: latest.experimentId,
-      ownerInputRequired: latest.ownerInputRequired,
-      ownerQuestion: latest.ownerQuestion,
-      ownerAnswer: latest.ownerAnswer,
-      answeredAt: latest.answeredAt ? latest.answeredAt.toISOString() : null,
-      createdAt: latest.createdAt.toISOString(),
-      updatedAt: latest.updatedAt.toISOString(),
-    };
+  if (latest && latest.state === 'Ready') {
+    const view = weeklyAnalysisRowToView(latest);
     const gate = view.weakestGate ?? 'reach';
     return { analysis: view, gate, baseline: baselineForAnalysis(view, gate) };
   }
-  // No weekly analysis exists yet (direct owner/Brain proposal). Create a
-  // provenance analysis row for this week with deterministic default gate 0.
-  const window = rollingWindow(at);
-  const weekKey = weekKeyFor(at);
-  const existingWeek = await getWeeklyAnalysisByProposedPlan(tx, projectId, planChangeId);
-  if (existingWeek) {
-    const gate = existingWeek.weakestGate ?? 'reach';
-    return { analysis: existingWeek, gate, baseline: baselineForAnalysis(existingWeek, gate) };
+  // No Ready analysis exists yet (or the latest is NotEnoughData). Never attach
+  // an experiment to a NotEnoughData row: provenance is a Ready analysis with a
+  // free past weekKey so it cannot collide with a current/future weekly run.
+  let cursor = at;
+  let weekKey = weekKeyFor(cursor);
+  let free = false;
+  for (let attempts = 0; attempts < 520; attempts += 1) {
+    const existingWeek = await getWeeklyAnalysisByWeek(tx, projectId, weekKey);
+    if (!existingWeek) {
+      free = true;
+      break;
+    }
+    cursor = new Date(cursor.getTime() - 7 * 86400000);
+    weekKey = weekKeyFor(cursor);
   }
+  if (!free) throw new LearningError('CONFLICT', 'Could not record the analysis provenance.');
+  const window = rollingWindow(cursor);
   const defaultNumbers = buildGateNumbers(0, 0, 0, 0, 0);
   let created: WeeklyAnalysisView;
   try {
@@ -468,27 +500,9 @@ async function resolveAnalysisForExperiment(
       now: at,
     });
   } catch {
-    const latestAgain = await latestWeeklyAnalysisRow(tx, projectId);
+    const latestAgain = await latestReadyWeeklyAnalysisRow(tx, projectId);
     if (!latestAgain) throw new LearningError('CONFLICT', 'Could not record the analysis provenance.');
-    const view: WeeklyAnalysisView = {
-      analysisId: latestAgain.analysisId,
-      projectId: latestAgain.projectId,
-      weekKey: latestAgain.weekKey,
-      windowStart: latestAgain.windowStart.toISOString(),
-      windowEnd: latestAgain.windowEnd.toISOString(),
-      state: latestAgain.state,
-      weakestGate: latestAgain.weakestGate,
-      gateNumbers: latestAgain.gateNumbers ?? {},
-      patternSummary: latestAgain.patternSummary,
-      proposedPlanChangeId: latestAgain.proposedPlanChangeId,
-      experimentId: latestAgain.experimentId,
-      ownerInputRequired: latestAgain.ownerInputRequired,
-      ownerQuestion: latestAgain.ownerQuestion,
-      ownerAnswer: latestAgain.ownerAnswer,
-      answeredAt: latestAgain.answeredAt ? latestAgain.answeredAt.toISOString() : null,
-      createdAt: latestAgain.createdAt.toISOString(),
-      updatedAt: latestAgain.updatedAt.toISOString(),
-    };
+    const view = weeklyAnalysisRowToView(latestAgain);
     const gate = view.weakestGate ?? 'reach';
     return { analysis: view, gate, baseline: baselineForAnalysis(view, gate) };
   }
@@ -736,7 +750,7 @@ export async function syncPlanChangeApproval(
     if (planned.created || experiment.status === 'Planned') {
       experiment = await startExperiment(tx, projectId, experiment.experimentId, at);
     }
-    if (!analysis.experimentId) {
+    if (analysis.state === 'Ready' && !analysis.experimentId) {
       await updateWeeklyAnalysis(tx, projectId, analysis.analysisId, { experimentId: experiment.experimentId }, at);
     }
     return { planChange: applied, experiment, changed: true as const };
