@@ -9,11 +9,11 @@ test.describe('console settings', () => {
     await expect(page.getByText('Owner account:')).toBeVisible();
     await expect(page.getByText('5 failed sign-in attempts per minute per address.')).toBeVisible();
     await expect(page.getByText('No secrets or tokens are displayed.')).toBeVisible();
-    await expect(page.getByTestId('cap-raise-form')).toBeVisible();
-    await expect(page.getByTestId('cap-overcap-form')).toBeVisible();
-    await expect(page.getByText('One-operation approvals (read-only)')).toBeVisible();
+    await expect(page.getByTestId('cap-raise-form').first()).toBeVisible();
+    await expect(page.getByTestId('cap-overcap-form').first()).toBeVisible();
+    await expect(page.getByText('One-operation approvals (read-only)').first()).toBeVisible();
     await expect(page.getByTestId('provider-switch-form').first()).toBeVisible();
-    await expect(page.getByTestId('data-export-submit')).toBeVisible();
+    await expect(page.getByTestId('data-export-submit').first()).toBeVisible();
     await scanAxe(page);
   });
 

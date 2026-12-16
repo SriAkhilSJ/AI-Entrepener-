@@ -112,7 +112,7 @@ function Modal({
   );
 }
 
-export function CreateProjectDialog() {
+export function CreateProjectDialog({ triggerTestId = 'create-project-open' }: { triggerTestId?: string } = {}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'A' | 'B'>('A');
@@ -187,7 +187,7 @@ export function CreateProjectDialog() {
         type="button"
         ref={triggerRef}
         className="console-button console-button-primary"
-        data-testid="create-project-open"
+        data-testid={triggerTestId || undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -1198,7 +1198,7 @@ export function AutonomyControl({ projectId, initialMode }: { projectId: string;
           <label key={value} style={{ display: 'block' }}>
             <input
               type="radio"
-              name="autonomy"
+              name={`autonomy-${projectId}`}
               value={value}
               checked={mode === value}
               onChange={() => setMode(value)}
@@ -1207,7 +1207,6 @@ export function AutonomyControl({ projectId, initialMode }: { projectId: string;
           </label>
         ))}
       </fieldset>
-      <p className="console-muted">Public actions still require your approval in every mode.</p>
       <button type="button" className="console-button console-button-primary" disabled={busy} onClick={save}>
         {busy ? 'Saving…' : 'Save autonomy'}
       </button>
@@ -1348,7 +1347,14 @@ export function PendingOverCapList({
 }: {
   pending: Array<{ authorizationId: string; amountMinor: number; reason: string; issuedAt: string; state: string }>;
 }) {
-  if (pending.length === 0) return <p className="console-muted">No one-operation approvals yet.</p>;
+  if (pending.length === 0) {
+    return (
+      <div>
+        <p className="console-muted">One-operation approvals (read-only)</p>
+        <p className="console-muted">No one-operation approvals yet.</p>
+      </div>
+    );
+  }
   return (
     <table className="console-table">
       <caption>One-operation approvals (read-only)</caption>

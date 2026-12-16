@@ -803,6 +803,7 @@ export function SettingsScreen({ view }: { view: SettingsView }) {
       <SectionBanner name="instagram" result={view.sections['instagram']} />
       <SectionBanner name="data" result={view.sections['data']} />
       <Panel title="Autonomy">
+        <p className="console-muted">Public actions still require your approval in every mode.</p>
         {view.projects.length === 0 ? (
           <p className="console-muted">No projects yet — autonomy is set per project.</p>
         ) : (

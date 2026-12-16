@@ -356,29 +356,44 @@ export async function seed(db: Db, now: Date = new Date()): Promise<SeedResult> 
     },
   ]);
 
+  // The dashboard's "Today" block is in IST. Near IST midnight an entry four
+  // hours ago belongs to yesterday, so the fixture scales the offsets into the
+  // part of today that has elapsed; the four lines then stay visible at any
+  // time the suite runs while keeping their order.
+  const IST_OFFSET_MS = 5.5 * HOUR;
+  const shiftedNow = new Date(now.getTime() + IST_OFFSET_MS);
+  const istDayStartMs =
+    Date.UTC(shiftedNow.getUTCFullYear(), shiftedNow.getUTCMonth(), shiftedNow.getUTCDate()) -
+    IST_OFFSET_MS;
+  const todaySpanMs = Math.max(0, now.getTime() - istDayStartMs);
+  const activityAt = (hoursAgo: number): Date => {
+    if (todaySpanMs >= 4 * HOUR) return new Date(now.getTime() - hoursAgo * HOUR);
+    return new Date(now.getTime() - (hoursAgo / 4) * todaySpanMs);
+  };
+
   await db.insert(activityEntries).values([
     {
-      at: new Date(now.getTime() - 4 * HOUR),
+      at: activityAt(4),
       actor: 'clock',
       action: 'run_started',
       reason: 'The 04:00 run started.',
     },
     {
-      at: new Date(now.getTime() - 4 * HOUR),
+      at: activityAt(4),
       actor: 'ai',
       action: 'drafted',
       itemRef: SEED.items.postOne,
       reason: 'wrote one post draft',
     },
     {
-      at: new Date(now.getTime() - 3 * HOUR),
+      at: activityAt(3),
       actor: 'ai',
       action: 'drafted',
       itemRef: SEED.items.replyOne,
       reason: 'drafted a reply',
     },
     {
-      at: new Date(now.getTime() - 2 * HOUR),
+      at: activityAt(2),
       actor: 'clock',
       action: 'publish_missed',
       itemRef: SEED.items.missedPost,

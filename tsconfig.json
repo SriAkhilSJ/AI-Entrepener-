@@ -37,12 +37,17 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    "next-env.d.ts",
-    "coverage/.next-e2e-empty/types/**/*.ts"
+    "coverage/.next-e2e/types/**/*.ts",
+    "coverage/.next-e2e-console/types/**/*.ts",
+    "coverage/.next-e2e-empty/types/**/*.ts",
+    "next-env.d.ts"
   ],
   "exclude": [
     "node_modules",
     ".next",
-    "drizzle"
+    "drizzle",
+    "coverage/.next-e2e",
+    "coverage/.next-e2e-console",
+    "coverage/.next-e2e-empty"
   ]
 }

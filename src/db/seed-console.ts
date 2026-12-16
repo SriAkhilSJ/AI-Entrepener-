@@ -13,6 +13,7 @@ import {
   providerConfigs,
   qualityEvaluations,
   mediaObjects,
+  jobs,
 } from '../foundation/db/u2-schema';
 import {
   researchReports,
@@ -20,7 +21,7 @@ import {
   creativeBriefs,
   decisionRecords,
 } from '../foundation/db/u3-schema';
-import { contentItems, contentPlans, renderJobs, reviewItems } from '../foundation/db/u4-schema';
+import { contentItems, contentPlans, renderJobs, reviewItems, contentEvaluations } from '../foundation/db/u4-schema';
 import {
   createBuyer,
   createCheckoutRow,
@@ -198,6 +199,31 @@ export async function seedConsoleFixtures(db: Db, now: Date = new Date()): Promi
     failureReason: 'Fixture render failure',
     createdAt: now,
     finishedAt: now,
+  });
+  await db.insert(jobs).values({
+    projectId: p1,
+    kind: 'content_render',
+    status: 'failed',
+    payload: { contentItemId: itemId, format: 'single_image' },
+    lastError: 'Fixture render failure',
+    createdAt: now,
+    startedAt: now,
+    finishedAt: now,
+  });
+  await db.insert(contentEvaluations).values({
+    projectId: p1,
+    contentItemId: itemId,
+    version: 1,
+    contentHash: createHash('sha256').update('review-content').digest('hex'),
+    hook: 0.9,
+    relevance: 0.9,
+    brand: 0.9,
+    quality: 0.9,
+    cta: 0.9,
+    passed: true,
+    failureReasons: [],
+    rubricVersion: 'fixture',
+    createdAt: now,
   });
   await db
     .insert(reviewItems)

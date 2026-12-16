@@ -155,7 +155,7 @@ export function ConsoleShell({
           </nav>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <div className="console-mobile-only">
-              <CreateProjectDialog />
+              <CreateProjectDialog triggerTestId="" />
             </div>
           </div>
         </header>
@@ -173,7 +173,7 @@ export function ConsoleShell({
             >
               <div className="console-brand">AI Entrepreneur</div>
               {nav}
-              <CreateProjectDialog />
+              <CreateProjectDialog triggerTestId="" />
               <button
                 type="button"
                 className="console-button"
@@ -185,9 +185,9 @@ export function ConsoleShell({
             </div>
           </div>
         ) : null}
-        <main id="console-main" className="console-main" tabIndex={-1}>
+        <div id="console-main" className="console-main" tabIndex={-1}>
           {children}
-        </main>
+        </div>
       </div>
       <div id="toast-region" className="console-toast" data-testid="toast-region" aria-live="polite" hidden />
     </div>

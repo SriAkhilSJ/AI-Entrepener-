@@ -20,6 +20,9 @@
  */
 
 import { defineConfig, devices } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const PORT = 3100;
 const baseURL = `http://127.0.0.1:${PORT}`;
@@ -29,6 +32,10 @@ const emptyBaseURL = `http://127.0.0.1:${EMPTY_PORT}`;
 
 const CONSOLE_PORT = 3102;
 const consoleBaseURL = `http://127.0.0.1:${CONSOLE_PORT}`;
+
+const E2E_RUN_ID = `${process.pid}-${Date.now()}`;
+const E2E_TMP_ROOT = join(tmpdir(), 'ai-founder-e2e');
+mkdirSync(E2E_TMP_ROOT, { recursive: true });
 
 /** The environment both servers share; each adds what makes its install its own. */
 const SHARED_ENV = {
@@ -43,10 +50,14 @@ const SHARED_ENV = {
   // u1-foundation: the env loader refuses to boot without a data key, and the
   // dev server imports the secret store while compiling routes.
   DATA_KEY_V1: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-  // Each e2e run gets its own in-process database: the migrations are not
-  // idempotent, so a directory left behind by a previous run fails on the
-  // second boot and every `/api/health` probe returns 503.
-  PGLITE_DATA_DIR: `test-results/pglite-e2e-${process.pid}`,
+  // Never allow the owner's local .env live flags into browser tests.
+  INSTAGRAM_LIVE: '0',
+  MODEL_LIVE: '0',
+  RAZORPAY_LIVE: '0',
+  // Each e2e run gets its own in-process database outside the cleaned test-results
+  // output directory: the migrations are not idempotent, so a directory left
+  // behind by a previous run fails on the second boot.
+  PGLITE_DATA_DIR: join(E2E_TMP_ROOT, `pglite-e2e-${E2E_RUN_ID}`),
 };
 
 export default defineConfig({
@@ -91,6 +102,9 @@ export default defineConfig({
         ...SHARED_ENV,
         SEED_ON_BOOT: '1',
         APP_ORIGIN: baseURL,
+        // Leave `.next` to the production build the timing gate serves: this
+        // dev server needs its own dist directory like the other two.
+        NEXT_DIST_DIR: 'coverage/.next-e2e',
         // u4-shop: the private product store is the local one for the browser
         // suite, in the same directory the unit suite uses. The seed writes the
         // product file there, so "Deliver it now" really delivers it.
@@ -108,7 +122,7 @@ export default defineConfig({
         SEED_CONSOLE_FIXTURE: '1',
         APP_ORIGIN: consoleBaseURL,
         NEXT_DIST_DIR: 'coverage/.next-e2e-console',
-        PGLITE_DATA_DIR: `test-results/pglite-e2e-console-${process.pid}`,
+        PGLITE_DATA_DIR: join(E2E_TMP_ROOT, `pglite-e2e-console-${E2E_RUN_ID}`),
         PRODUCT_STORE_DIR: 'test-results/product-store-console',
       },
     },
@@ -124,7 +138,7 @@ export default defineConfig({
         SEED_EMPTY_INSTALL: '1',
         APP_ORIGIN: emptyBaseURL,
         NEXT_DIST_DIR: 'coverage/.next-e2e-empty',
-        PGLITE_DATA_DIR: `test-results/pglite-e2e-empty-${process.pid}`,
+        PGLITE_DATA_DIR: join(E2E_TMP_ROOT, `pglite-e2e-empty-${E2E_RUN_ID}`),
         PRODUCT_STORE_DIR: 'test-results/product-store-empty',
       },
     },

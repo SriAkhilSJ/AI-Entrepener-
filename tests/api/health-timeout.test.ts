@@ -3,7 +3,8 @@ import { NextRequest } from 'next/server';
 import { closeTestDb, freshDb, openTestDb } from '../setup';
 import type { Db } from '../../src/db/client';
 import { setDb } from '../../src/db/client';
-import { GET, __setHealthTimeoutMsForTest } from '../../src/app/api/health/route';
+import { GET } from '../../src/app/api/health/route';
+import { setHealthTimeoutMsForTest } from '../../src/foundation/operations/health-config';
 import { middleware } from '../../src/middleware';
 
 let db: Db;
@@ -17,7 +18,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await freshDb(db);
   setDb(db);
-  __setHealthTimeoutMsForTest(null);
+  setHealthTimeoutMsForTest(null);
 });
 
 describe('GET /api/health timeout hardening', () => {
@@ -41,7 +42,7 @@ describe('GET /api/health timeout hardening', () => {
       }),
     } as unknown as Db;
     setDb(hanging);
-    __setHealthTimeoutMsForTest(15);
+    setHealthTimeoutMsForTest(15);
     const response = await GET();
     expect(response.status).toBe(503);
     const text = await response.text();
