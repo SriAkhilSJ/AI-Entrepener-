@@ -47,7 +47,6 @@ import {
   listPlanChangeHistory,
   updatePlanChange,
   updateWeeklyAnalysis,
-  insertWeeklyAnalysis,
   getExperimentByPlanChange,
   type PlanChangeView,
   type WeeklyAnalysisView,
