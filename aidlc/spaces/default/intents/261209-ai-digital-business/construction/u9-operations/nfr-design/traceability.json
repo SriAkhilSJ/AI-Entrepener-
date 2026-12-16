@@ -1,0 +1,30 @@
+{
+  "stage": "nfr-design",
+  "unit": "u9-operations",
+  "upstream_ids": ["NFR44.1", "NFR44.2", "NFR44.3", "NFR44.4", "NFR44.5", "NFR47.1", "NFR49.2", "NFR45.1", "NFR45.2", "NFR45.3", "NFR45.4", "NFR45.5", "NFR45.6", "NFR47.2", "NFR46.1", "NFR48.1", "NFR46.2", "NFR46.3", "NFR46.4", "NFR46.5", "NFR46.6", "NFR46.7", "NFR46.8"],
+  "coverage": [
+    { "id": "NFR44.1", "status": "OK", "target": "security-design.md Health and readiness endpoints: frozen four-key health body <=500ms and /api/ready parallel checks <=2s 10s timeout C16 shape" },
+    { "id": "NFR44.2", "status": "OK", "target": "security-design.md C15 backup pipeline + Encryption: repeatable-read export/gzip/AES-256-GCM atomic upload within 10 min p95 / 30 min timeout; failure preserves previous snapshot" },
+    { "id": "NFR44.3", "status": "OK", "target": "security-design.md C15 restore/verify + Owner-only restore: integrity/decryption before writes, 30-minute timeout, isolated drill failure alert" },
+    { "id": "NFR44.4", "status": "OK", "target": "security-design.md Monitoring: free external uptime/cron <=10-min polls 10s timeout 3-failure alert own dashboard; scripts/ops-monitor.mjs same threshold for local/tests, no GitHub monitor schedule" },
+    { "id": "NFR44.5", "status": "OK", "target": "security-design.md Monitoring/CI/Deployment + GitHub Actions schedule/quota: ci.yml unchanged, backup+watch+drill <=~100 min/mo <2000, artifacts <=480MB <500MB, timeout<=30" },
+    { "id": "NFR45.1", "status": "OK", "target": "security-design.md Encryption: AES-256-GCM 32-byte key/keyVersion random 96-bit nonce, plaintext only memory/temp encrypted file, no decrypted secrets, tamper/wrong key refused before write" },
+    { "id": "NFR45.2", "status": "OK", "target": "security-design.md Manifest/Storage: GitHub authenticated artifacts private, exact manifest {snapshotId,createdAt,bytes,checksum,keyVersion,kind}, 40MB/480MB cap, 7 daily+4 weekly, no PII/secrets in names" },
+    { "id": "NFR45.3", "status": "OK", "target": "security-design.md Owner-only local restore CLI: owner-held RESTORE_OWNER_TOKEN constant-time + RESTORE_CONFIRM + target guard; refusal changes no business data and appends only one ops.restore_failed audit row; verify before write; audit outcome/rollback" },
+    { "id": "NFR45.4", "status": "OK", "target": "security-design.md Health/readiness endpoints: unauthenticated closed generic shapes no project/count/PII/secret/URL/error detail, 503 generic closed logs" },
+    { "id": "NFR45.5", "status": "OK", "target": "security-design.md Encryption/log/audit: closed log fields, audit mapping closed details, no DB URL/key/secrets/PII/snapshot bytes in logs/alerts/issues; least-privilege workflow permissions; no-live guard preserved" },
+    { "id": "NFR45.6", "status": "OK", "target": "security-design.md No paid service/new dependency; secrets only GitHub/Render stores; tests inject fake/stub seams zero network" },
+    { "id": "NFR47.1", "status": "OK", "target": "security-design.md backup pipeline/manifest: 100k rows/100MB uncompressed, <=40MB stored, 12 snapshots <=480MB, prune before upload, quota alert >=400MB, memory <=256MB, fail closed oversize" },
+    { "id": "NFR47.2", "status": "OK", "target": "security-design.md backup pipeline/monitoring: single backup and restore/drill concurrency lock, repeatable-read snapshot, stateless external monitor, 10 projects within bounds, no horizontal scaling/queue/cache" },
+    { "id": "NFR46.1", "status": "OK", "target": "security-design.md backup pipeline/manifest: daily 02:00 IST consistent full U1-U7 export, 7 daily+4 weekly Sunday, prune, 40MB cap, failed backup leaves previous good snapshot, RPO<=24h" },
+    { "id": "NFR48.1", "status": "OK", "target": "security-design.md Owner-only restore and audit: exact unified C2 audit mapping actions/actors/subjectId/details/append-failure; external monitor alerts no C2 row; ops-monitor optional owner DB audit" },
+    { "id": "NFR46.2", "status": "OK", "target": "security-design.md Missed-backup watch + audit/alert: ops-backup-watch daily 04:00 IST artifact check/deduped issue/nonzero exit; backup failure/audit failure alerts and audit append failure fails run" },
+    { "id": "NFR46.3", "status": "OK", "target": "security-design.md restore/drill: monthly first-Monday 03:00 IST + drill workflow_dispatch, production-target guard, isolated ephemeral DB verify integrity/table/rows, audit passed/failed, failure alert, 30-min timeout" },
+    { "id": "NFR46.4", "status": "OK", "target": "security-design.md Owner-only restore: owner token + confirm + target guard, FK-safe import, owner_session cleared/excluded before commit/old cookies rejected, verify rows/ready, rollback, refusal only one audit row" },
+    { "id": "NFR46.5", "status": "OK", "target": "security-design.md Health/readiness + monitoring: frozen health shape, ready 200/503 parallel checks, middleware PUBLIC_API, external 10-min monitor 3-failure/recovery, cold start tolerated, e2e health probes preserved" },
+    { "id": "NFR46.6", "status": "OK", "target": "security-design.md Deployment/smoke/rollback + CI: ci.yml/npm run ci unchanged coverage floors, Render free deploy on main with external keepalive, smoke checks health/ready/console/queue, rollback previous build" },
+    { "id": "NFR46.7", "status": "OK", "target": "security-design.md Failure domains/restore: backup never in request path, read-only backup txn, drill refuses production, atomic temp upload, timeout/failure nonzero no half artifact" },
+    { "id": "NFR46.8", "status": "OK", "target": "security-design.md C15 interface: exact backup/verify/restore/listRetained names/input/return shapes, verify read-only, list newest-first safe fields, UUID validation, 30-min restore timeout, injectable seams" },
+    { "id": "NFR49.2", "status": "OK", "target": "security-design.md Monitoring/CI/Deployment: GitHub Actions only backup/watch/drill <=~100 min/mo, external free monitor, artifact <=480MB, least-privilege, external alert no C2 audit, live secrets owner prerequisite" }
+  ]
+}
