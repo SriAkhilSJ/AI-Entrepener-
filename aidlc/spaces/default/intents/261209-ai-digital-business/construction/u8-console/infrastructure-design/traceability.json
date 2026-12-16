@@ -1,0 +1,33 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u8-console",
+  "upstream_ids": [
+    "NFR41.1", "NFR41.2", "NFR41.3", "NFR41.4", "NFR41.5", "NFR41.6", "NFR41.7", "NFR41.8",
+    "NFR42.1", "NFR42.2", "NFR42.3", "NFR42.4", "NFR42.5", "NFR42.6", "NFR42.7", "NFR42.8",
+    "NFR43.1", "NFR43.2", "NFR43.3", "NFR43.4", "NFR43.5", "NFR43.6"
+  ],
+  "coverage": [
+    { "id": "NFR41.1", "status": "OK", "target": "infrastructure-specification.md Deployment resource sizing + monitoring-design.md: portfolio warm p95 <2s production timing protocol on Render/free host, cold start reported" },
+    { "id": "NFR41.2", "status": "OK", "target": "infrastructure-specification.md resource sizing + cicd-pipeline.md: streamed shell/skeleton per-route p95 <=2s files" },
+    { "id": "NFR41.3", "status": "OK", "target": "infrastructure-specification.md Background jobs/resource sizing + cicd-pipeline.md: async visible in-progress/terminal status <=60s with bounded polling on existing job/render read ports" },
+    { "id": "NFR41.4", "status": "OK", "target": "infrastructure-specification.md resource sizing + monitoring-design.md: immediate busy state, BFF p95 <=2s local excluding provider/job, no optimistic approval" },
+    { "id": "NFR41.5", "status": "OK", "target": "infrastructure-specification.md resource sizing + cicd-pipeline.md: no new dependency/external requests/fonts/charts, scripts/console-budget.mjs enforces <=180KB gzip First Load JS after build" },
+    { "id": "NFR41.6", "status": "OK", "target": "cicd-pipeline.md E2E + monitoring-design.md: axe zero violations every console screen, keyboard/focus trap/Escape/return, reduced motion, 200% zoom, breakpoints, target-size selectors" },
+    { "id": "NFR41.7", "status": "OK", "target": "infrastructure-specification.md resource sizing + monitoring-design.md: parallel reads, cursor<=50, bounded activity, section error isolation with retained last updated values" },
+    { "id": "NFR41.8", "status": "OK", "target": "infrastructure-specification.md resource sizing + cicd-pipeline.md: create modal validation/focus/busy response and retained values" },
+    { "id": "NFR42.1", "status": "OK", "target": "infrastructure-specification.md Infrastructure Services U1 session/signin/middleware + cicd-pipeline.md: /console protected redirect /signin?next, validated segment-bound next default /queue, 401 API, foreign 404" },
+    { "id": "NFR42.2", "status": "OK", "target": "infrastructure-specification.md Deployment networking + Infrastructure Services U1/middleware + cicd-pipeline.md: middleware skips origin only for /api/console; BFF 401->403->400->404 delegate; integration tests" },
+    { "id": "NFR42.3", "status": "OK", "target": "infrastructure-specification.md Secrets/config + Shared browser storage + monitoring-design.md: controlled token inputs both create/connect routes, cleared DOM empty, never storage/props/logs/screenshots, no PII" },
+    { "id": "NFR42.4", "status": "OK", "target": "infrastructure-specification.md Shared Infrastructure Postgres/unit modules + cicd-pipeline.md: U8 owns zero tables/migrations, typed query/command ports, additive ports documented, retired untouched, module/SQL scan" },
+    { "id": "NFR42.5", "status": "OK", "target": "infrastructure-specification.md Failure and recovery + cicd-pipeline.md: exact version/hash decisions, no self-approve, caps spent/remaining/00:00 IST/three choices/read-only overcap, refund states no auto-retry, niche/plan approval" },
+    { "id": "NFR42.6", "status": "OK", "target": "infrastructure-specification.md Failure and recovery + monitoring-design.md: plain errors/closed log fields, link allowlist same-origin /go /buy or http(s) reject unsafe schemes, no external requests, data retention" },
+    { "id": "NFR42.7", "status": "OK", "target": "infrastructure-specification.md Failure and recovery + monitoring-design.md: confirmation dialogs, accessible busy/disabled, focus return, axe zero violations" },
+    { "id": "NFR42.8", "status": "OK", "target": "infrastructure-specification.md Failure and recovery + cicd-pipeline.md: W8 five-field preview, Cancel zero calls/spend, Proceed single-use confirm audit cap unchanged, stale refusal no provider call+refresh, at-cap three choices, provider switch evaluation-before-apply/refusal retains previous" },
+    { "id": "NFR43.1", "status": "OK", "target": "infrastructure-specification.md IaC/Shared CSS + cicd-pipeline.md: existing Next/React/TS, console.css only, no new runtime package/font/chart/CSS framework" },
+    { "id": "NFR43.2", "status": "OK", "target": "infrastructure-specification.md Deployment IaC + cicd-pipeline.md: additive /console routes/components/API, middleware/signin additive backward compatible, retired modules/pages untouched" },
+    { "id": "NFR43.3", "status": "OK", "target": "infrastructure-specification.md Infrastructure Services unit modules + cicd-pipeline.md: server view builders typed queries, client islands BFF minimal, no new tables, additive ports before code" },
+    { "id": "NFR43.4", "status": "OK", "target": "infrastructure-specification.md resource sizing + cicd-pipeline.md: inline SVG icons/charts, no remote images/external assets" },
+    { "id": "NFR43.5", "status": "OK", "target": "cicd-pipeline.md Stage mapping/What U8 contributes: existing Playwright/axe/Vitest/PGlite, console specs in test:e2e, coverage floor 80/80/80/75 unchanged, npm run ci full green, budget script" },
+    { "id": "NFR43.6", "status": "OK", "target": "infrastructure-specification.md Secrets/config/Background jobs/Cost + monitoring-design.md: no new env/paid service/dependency, same Render free/Postgres/toolchain, existing stubs, secrets server-only" }
+  ]
+}
