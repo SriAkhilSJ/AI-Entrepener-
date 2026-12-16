@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import { evaluateReadiness, createDefaultReadinessChecks, type ReadyChecks } from '@/foundation/operations/readiness';
+import type { OpsLogger } from '@/foundation/operations/types';
+
+const readinessLogger: OpsLogger = (record) => {
+  console.info(JSON.stringify(record));
+};
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 10;
@@ -13,7 +18,7 @@ export function __setReadyChecksForTest(checks: ReadyChecks | null): void {
 export async function GET(): Promise<Response> {
   try {
     const checks = testChecksOverride ?? createDefaultReadinessChecks();
-    const result = await evaluateReadiness({ checks });
+    const result = await evaluateReadiness({ checks, logger: readinessLogger });
     return NextResponse.json(result, {
       status: result.status === 'ok' ? 200 : 503,
       headers: { 'Cache-Control': 'no-store' },

@@ -96,6 +96,9 @@ describe('local health/readiness monitor', () => {
     expect(sleeps).toEqual([15_000, 15_000]);
     expect(logs.records.some((r) => r.event === 'ops.monitor_check' && r.fields.state === 'cold_start')).toBe(true);
     expect(logs.records.some((r) => r.event === 'ops.monitor_check' && r.fields.state === 'retry')).toBe(true);
+    const repeat = await monitor.check();
+    expect(repeat.alertOpened).toBe(false);
+    expect(monitor.state().alertOpen).toBe(true);
   });
 
   it('recovers from cold start when a retry returns health/ready 200 and counts no failure', async () => {

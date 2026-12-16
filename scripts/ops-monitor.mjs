@@ -158,12 +158,18 @@ export function createMonitor(options = {}) {
         }
         if (!recovered) {
           failureCount = threshold;
-          await openAlert('COLD_START_TIMEOUT');
+          let opened = false;
+          if (!alertOpen) {
+            await openAlert('COLD_START_TIMEOUT');
+            opened = true;
+          } else {
+            emit(logger, 'ops.monitor_check', { operation: 'monitor', state: 'failed', errorCode: 'COLD_START_TIMEOUT', attempt: maxColdAttempts, durationMs: Date.now() - startedCold });
+          }
           return {
             state: 'failed',
             ok: false,
             failureCount,
-            alertOpened: true,
+            alertOpened: opened,
             alertOpen,
             errorCode: 'COLD_START_TIMEOUT',
             coldStart: true,

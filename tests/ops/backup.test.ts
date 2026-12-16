@@ -141,6 +141,27 @@ describe('backup pipeline', () => {
     await expect(createOperations(d).backup(SNAPSHOT)).rejects.toMatchObject({ code: 'AUDIT_FAILED' });
   });
 
+  it('emits one closed storage-quota alert per UTC day at >=400 MB usage', async () => {
+    const { deps: d, store, audits } = deps();
+    const highUsageStore: ArtifactStore = {
+      ...store,
+      async usageBytes() { return 400 * 1024 * 1024; },
+    };
+    const ops = createOperations({ ...d, store: highUsageStore });
+    await ops.backup(SNAPSHOT);
+    const alerts = audits.filter((entry) => entry.action === 'ops.alert_opened');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({
+      projectId: null,
+      actor: 'system',
+      subjectKind: 'ops',
+      subjectId: 'ops:storage-quota:production:2026-12-16',
+    });
+    expect(alerts[0]?.details).toMatchObject({ operation: 'alert', category: 'storage-quota', environment: 'production', state: 'opened', errorCode: 'STORAGE_QUOTA_EXCEEDED' });
+    await ops.backup('88888888-8888-4888-8888-888888888888');
+    expect(audits.filter((entry) => entry.action === 'ops.alert_opened')).toHaveLength(1);
+  });
+
   it('concurrent backup is refused LOCKED and failed later backup preserves previous good snapshot', async () => {
     const { deps: d, store } = deps();
     const ops = createOperations({ ...d, lock: { acquire: () => false, release: () => undefined } });

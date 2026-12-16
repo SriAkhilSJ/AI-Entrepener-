@@ -6,12 +6,17 @@ import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  MAX_SNAPSHOT_BYTES,
   appendOpsAudit,
+  createAuditSinkFromClient,
   createDirectoryBundleStore,
+  createGitHubAlertPort,
   createQuery,
   encrypt,
   exportLogical,
+  isTransientError,
   parseKey,
+  planRetention,
   sha256Hex,
 } from './ops-runtime.mjs';
 
@@ -97,42 +102,84 @@ async function main() {
   const now = new Date();
   const snapshotId = env.OPS_SNAPSHOT_ID ?? randomUUID();
   const started = Date.now();
+  const environment = env.OPS_ENVIRONMENT ?? 'production';
   const log = (event, fields) => {
     console.error(JSON.stringify({ event, operation: 'backup', ...(fields.errorCode ? { errorCode: fields.errorCode } : {}), ...(fields.durationMs !== undefined ? { durationMs: fields.durationMs } : {}) }));
   };
   let client;
   try {
     client = await createQuery(env);
-    const exported = await exportLogical(client);
-    const { key, keyVersion } = parseKey(env);
-    const bytes = encrypt(exported.sql, key, keyVersion);
-    const checksum = sha256Hex(bytes);
-    const createdAt = now.toISOString();
-    const kinds = isIstSunday(now) ? ['daily', 'weekly'] : ['daily'];
+    const audit = createAuditSinkFromClient(client);
+    const alerts = createGitHubAlertPort(env, audit);
     const dir = env.OPS_ARTIFACT_DIR ?? join(env.RUNNER_TEMP ?? env.TEMP ?? '.', 'ops-artifacts');
     const store = createDirectoryBundleStore(dir);
-    const outputLines = [];
-    for (const kind of kinds) {
-      const manifest = { snapshotId, createdAt, bytes: bytes.byteLength, checksum, keyVersion, kind };
-      const artifactName = `backup-${kind}-${istDateString(now)}`;
-      const put = await store.putBundle({ artifactName, manifest, artifactBytes: bytes, retentionDays: kind === 'weekly' ? 30 : 7 });
-      const file = join(dir, `${artifactName}__${manifest.snapshotId}.bundle.json`);
-      outputLines.push(`${kind}_artifact_name=${artifactName}`, `${kind}_artifact_path=${file}`, `${kind}_retention=${put.retentionDays}`);
-    }
-    await appendOpsAudit(client, {
-      projectId: null,
-      actor: 'system',
-      action: 'ops.backup_completed',
-      subjectKind: 'ops',
-      subjectId: snapshotId,
-      details: { operation: 'backup', snapshotId, outcome: 'completed', bytes: bytes.byteLength, checksum, durationMs: Date.now() - started },
-    });
-    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `${outputLines.join('\n')}\n`);
-    if (env.GITHUB_STEP_SUMMARY) {
-      for (const kind of kinds) {
-        appendFileSync(env.GITHUB_STEP_SUMMARY, `${JSON.stringify({ snapshotId, createdAt, bytes: bytes.byteLength, checksum, keyVersion, kind })}\n`);
+    const kinds = isIstSunday(now) ? ['daily', 'weekly'] : ['daily'];
+    const dailyName = `backup-daily-${istDateString(now)}`;
+    const weeklyName = `backup-weekly-${istDateString(now)}`;
+    let completed;
+    let attempt = 1;
+    while (attempt <= 2) {
+      try {
+        const exported = await exportLogical(client);
+        const totalRows = exported.tables.reduce((sum, t) => sum + t.rowCount, 0);
+        const uncompressed = Buffer.byteLength(exported.sql, 'utf8');
+        if (totalRows > 100_000 || uncompressed > 100 * 1024 * 1024) throw Object.assign(new Error('oversize'), { code: 'OVERSIZE' });
+        const { key, keyVersion } = parseKey(env);
+        const bytes = encrypt(exported.sql, key, keyVersion);
+        if (bytes.byteLength > MAX_SNAPSHOT_BYTES) throw Object.assign(new Error('oversize snapshot'), { code: 'OVERSIZE' });
+        const checksum = sha256Hex(bytes);
+        const createdAt = new Date().toISOString();
+        const existing = store.list();
+        const upcomingKind = kinds.includes('weekly') ? 'weekly' : 'daily';
+        const retention = planRetention({ existing, now: new Date(createdAt), upcomingKind, protectSnapshotIds: [snapshotId] });
+        for (const victim of retention.toDelete) {
+          if (victim.artifactName) store.removeArtifactName(victim.artifactName);
+        }
+        const usageAfterPrune = store.list().reduce((sum, e) => sum + e.bytes, 0);
+        const plannedBytes = bytes.byteLength * kinds.length;
+        if (plannedBytes > MAX_SNAPSHOT_BYTES * Math.max(1, kinds.length) && plannedBytes > 480 * 1024 * 1024) {
+          throw Object.assign(new Error('quota'), { code: 'STORAGE_QUOTA_EXCEEDED' });
+        }
+        if (usageAfterPrune + bytes.byteLength > 480 * 1024 * 1024) {
+          throw Object.assign(new Error('quota'), { code: 'STORAGE_QUOTA_EXCEEDED' });
+        }
+        if (usageAfterPrune + plannedBytes >= 400 * 1024 * 1024) {
+          const day = createdAt.slice(0, 10);
+          try {
+            await alerts.claimIssue({ key: `ops:storage-quota:${environment}:${day}`, category: 'storage-quota', environment, day, errorCode: 'STORAGE_QUOTA_EXCEEDED' });
+          } catch { /* quota alert failure does not hide the backup outcome */ }
+        }
+        const outputLines = [];
+        for (const kind of kinds) {
+          const manifest = { snapshotId, createdAt, bytes: bytes.byteLength, checksum, keyVersion, kind };
+          const artifactName = kind === 'weekly' ? weeklyName : dailyName;
+          const put = await store.putBundle({ artifactName, manifest, artifactBytes: bytes, retentionDays: kind === 'weekly' ? 30 : 7 });
+          const file = join(dir, `${artifactName}__${manifest.snapshotId}.bundle.json`);
+          outputLines.push(`${kind}_artifact_name=${artifactName}`, `${kind}_artifact_path=${file}`, `${kind}_retention=${put.retentionDays}`);
+        }
+        const durationMs = Date.now() - started;
+        await audit.append({
+          projectId: null,
+          actor: 'system',
+          action: 'ops.backup_completed',
+          subjectKind: 'ops',
+          subjectId: snapshotId,
+          details: { operation: 'backup', snapshotId, outcome: 'completed', bytes: bytes.byteLength, checksum, durationMs },
+        });
+        completed = { outputLines, manifest: { snapshotId, createdAt, bytes: bytes.byteLength, checksum, keyVersion, kind: kinds[0] } };
+        break;
+      } catch (error) {
+        const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'EXPORT_FAILED';
+        if (attempt < 2 && code !== 'AUDIT_FAILED' && code !== 'OVERSIZE' && code !== 'STORAGE_QUOTA_EXCEEDED' && code !== 'SNAPSHOT_EXISTS' && isTransientError(error)) {
+          attempt += 1;
+          continue;
+        }
+        throw error;
       }
     }
+    if (!completed) throw Object.assign(new Error('backup failed'), { code: 'EXPORT_FAILED' });
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `${completed.outputLines.join('\n')}\n`);
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${JSON.stringify(completed.manifest)}\n`);
     log('ops.backup_completed', { durationMs: Date.now() - started });
   } catch (error) {
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'EXPORT_FAILED';
@@ -147,8 +194,14 @@ async function main() {
           subjectId: snapshotId,
           details: { operation: 'backup', snapshotId, outcome: 'failed', errorCode: code, durationMs: Date.now() - started },
         });
+        const alertAudit = createAuditSinkFromClient(client);
+        const alerts = createGitHubAlertPort(env, alertAudit);
+        const category = code === 'AUDIT_FAILED' ? 'backup-audit-failed' : 'backup-failed';
+        try {
+          await alerts.claimIssue({ key: `ops:${category}:${environment}:${snapshotId}`, category, environment, snapshotId, errorCode: code });
+        } catch { /* alert failure still exits non-zero */ }
       }
-    } catch { /* audit failure still exits non-zero */ }
+    } catch { /* audit/alert failure still exits non-zero */ }
     process.exitCode = 1;
   } finally {
     await client?.close?.().catch(() => undefined);

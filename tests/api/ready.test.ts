@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { NextRequest } from 'next/server';
 import { closeTestDb, freshDb, openTestDb } from '../setup';
 import { GET, __setReadyChecksForTest } from '../../src/app/api/ready/route';
-import { evaluateReadiness } from '../../src/foundation/operations/readiness';
+import { createDefaultReadinessChecks, evaluateReadiness } from '../../src/foundation/operations/readiness';
 import { middleware } from '../../src/middleware';
 
 let dbReady = false;
@@ -108,6 +108,18 @@ describe('GET /api/ready (C16)', () => {
       logger: logs.logger,
     });
     expect(logs.records[0]).toMatchObject({ event: 'ops.ready_failed', errorCode: 'CHECK_TIMEOUT' });
+  });
+
+  it('default storage check probes the owning storage interface and fails closed when unavailable', async () => {
+    const result = await evaluateReadiness({
+      checks: createDefaultReadinessChecks({
+        SUPABASE_URL: 'https://storage.invalid/PLANTED_URL',
+        SUPABASE_SERVICE_ROLE_KEY: 'PLANTED_KEY',
+        SUPABASE_MEDIA_BUCKET: 'PLANTED_BUCKET',
+      }),
+      timeoutMs: 100,
+    });
+    expect(result.checks.storage).toBe('fail');
   });
 });
 

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { openDb } from '../../db/client';
 import { heartbeatStatus } from '../chronicle/append';
+import { createMemoryMediaStorage, createSupabaseMediaStorage } from '../media/storage';
 import { emitOpsLog } from './log';
 import { READINESS_TIMEOUT_MS, type OpsErrorCode, type OpsLogger } from './types';
 
@@ -79,16 +80,22 @@ export async function evaluateReadiness(input: {
   return { status, checks };
 }
 
-function defaultStorageCheck(env: Record<string, string | undefined>): Promise<void> {
-  const configured = Boolean(env.SUPABASE_URL || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_MEDIA_BUCKET);
-  if (!configured) {
-    if (env.NODE_ENV === 'production' && env.DATABASE_DRIVER !== 'pglite') {
-      return Promise.reject(new Error('storage not configured'));
-    }
-    return Promise.resolve();
+async function defaultStorageCheck(env: Record<string, string | undefined>): Promise<void> {
+  const configured = Boolean(
+    env.SUPABASE_URL || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_MEDIA_BUCKET,
+  );
+  // Bounded reachability probe through the owning storage interface. The
+  // response/logs never carry URL, bucket or credential values.
+  const storage = configured ? createSupabaseMediaStorage(env) : createMemoryMediaStorage();
+  const key = 'ops/ready-probe';
+  const payload = new Uint8Array([1, 2, 3, 4]);
+  await storage.put({ key, bytes: payload, contentType: 'application/octet-stream' });
+  const read = await storage.get({ key });
+  if (!read || read.byteLength !== payload.byteLength) {
+    await storage.delete({ key }).catch(() => undefined);
+    throw new Error('storage probe mismatch');
   }
-  const complete = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && env.SUPABASE_MEDIA_BUCKET);
-  return complete ? Promise.resolve() : Promise.reject(new Error('storage misconfigured'));
+  await storage.delete({ key });
 }
 
 export function createDefaultReadinessChecks(env: Record<string, string | undefined> = process.env): ReadyChecks {

@@ -5,9 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  appendOpsAudit,
   checksumRows,
+  createAuditSinkFromClient,
   createDirectoryBundleStore,
+  createGitHubAlertPort,
   createQuery,
   decrypt,
   importLogical,
@@ -189,6 +190,10 @@ async function main() {
   const targetDir = join(env.RUNNER_TEMP ?? env.TEMP ?? '.', `ops-drill-${randomUUID()}`);
   try {
     auditClient = env.DATABASE_URL ? await createQuery(env) : undefined;
+    const audit = auditClient
+      ? createAuditSinkFromClient(auditClient)
+      : { async append() { throw Object.assign(new Error('audit database unavailable'), { code: 'AUDIT_FAILED' }); } };
+    const alerts = createGitHubAlertPort(env, audit);
     const result = await runDrill({
       now,
       dispatch: env.GITHUB_EVENT_NAME === 'workflow_dispatch',
@@ -211,9 +216,15 @@ async function main() {
       },
       readRestored: async () => (targetClient ? readMetadata(targetClient) : []),
       readyCheck: async () => true,
-      audit: { async append(entry) { if (auditClient) await appendOpsAudit(auditClient, entry); } },
-      openAlert: async (alert) => { console.error(JSON.stringify({ event: 'ops.alert_opened', operation: 'alert', state: 'opened', errorCode: alert.errorCode })); },
-      resolveAlert: async () => undefined,
+      audit,
+      openAlert: async (alert) => {
+        const environment = alert.environment ?? env.OPS_ENVIRONMENT ?? 'production';
+        const key = `ops:${alert.category}:${environment}:${alert.snapshotId}`;
+        await alerts.claimIssue({ key, category: alert.category, environment, snapshotId: alert.snapshotId, errorCode: alert.errorCode });
+      },
+      resolveAlert: async (alert) => {
+        await alerts.resolveIncidents({ environment: alert.environment ?? env.OPS_ENVIRONMENT ?? 'production', categories: ['drill-failed', 'drill-audit-failed'] });
+      },
     });
     process.exitCode = result.exitCode;
   } catch {

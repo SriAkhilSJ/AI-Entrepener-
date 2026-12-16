@@ -5,7 +5,8 @@ import {
   parseEncryptionKeyRing,
   type EncryptionKeyRing,
 } from './crypto';
-import { opsBackupAudit, opsRestoreAudit } from './audit';
+import { opsAlertAudit, opsBackupAudit, opsRestoreAudit } from './audit';
+import { alertKey } from './alerts';
 import { verifyEnvelopeDetailed } from './checks';
 import { assertUuid, isRetryableTransient, opsError, toOpsError } from './errors';
 import { emitOpsLog } from './log';
@@ -22,6 +23,7 @@ import {
   MAX_SNAPSHOT_BYTES,
   MAX_V1_ROWS,
   MAX_V1_UNCOMPRESSED_BYTES,
+  OpsError,
   RESTORE_TIMEOUT_MS,
   type ArtifactStore,
   type AuditSink,
@@ -65,6 +67,8 @@ export type OperationsDeps = {
   readyCheck?: () => Promise<boolean>;
   lock?: OperationsLock;
   timeoutMs?: { backup?: number; restore?: number };
+  quotaAlertDays?: Set<string>;
+  alert?: (incident: { key: string; category: 'storage-quota'; environment: string; day: string; errorCode: string }) => Promise<void>;
 };
 
 function withTimeout<T>(operation: Promise<T>, ms: number): Promise<T> {
@@ -176,7 +180,7 @@ export async function performBackup(
       await deps.store.delete(victim.snapshotId);
     }
     const usageBytes = await deps.store.usageBytes();
-    quotaStatus({ usageBytes, plannedBytes: artifactBytes.byteLength });
+    const quota = quotaStatus({ usageBytes, plannedBytes: artifactBytes.byteLength });
     const artifactName = kind === 'weekly' ? weeklyArtifactName(now) : dailyArtifactName(now);
     await deps.store.putIfAbsent({
       artifactName,
@@ -184,6 +188,39 @@ export async function performBackup(
       artifactBytes,
       retentionDays: defaultRetentionDays(kind),
     });
+    if (quota.alert) {
+      const day = createdAt.slice(0, 10);
+      const rawEnv = deps.env?.OPS_ENVIRONMENT?.trim() ?? '';
+      const environment = /^[A-Za-z0-9_-]{1,40}$/.test(rawEnv) ? rawEnv : 'production';
+      const key = alertKey('storage-quota', environment, day);
+      const quotaAlertDays = deps.quotaAlertDays ?? new Set<string>();
+      if (!quotaAlertDays.has(key)) {
+        quotaAlertDays.add(key);
+        try {
+          if (deps.alert) {
+            await deps.alert({ key, category: 'storage-quota', environment, day, errorCode: 'STORAGE_QUOTA_EXCEEDED' });
+          } else {
+            await deps.audit.append(
+              opsAlertAudit('opened', {
+                key,
+                category: 'storage-quota',
+                environment,
+                errorCode: 'STORAGE_QUOTA_EXCEEDED',
+              }),
+            );
+          }
+        } catch (error) {
+          if (error instanceof OpsError && error.code === 'AUDIT_FAILED') throw error;
+          throw opsError('AUDIT_FAILED');
+        }
+        emitOpsLog(deps.logger, {
+          event: 'ops.alert_opened',
+          operation: 'alert',
+          state: 'opened',
+          errorCode: 'STORAGE_QUOTA_EXCEEDED',
+        });
+      }
+    }
     const durationMs = elapsed(startedMs, clock());
     try {
       await deps.audit.append(
@@ -267,10 +304,11 @@ export async function performBackup(
 export function createOperations(deps: OperationsDeps): BackupContract {
   const clock = deps.clock ?? (() => new Date());
   const lock = deps.lock ?? createInMemoryLock();
+  const quotaAlertDays = deps.quotaAlertDays ?? new Set<string>();
 
   return {
     async backup(snapshotId: string): Promise<BackupRecord> {
-      return performBackup({ ...deps, lock, clock }, snapshotId, 'daily');
+      return performBackup({ ...deps, lock, clock, quotaAlertDays }, snapshotId, 'daily');
     },
 
     async verify(snapshotId: string): Promise<VerifyResult> {

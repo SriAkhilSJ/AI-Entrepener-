@@ -36,9 +36,9 @@ U9 Operations implemented from the approved plan, NFR requirements/design, infra
 - `.github/workflows/ops-drill.yml` (new) — UTC cron `30 21 * * 0`, `workflow_dispatch: {}` only, download backup artifacts, isolated PGlite drill, permissions `contents: read`/`actions: read`/`issues: write`, concurrency, 30-min timeout.
 - `docs/ops-runbook.md` (new) — owner prerequisites, backup/watch/drill schedules, retention/quota math, owner-only local restore procedure/guards, monitoring/cold-start, closed logs/audit, deployment smoke/rollback and free-tier quotas.
 
-### Tests (new; 16 files, 89 tests)
-- `tests/ops/audit.test.ts` (7), `crypto.test.ts` (7), `storage.test.ts` (6), `exporter.test.ts` (5), `c15-contract.test.ts` (5), `backup.test.ts` (6), `restore.test.ts` (4), `drill.test.ts` (6), `backup-watch.test.ts` (4), `monitor.test.ts` (5), `scripts-cli.test.ts` (5), `ci-contract.test.ts` (7), `log-shape.test.ts` (5), `integration.test.ts` (3).
-- `tests/api/ready.test.ts` (7) and `tests/api/health-timeout.test.ts` (3).
+### Tests (new; 16 files, 87 tests)
+- `tests/ops/audit.test.ts` (7), `crypto.test.ts` (7), `storage.test.ts` (6), `exporter.test.ts` (5), `c15-contract.test.ts` (5), `backup.test.ts` (7), `restore.test.ts` (4), `drill.test.ts` (6), `backup-watch.test.ts` (4), `monitor.test.ts` (5), `scripts-cli.test.ts` (5), `ci-contract.test.ts` (7), `log-shape.test.ts` (5), `integration.test.ts` (3).
+- `tests/api/ready.test.ts` (8) and `tests/api/health-timeout.test.ts` (3).
 - Existing `tests/ops/status.test.ts`/`u2-status.test.ts` and frozen `tests/api/health.test.ts` remain untouched and green.
 
 ## Key decisions and deviations
@@ -48,12 +48,12 @@ U9 Operations implemented from the approved plan, NFR requirements/design, infra
 - **Checksum scope**: manifest checksum is SHA-256 of stored encrypted artifact bytes, checked before authenticated decryption; wrong key/tampered envelope fails `DECRYPT_FAILED` with zero target writes.
 - **Readiness error codes**: extended U9's closed `OpsErrorCode` union with `STORAGE_UNAVAILABLE`, `QUEUE_UNAVAILABLE` and `CHECK_TIMEOUT` so `/api/ready` degraded logs use the closed design vocabulary.
 - **Storage quota**: implementation enforces the 12 x 40 MB = 480 MB peak cap and 400 MB alert threshold; `SNAPSHOT_BYTES_HARD_CAP` constant remains 500 MB from the Free-tier repository storage cap while quota arithmetic fails closed at 480 MB.
-- **Scripts runtime**: scripts remain plain Node 22 ESM with exported seams for tests; their main entrypoints use `scripts/ops-runtime.mjs` for real DB/encryption/directory bundle work in GitHub Actions (artifacts uploaded/downloaded with official free `actions/upload-artifact`/`download-artifact`). Alert issue creation in `ops-drill` main logs a closed alert; deduped GitHub issue open/resolve is fully implemented/tested in the `ops-backup-watch` CLI and shared alert helpers.
+- **Scripts runtime**: scripts remain plain Node 22 ESM with exported seams for tests; their main entrypoints use `scripts/ops-runtime.mjs` for real DB/encryption/directory bundle work in GitHub Actions (artifacts uploaded/downloaded with official free `actions/upload-artifact`/`download-artifact`). The backup main enforces repeatable-read read-only export, 100k row/100 MB/40 MB caps, pre-upload retention trim, 480 MB fail-closed quota, 400 MB quota alert, single transient retry with same snapshotId/put-if-absent, and deduped failure alerts. The restore main validates exact manifest fields/bytes/checksum/keyVersion before decrypt, then verifies every restored table's row count/checksum and readiness before success. Drill/watch mains wire deduped GitHub issue alerts and C2 alert audit rows and fail closed when audit is unavailable; `ops-drill` main throws/labels `AUDIT_FAILED` if the audit DB is absent. Readiness route logs closed `ops.ready_failed`; default storage check probes the owning storage interface; monitor cold-start path dedupes open alerts; backup path emits one closed `storage-quota` alert per UTC day.
 - **No new npm dependency, no paid service, no changes to `ci.yml` or `npm run ci`**.
 
 ## Verification
 
-- `npx vitest run tests/ops tests/api/ready.test.ts tests/api/health-timeout.test.ts` — 18 files, 95 tests passed (includes existing `tests/ops/status.test.ts` 8 and `u2-status.test.ts` 2).
+- `npx vitest run tests/ops tests/api/ready.test.ts tests/api/health-timeout.test.ts` — 18 files, 95 tests passed; with frozen `tests/api/health.test.ts` included, 19 files / 100 tests passed (includes existing `tests/ops/status.test.ts` 8 and `u2-status.test.ts` 2).
 - `npx vitest run tests/api/health.test.ts` — 3 tests passed, file untouched.
 - `npm run typecheck` — passed.
 - `npm run lint` — 0 errors (existing project warnings only).

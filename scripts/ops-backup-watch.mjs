@@ -6,6 +6,7 @@
 
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { createAuditSinkFromClient, createQuery } from './ops-runtime.mjs';
 
 export function istParts(now) {
   const ist = new Date(now.getTime() + 330 * 60_000);
@@ -172,6 +173,20 @@ async function main() {
     'X-GitHub-Api-Version': '2022-11-28',
     'Content-Type': 'application/json',
   };
+  let auditClient;
+  let audit = {
+    async append() {
+      throw Object.assign(new Error('audit database unavailable'), { code: 'AUDIT_FAILED' });
+    },
+  };
+  if (process.env.DATABASE_URL) {
+    try {
+      auditClient = await createQuery(process.env);
+      audit = createAuditSinkFromClient(auditClient);
+    } catch {
+      // Keep the failing audit sink above so the watch exits non-zero.
+    }
+  }
   const result = await runBackupWatch({
     now: new Date(),
     env: process.env,
@@ -205,7 +220,9 @@ async function main() {
       },
     },
     logger: console,
+    audit,
   });
+  await auditClient?.close?.().catch(() => undefined);
   process.exitCode = result.exitCode;
 }
 
