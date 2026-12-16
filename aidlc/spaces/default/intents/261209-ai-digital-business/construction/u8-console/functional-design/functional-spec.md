@@ -60,7 +60,7 @@ Navigation from the console sidebar: Portfolio, Approvals, Projects (portfolio +
 
 1. Opens as `role="dialog"` with `aria-modal="true"` and title "Create a project"; focus moves into dialog, focus is trapped, Escape/close button closes and focus returns to the trigger; trigger retains accessible name "New project".
 2. Fields: starting mode radio (Mode A new business / Mode B existing professional account), project name (required), niche (required in Mode A; type or choose one of up to three AI-proposed niches with buyer/offer/source when proposal is available/requested), business model radio (Affiliate / Digital product / Content creation / Both, each with its earning-path explanation), optional Instagram connect (token/account fields; "Connect later" allowed; project without account stays not connected and cannot publish).
-3. Validation runs before submit and on blur/submit: name and niche non-blank within U1 limits; model chosen; Mode B account connect attempted before/with create or clearly marked not connected; inline errors name the field and keep all entered values. States: idle → validating → creating (button disabled/spinner with status) → created → error (name taken/niche empty/connect failed) with the field named and values kept.
+3. Validation runs before submit and on blur/submit: name and niche non-blank within U1 limits; model chosen; Mode B account connect fields provided or "Connect later" chosen; inline errors name the field and keep all entered values. States: idle → validating → creating (button disabled/spinner with status) → created → error (**only U1 create field refusals**: name taken/niche empty/invalid model — field named and values kept). Optional connect failure or refused first run happens only after U1 created the project and is returned as a warning notice on the project page, never as a dialog error and never discarding the created project.
 4. Submit makes ONE canonical BFF call `POST /api/console/projects` with `{ name, niche, businessModel, autonomyMode?, connect?: { providerAccountId, token }, startFirstRun: true }`. The BFF calls U1 `projectRepo.create` first; a U1 refusal returns a 4xx field-named error with no project created (dialog stays, values kept). After creation it attempts optional U5 connect (if fields supplied) and optional U2 `runOnce('manual')`; both outcomes are returned in the same response `{ project, connect: {status, field?, message?}, run: {status, message?} }` and never roll back the project. On project created: clear token, close dialog, set active project, navigate to `/console/projects/[projectId]?notice=connect_failed|run_refused` when either optional step failed/refused (the project screen renders the plain field/reason banner) or plain `/console/projects/[projectId]`; the project opens with the Brain panel visible. The browser makes no separate create-flow connect/run HTTP calls; `/api/console/instagram/connect` is only for later Reconnect in Project/Settings.
 
 ### W3 — Approvals (`/console/approvals`)
@@ -141,10 +141,10 @@ stateDiagram-v2
   Idle --> Validating : submit or blur
   Validating --> Idle : field error named, values kept
   Validating --> Creating : valid payload
-  Creating --> Created : U1 project created
-  Creating --> Error : U1/connect refusal (field named, values kept)
+  Creating --> Created : U1 project created (optional connect/run warnings carried)
+  Creating --> Error : U1 create field refusal only (field named, values kept)
   Error --> Idle : edit/retry
-  Created --> [*] : close, navigate to project, optional first run started/refused shown
+  Created --> [*] : close, navigate to project (?notice=connect_failed|run_refused when warnings)
   Idle --> [*] : Escape/close returns focus to trigger
 ```
 
