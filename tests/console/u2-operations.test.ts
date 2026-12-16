@@ -557,7 +557,7 @@ describe('U2 readProviderControls / switchProvider', () => {
     await expect(
       switchProvider(db, fx.ownerId, fx.projectId, { capability: 'reasoning', provider: 'prov-slow' }, { now: () => NOW }),
     ).rejects.toMatchObject({ code: 'QUALITY_BELOW_TARGET' });
-    let controls = await readProviderControls(db, fx.ownerId, fx.projectId, { now: () => NOW });
+    const controls = await readProviderControls(db, fx.ownerId, fx.projectId, { now: () => NOW });
     expect(controls.groups[0]?.entries.map((e) => e.provider)).toEqual(['prov-fast', 'prov-slow']);
 
     await evaluateProvider(db, {
