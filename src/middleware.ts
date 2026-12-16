@@ -22,6 +22,8 @@ const PROTECTED_PREFIXES = [
   // The owner's money screen. The buyer's pages (`/buy`, `/download`, `/go`) are
   // public by design and are deliberately absent from this list.
   '/sales',
+  // U8 Console: all console pages are owner-session-gated; legacy paths unchanged.
+  '/console',
 ];
 /**
  * Routes that answer for themselves. `/api/tick` proves itself with its own
@@ -50,7 +52,11 @@ function isOwnerApi(pathname: string): boolean {
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
-  if (WRITE_METHODS.has(request.method) && !isPublicApi(pathname)) {
+  if (
+    WRITE_METHODS.has(request.method) &&
+    !isPublicApi(pathname) &&
+    !pathname.startsWith('/api/console/')
+  ) {
     const origin = request.headers.get('origin');
     const expected = process.env.APP_ORIGIN;
     if (origin === null || expected === undefined || origin !== expected) {
@@ -91,7 +97,12 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   if (verified === null) {
     const url = request.nextUrl.clone();
     url.pathname = '/signin';
-    url.search = '';
+    if (pathname === '/console' || pathname.startsWith('/console/')) {
+      const target = `${pathname}${request.nextUrl.search}`;
+      url.search = `?next=${encodeURIComponent(target)}`;
+    } else {
+      url.search = '';
+    }
     return NextResponse.redirect(url);
   }
 
@@ -106,6 +117,8 @@ export const config = {
     '/setup/:path*',
     '/weekly/:path*',
     '/sales/:path*',
+    '/console/:path*',
+    '/console',
     // `/api/:path*` already covers every u1 route: `/api/projects` and each
     // `/api/projects/[id]/…` under it.
     '/api/:path*',

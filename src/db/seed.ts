@@ -489,6 +489,10 @@ export async function seed(db: Db, now: Date = new Date()): Promise<SeedResult> 
     await seedMindFixtures(db, now);
     await seedShopFixtures(db, now);
   }
+  if (process.env.SEED_CONSOLE_FIXTURE === '1') {
+    const { seedConsoleFixtures } = await import('./seed-console');
+    await seedConsoleFixtures(db, now);
+  }
 
   return {
     accountId: account?.id ?? '',

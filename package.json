@@ -18,11 +18,12 @@
     "test:shop": "vitest run tests/shop",
     "test:shop:no-live": "vitest run tests/shop/provider.test.ts",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test tests/e2e/screens.spec.ts tests/e2e/connection.spec.ts tests/e2e/disconnected.spec.ts tests/e2e/weekly.spec.ts tests/e2e/paused.spec.ts tests/e2e/buy.spec.ts tests/e2e/sales.spec.ts tests/e2e/dashboard.spec.ts tests/e2e/dashboard-empty.spec.ts",
+    "test:e2e": "playwright test tests/e2e/screens.spec.ts tests/e2e/connection.spec.ts tests/e2e/disconnected.spec.ts tests/e2e/weekly.spec.ts tests/e2e/paused.spec.ts tests/e2e/buy.spec.ts tests/e2e/sales.spec.ts tests/e2e/dashboard.spec.ts tests/e2e/dashboard-empty.spec.ts tests/e2e/console-portfolio.spec.ts tests/e2e/console-approvals.spec.ts tests/e2e/console-project.spec.ts tests/e2e/console-settings.spec.ts tests/e2e/console-accessibility.spec.ts",
+    "test:perf:console": "node scripts/console-timing.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "ops": "node scripts/ops.mjs",
-    "ci": "npm run typecheck && npm run lint && npm run test:shop:no-live && npm run test:coverage && npm run build && npm run test:e2e"
+    "ci": "npm run typecheck && npm run lint && npm run test:shop:no-live && npm run test:coverage && npm run build && node scripts/console-budget.mjs && npm run test:e2e && npm run test:perf:console"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.13",

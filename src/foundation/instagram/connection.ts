@@ -8,6 +8,8 @@ import type { Db, Tx } from '../db/client';
 import { instagramConnections, type ConnectionState, type InstagramConnectionRow } from '../db/schema';
 import { scope } from '../db/tenancy';
 import { AccountAlreadyBound, connect, getConnection, setConnectionState } from '../connection/store';
+import { requireOwnedProject } from '../project/repo';
+import { putSecret, removeSecret } from '../secret/store';
 import { InstagramError } from './errors';
 
 type Handle = Db | Tx;
@@ -135,6 +137,123 @@ export async function getConnectedOrThrowForCall(
 ): Promise<{ state: ConnectionState; providerAccountId: string; username: string }> {
   const row = await requireConnected(db, projectId);
   return { state: row.state, providerAccountId: row.providerAccountId, username: row.username };
+}
+
+/* -------------------------------------------------------------------------- *
+ * Additive U8 Console connection ports (display, token-storing connect,
+ * disconnect). Tokens are stored only through U1's secret store and are never
+ * returned, logged, or persisted in the response DTO.
+ * -------------------------------------------------------------------------- */
+
+export type ConnectionDisplayState =
+  | 'connected'
+  | 'not_connected'
+  | 'reconnecting'
+  | 'reconnect_failed'
+  | 'token_expiring';
+
+export type ConnectionDisplay = {
+  state: ConnectionDisplayState;
+  banner: boolean;
+  message: string;
+  providerAccountId: string | null;
+  username: string | null;
+  tokenExpiry: null;
+};
+
+export async function readConnectionDisplay(
+  db: Db | Tx,
+  rawProjectId: string,
+): Promise<ConnectionDisplay> {
+  const status = await connectionBanner(db, rawProjectId);
+  const state: ConnectionDisplayState =
+    status.state === 'Connected'
+      ? 'connected'
+      : status.state === 'Revoked' || status.state === 'Error'
+        ? 'reconnect_failed'
+        : 'not_connected';
+  return {
+    state,
+    banner: status.banner,
+    message: status.message,
+    providerAccountId: status.providerAccountId,
+    username: status.username,
+    tokenExpiry: null,
+  };
+}
+
+export async function connectInstagramWithToken(
+  db: Db,
+  ownerId: string,
+  input: { projectId: string; providerAccountId: string; username: string; token: string },
+  options: { now?: Date } = {},
+): Promise<ConnectionDisplay> {
+  const projectId = await requireOwnedProject(db, ownerId, input.projectId);
+  const providerAccountId = typeof input.providerAccountId === 'string' ? input.providerAccountId.trim() : '';
+  const username = typeof input.username === 'string' ? input.username.trim() : '';
+  const token = typeof input.token === 'string' ? input.token.trim() : '';
+  if (providerAccountId === '' || username === '' || token === '') {
+    throw new InstagramError(
+      'INVALID_INPUT',
+      'A connection needs the provider account id, username and token.',
+      { field: providerAccountId === '' ? 'providerAccountId' : username === '' ? 'username' : 'token' },
+    );
+  }
+  await putSecret(
+    db,
+    { ownerId, projectId },
+    'instagram_token',
+    token,
+    options.now ? { now: options.now } : {},
+  );
+  try {
+    await connectInstagramAccount(db, {
+      projectId,
+      providerAccountId,
+      username,
+      ...(options.now ? { now: options.now } : {}),
+    });
+  } catch (error) {
+    try {
+      await removeSecret(
+        db,
+        { ownerId, projectId },
+        'instagram_token',
+        options.now ? { now: options.now } : {},
+      );
+    } catch {
+      // best-effort cleanup: the original refusal is the one surfaced
+    }
+    throw error;
+  }
+  return readConnectionDisplay(db, projectId);
+}
+
+export async function disconnectInstagram(
+  db: Db,
+  ownerId: string,
+  input: { projectId: string },
+  options: { now?: Date } = {},
+): Promise<ConnectionDisplay> {
+  const projectId = await requireOwnedProject(db, ownerId, input.projectId);
+  await removeSecret(
+    db,
+    { ownerId, projectId },
+    'instagram_token',
+    options.now ? { now: options.now } : {},
+  );
+  const row = await getConnection(db, projectId);
+  if (row && row.state !== 'Disconnected') {
+    const opts = {
+      ...(options.now ? { now: options.now } : {}),
+      reason: 'owner_disconnected',
+    };
+    if (row.state === 'Connected') {
+      await setConnectionState(db, projectId, 'Revoked', opts);
+    }
+    await setConnectionState(db, projectId, 'Disconnected', opts);
+  }
+  return readConnectionDisplay(db, projectId);
 }
 
 export async function revokeForTokenFailure(db: Handle, rawProjectId: string, now: Date): Promise<void> {

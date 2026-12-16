@@ -85,7 +85,8 @@ export type ProviderErrorCode =
   | 'PROVIDER_REJECTED'
   | 'PROVIDER_CONFIRMED_NO_CHARGE'
   | 'COST_UNREADABLE'
-  | 'NO_PROVIDER_CONFIGURED';
+  | 'NO_PROVIDER_CONFIGURED'
+  | 'CONFIRMATION_STALE';
 
 export class ProviderError extends Error {
   readonly code: ProviderErrorCode;

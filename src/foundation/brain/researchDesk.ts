@@ -25,6 +25,7 @@ import {
   sources as sourceTable,
 } from '../db/u3-schema';
 import type { ModelResponse, ProviderHub } from '../provider/hub';
+import type { OperationSnapshot } from '../provider/operations';
 import { ProviderError } from '../provider/types';
 import type { Logger } from '../../shared/logger';
 import {
@@ -65,6 +66,8 @@ export type ResearchDeskOptions = {
    * false` while keeping its accessedAt and claim (it is never dropped).
    */
   reverify?: (url: string) => Promise<boolean>;
+  /** Additive U8 Console W8 confirmation snapshot forwarded to each provider call. */
+  confirmedOperation?: OperationSnapshot;
 };
 
 export type SourcedClaim = {
@@ -430,9 +433,12 @@ export async function runResearch(
       response = await hub.complete({
         projectId,
         capability: 'search',
-        operationRef: `brain:research:${reportId}:search:${callNumber}`,
+        operationRef: options.confirmedOperation
+          ? `${options.confirmedOperation.operationRef}:search:${callNumber}`
+          : `brain:research:${reportId}:search:${callNumber}`,
         qualityTarget: options.qualityTarget ?? 'best',
         costCeilingMinor: options.costCeilingMinor ?? DEFAULT_SEARCH_COST_CEILING_MINOR,
+        ...(options.confirmedOperation ? { confirmedOperation: options.confirmedOperation } : {}),
         input: {
           reportId,
           niche,

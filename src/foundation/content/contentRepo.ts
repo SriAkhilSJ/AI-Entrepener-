@@ -145,7 +145,8 @@ export type ContentErrorCode =
   | 'AUTHORIZATION_CONSUMED'
   | 'AUTHORIZATION_EXPIRED'
   | 'BUDGET_APPROVAL_REQUIRED'
-  | 'PREVIEW_TOO_LARGE';
+  | 'PREVIEW_TOO_LARGE'
+  | 'CONFIRMATION_STALE';
 
 export class ContentError extends Error {
   readonly code: ContentErrorCode;

@@ -323,6 +323,62 @@ export async function applyApprovedNicheChange(
   }, db);
 }
 
+/* -------------------------------------------------------------------------- *
+ * Additive U8 Console port: change a project's autonomy mode (audited).
+ * Owned by U1: updates only `project` and appends `project.autonomy_mode_changed`
+ * in the same transaction only when the value actually changes.
+ * -------------------------------------------------------------------------- */
+
+export async function setAutonomyMode(
+  db: Db,
+  ownerId: string,
+  rawProjectId: string,
+  mode: string,
+  options: { now?: () => Date } = {},
+): Promise<Project> {
+  const guard = scope(rawProjectId);
+  const parsedMode = parseWith(autonomyModeSchema, mode);
+  if (typeof ownerId !== 'string' || ownerId.trim() === '') {
+    throw new ProjectNotFound(guard.projectId);
+  }
+  const owner = ownerId.trim();
+  const now = options.now ?? (() => new Date());
+
+  return transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(projects)
+      .where(and(eq(projects.projectId, guard.projectId), eq(projects.ownerId, owner)))
+      .limit(1);
+    if (!row) throw new ProjectNotFound(guard.projectId);
+    const [state] = await tx
+      .select()
+      .from(lifecycleStates)
+      .where(guard.where(lifecycleStates))
+      .limit(1);
+    if (row.autonomyMode === parsedMode) {
+      return compose(row, state);
+    }
+    const at = now();
+    const [updated] = await tx
+      .update(projects)
+      .set({ autonomyMode: parsedMode, updatedAt: at })
+      .where(and(eq(projects.projectId, guard.projectId), eq(projects.ownerId, owner)))
+      .returning();
+    if (!updated) throw new Error('the project autonomy update wrote no row');
+    await appendAudit(tx, {
+      projectId: guard.projectId,
+      actor: 'owner',
+      action: 'project.autonomy_mode_changed',
+      subjectKind: 'project',
+      subjectId: guard.projectId,
+      details: { from: row.autonomyMode, to: parsedMode },
+      occurredAt: at,
+    });
+    return compose(updated, state);
+  }, db);
+}
+
 export function projectRepo(ownerId: string, options: ProjectRepoOptions = {}): ProjectRepo {
   const db = options.db ?? getDb();
   const now = options.now ?? (() => new Date());

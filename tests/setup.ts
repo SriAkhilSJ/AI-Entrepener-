@@ -109,10 +109,11 @@ export async function clearU6Tables(db: Db): Promise<void> {
   );
 }
 
-/** Empties the fourteen u2-runtime tables. Test fixtures only. */
+/** Empties the fifteen u2-runtime tables. Test fixtures only. */
 export async function clearU2Tables(db: Db): Promise<void> {
   await db.execute(
     sql`TRUNCATE TABLE
+      operation_confirmation,
       delivery_grant, media_object, over_cap_authorization, operation, overage,
       ops_hold, money_exception, settlement, reservation, cap_state,
       cost_estimate, quality_evaluation, provider_config, job

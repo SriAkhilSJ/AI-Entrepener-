@@ -30,6 +30,7 @@ import {
 import { getSecret } from '../secret/store';
 import { capabilityTimeoutMs, MAX_ATTEMPTS, reservationExpiresAt } from './capability';
 import { choose } from './selection';
+import type { OperationSnapshot } from './operations';
 import { clientForConfigEntry } from './clients';
 import {
   ProviderError,
@@ -49,6 +50,8 @@ export type ModelRequest = {
   input: unknown;
   jobId?: string;
   override?: boolean | { approved: boolean; [key: string]: unknown } | null;
+  /** W8 immutable confirmed-operation snapshot (additive U8 Console port). */
+  confirmedOperation?: OperationSnapshot;
 };
 
 export type ModelResponse = {
@@ -244,6 +247,34 @@ export function createProviderHub(options: ProviderHubOptions): ProviderHub {
       coldStart: selection.coldStart,
     });
 
+    const confirmed = request.confirmedOperation;
+    if (confirmed) {
+      const operationMatches =
+        request.operationRef === confirmed.operationRef ||
+        request.operationRef.startsWith(`${confirmed.operationRef}:`);
+      const evidenceMatches =
+        confirmed.qualityEvaluation.score === selection.qualityEvidence.score &&
+        confirmed.qualityEvaluation.basis === selection.qualityEvidence.basis &&
+        confirmed.qualityEvaluation.evaluatedAt === selection.qualityEvidence.evaluatedAt;
+      if (
+        confirmed.projectId !== projectId ||
+        confirmed.capability !== capability ||
+        !operationMatches ||
+        confirmed.provider !== selection.provider ||
+        confirmed.model !== selection.model ||
+        confirmed.estimateMinor !== selection.estimateMinor ||
+        !evidenceMatches
+      ) {
+        throw new ProviderError({
+          code: 'CONFIRMATION_STALE',
+          message: 'The provider, model, quality or estimate changed since this operation was confirmed. Review the updated preview.',
+          retryable: false,
+          provider: selection.provider,
+          capability,
+        });
+      }
+    }
+
     const reserveMinor = Math.min(costCeilingMinor, selection.estimateMinor);
     const expiresAt = reservationExpiresAt(capability, at);
     let reservation: Reservation;
@@ -252,6 +283,12 @@ export function createProviderHub(options: ProviderHubOptions): ProviderHub {
         capability,
         ceilingMinor: costCeilingMinor,
         now: nowFn,
+        ...(confirmed?.overCapAuthorizationId
+          ? {
+              authorizationId: confirmed.overCapAuthorizationId,
+              requireAuthorization: true,
+            }
+          : {}),
       });
     } catch (error) {
       // CAP_REACHED / OVERAGE_UNACKNOWLEDGED / MONEY_EXCEPTION_OPEN: no call is made.
@@ -500,7 +537,17 @@ export function createProviderHub(options: ProviderHubOptions): ProviderHub {
             reserveMinor,
             operationRef,
             reservationExpiresAt(capability, retryAt),
-            { capability, ceilingMinor: costCeilingMinor, now: nowFn },
+            {
+              capability,
+              ceilingMinor: costCeilingMinor,
+              now: nowFn,
+              ...(confirmed?.overCapAuthorizationId
+                ? {
+                    authorizationId: confirmed.overCapAuthorizationId,
+                    requireAuthorization: true,
+                  }
+                : {}),
+            },
           );
           if (
             renewed.state !== 'open' ||

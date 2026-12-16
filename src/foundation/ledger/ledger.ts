@@ -24,6 +24,7 @@ type Handle = Db | Tx;
 export const DEFAULT_PORTFOLIO_LIMIT_MINOR = 50_000; // ₹500
 export const DEFAULT_DAILY_LIMIT_MINOR = 1_000; // ₹10
 export const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+export const OVER_CAP_AUTHORIZATION_TTL_MS = 15 * 60 * 1000;
 
 export function istDayKey(at: Date): string {
   const shifted = new Date(at.getTime() + IST_OFFSET_MS);
@@ -158,6 +159,7 @@ export type OverCapAuthorization = {
   capKind: OverCapKind;
   amountMinor: number;
   issuedAt: string;
+  expiresAt: string | null;
   consumedAt: string | null;
 };
 
@@ -225,6 +227,7 @@ type OverCapDbRow = {
   cap_kind: OverCapKind;
   amount_minor: number;
   issued_at: Date | string;
+  expires_at: Date | string | null;
   consumed_at: Date | string | null;
 };
 
@@ -351,6 +354,7 @@ function mapAuthorization(row: OverCapDbRow): OverCapAuthorization {
     capKind: row.cap_kind,
     amountMinor: row.amount_minor,
     issuedAt: asDate(row.issued_at).toISOString(),
+    expiresAt: iso(row.expires_at ?? null),
     consumedAt: iso(row.consumed_at),
   };
 }
@@ -621,6 +625,9 @@ export async function reserve(
         if (
           !auth ||
           auth.consumed_at !== null ||
+          (auth.expires_at !== null &&
+            auth.expires_at !== undefined &&
+            asDate(auth.expires_at).getTime() <= at.getTime()) ||
           auth.project_id !== projectId ||
           auth.operation_ref !== operationRefClean
         ) {
@@ -636,6 +643,10 @@ export async function reserve(
               FOR UPDATE`,
         );
         auth = authRows[0];
+        if (auth && auth.expires_at !== null && auth.expires_at !== undefined &&
+            asDate(auth.expires_at).getTime() <= at.getTime()) {
+          auth = undefined;
+        }
         if (!auth) {
           if (options.requireAuthorization) {
             throw new MoneyError('OVER_CAP_NOT_AUTHORIZED', { projectId });
@@ -1535,11 +1546,12 @@ export async function authorizeOverCap(
   return db.transaction(async (tx) => {
     const handle = tx as unknown as Handle;
     const at = now();
+    const expiresAt = new Date(at.getTime() + OVER_CAP_AUTHORIZATION_TTL_MS);
     const inserted = await queryRows<OverCapDbRow>(
       handle,
       sql`INSERT INTO over_cap_authorization (
-            project_id, operation_ref, cap_kind, amount_minor, issued_at
-          ) VALUES (${projectId}, ${operationRefClean}, ${capKind}, ${amountMinor}, ${at})
+            project_id, operation_ref, cap_kind, amount_minor, issued_at, expires_at
+          ) VALUES (${projectId}, ${operationRefClean}, ${capKind}, ${amountMinor}, ${at}, ${expiresAt})
           ON CONFLICT (project_id, operation_ref) DO NOTHING
           RETURNING *`,
     );

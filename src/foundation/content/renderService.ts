@@ -22,7 +22,9 @@ import { MAX_JOB_ATTEMPTS, runNext, type RunnerOptions, type RunResult } from '.
 import { putMedia, type MediaStore } from '../media/store';
 import type { MediaStorage } from '../media/storage';
 import type { ProviderHub } from '../provider/hub';
+import type { OperationSnapshot } from '../provider/operations';
 import { ProviderError } from '../provider/types';
+import { requireOwnedProject } from '../project/repo';
 import { logger as sharedLogger, type Logger } from '../../shared/logger';
 import type { ContentFormat, MediaRef } from '../../shared/contracts/v1';
 import {
@@ -83,6 +85,8 @@ export type RenderServiceDeps = {
   actor?: AuditActor;
   costCeilingMinor?: number;
   qualityTarget?: 'best' | 'good';
+  /** Additive U8 Console W8 confirmation snapshot forwarded to provider-backed render paths. */
+  confirmedOperation?: OperationSnapshot;
 };
 
 export type StartRenderResult = {
@@ -545,6 +549,45 @@ export async function startRender(
     );
     return { renderId: renderJob.renderId, jobId: job.jobId, renderJob, job };
   }, db);
+}
+
+/**
+ * Additive U8 Console retry render port: owner/project/content-item scoped,
+ * selects the guaranteed local fallback renderer, and accepts the optional W8
+ * confirmed-operation snapshot. Local rendering makes no provider call.
+ */
+export async function retryRender(
+  db: Db,
+  ownerId: string,
+  rawProjectId: string,
+  contentItemId: string,
+  options: RenderServiceDeps = {},
+): Promise<StartRenderResult> {
+  const projectId = await requireOwnedProject(db, ownerId, rawProjectId);
+  if (typeof contentItemId !== 'string' || contentItemId.trim() === '') {
+    throw new ContentError('INVALID_INPUT', 'contentItemId is required.', {
+      field: 'contentItemId',
+    });
+  }
+  const item = await getItem(db, projectId, contentItemId.trim());
+  if (!item) {
+    throw new ContentError('NOT_FOUND', 'That content item was not found in this project.', {
+      field: 'contentItemId',
+    });
+  }
+  if (options.confirmedOperation) {
+    const snapshot = options.confirmedOperation;
+    if (snapshot.projectId !== projectId || snapshot.capability !== 'render') {
+      throw new ContentError(
+        'CONFIRMATION_STALE',
+        'The confirmed operation does not match this render. Review the updated preview before confirming.',
+      );
+    }
+  }
+  return startRender(db, projectId, item.contentItemId, {
+    ...options,
+    rendererKind: 'local',
+  });
 }
 
 export async function runRenderJob(

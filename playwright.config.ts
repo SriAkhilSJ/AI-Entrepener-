@@ -27,6 +27,9 @@ const baseURL = `http://127.0.0.1:${PORT}`;
 const EMPTY_PORT = 3101;
 const emptyBaseURL = `http://127.0.0.1:${EMPTY_PORT}`;
 
+const CONSOLE_PORT = 3102;
+const consoleBaseURL = `http://127.0.0.1:${CONSOLE_PORT}`;
+
 /** The environment both servers share; each adds what makes its install its own. */
 const SHARED_ENV = {
   DATABASE_DRIVER: 'pglite',
@@ -63,13 +66,19 @@ export default defineConfig({
     {
       // Everything except the fresh-install file, which needs the second server.
       name: 'chromium',
-      testIgnore: /dashboard-empty\.spec\.ts/,
+      testIgnore: [/dashboard-empty\.spec\.ts/, /console-.*\.spec\.ts/],
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'empty-install',
       testMatch: /dashboard-empty\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: emptyBaseURL },
+    },
+    {
+      // U8 Console browser gate: isolated seeded PGlite data directory on port 3102.
+      name: 'console',
+      testMatch: /console-.*\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: consoleBaseURL },
     },
   ],
   webServer: [
@@ -86,6 +95,21 @@ export default defineConfig({
         // suite, in the same directory the unit suite uses. The seed writes the
         // product file there, so "Deliver it now" really delivers it.
         PRODUCT_STORE_DIR: 'test-results/product-store',
+      },
+    },
+    {
+      command: `npm run dev -- --port ${CONSOLE_PORT}`,
+      url: `${consoleBaseURL}/api/health`,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      env: {
+        ...SHARED_ENV,
+        SEED_ON_BOOT: '1',
+        SEED_CONSOLE_FIXTURE: '1',
+        APP_ORIGIN: consoleBaseURL,
+        NEXT_DIST_DIR: 'coverage/.next-e2e-console',
+        PGLITE_DATA_DIR: `test-results/pglite-e2e-console-${process.pid}`,
+        PRODUCT_STORE_DIR: 'test-results/product-store-console',
       },
     },
     {

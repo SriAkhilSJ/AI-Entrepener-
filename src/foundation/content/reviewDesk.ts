@@ -48,6 +48,7 @@ import {
   type ContentItem,
   type EditItemPatch,
 } from './contentRepo';
+import { authorize as authorizeGate } from './approvalGate';
 
 type Handle = Db | Tx;
 
@@ -2114,6 +2115,119 @@ export async function getApprovalForItem(
     .orderBy(asc(approvals.approvalId))
     .limit(1);
   return row ? approvalFromRow(row) : null;
+}
+
+function refundContentHashFor(saleId: string, amountMinor: number): string {
+  return refundContentHash(saleId, amountMinor);
+}
+
+export type AuthorizeRefundInput = {
+  saleId: string;
+  amountMinor: number;
+  reason?: string | null;
+};
+
+export type AuthorizedRefund = {
+  authorizationId: string;
+  approvalId: string;
+  reviewItemId: string;
+  contentHash: string;
+  amountMinor: number;
+  saleId: string;
+};
+
+/**
+ * Additive U8 Console C14/C9 chain: submit a refund review item, approve that
+ * exact version/hash, then mint the single-use refund Authorization. A failure
+ * at any step throws and mints no Authorization; no provider call is made.
+ */
+export async function authorizeRefund(
+  db: Db,
+  ownerId: string,
+  rawProjectId: string,
+  input: AuthorizeRefundInput,
+  options: ReviewOptions = {},
+): Promise<AuthorizedRefund> {
+  const owned = await requireOwnedProject(db, ownerId, rawProjectId);
+  const projectId = owned.projectId;
+  if (typeof input.saleId !== 'string' || input.saleId.trim() === '') {
+    throw new ContentError('INVALID_INPUT', 'saleId is required.', { field: 'saleId' });
+  }
+  const saleId = input.saleId.trim();
+  if (saleId.length > 200) {
+    throw new ContentError('INVALID_INPUT', 'saleId must be 200 characters or fewer.', {
+      field: 'saleId',
+    });
+  }
+  if (
+    typeof input.amountMinor !== 'number' ||
+    !Number.isInteger(input.amountMinor) ||
+    input.amountMinor <= 0
+  ) {
+    throw new ContentError('INVALID_INPUT', 'amountMinor must be a positive integer.', {
+      field: 'amountMinor',
+    });
+  }
+  const amountMinor = input.amountMinor;
+  if (input.reason !== undefined && input.reason !== null) {
+    if (typeof input.reason !== 'string' || input.reason.trim() === '') {
+      throw new ContentError('INVALID_INPUT', 'reason must not be blank when provided.', {
+        field: 'reason',
+      });
+    }
+    if (input.reason.trim().length > 500) {
+      throw new ContentError('INVALID_INPUT', 'reason must be 500 characters or fewer.', {
+        field: 'reason',
+      });
+    }
+  }
+  const nowFn = options.now ?? (() => new Date());
+  const reviewOptions: ReviewOptions = {
+    now: nowFn,
+    actor: options.actor ?? 'owner',
+    ...(options.logger ? { logger: options.logger } : {}),
+  };
+  const item = await submitReviewItem(
+    db,
+    projectId,
+    { kind: 'refund', subjectId: saleId, preview: { saleId, amountMinor }, version: 1 },
+    reviewOptions,
+  );
+  const expectedHash = refundContentHashFor(saleId, amountMinor);
+  if (item.contentHash !== expectedHash) {
+    throw new ContentError('APPROVAL_STALE', 'The refund preview hash did not match.');
+  }
+  const approval = await approveItem(
+    db,
+    ownerId,
+    projectId,
+    item.itemId,
+    item.version,
+    item.contentHash,
+    null,
+    reviewOptions,
+  );
+  const authorization = await authorizeGate(
+    db,
+    ownerId,
+    {
+      projectId,
+      approvalId: approval.approvalId,
+      contentHash: item.contentHash,
+      action: 'refund',
+      subjectId: saleId,
+      amountMinor,
+    },
+    { now: nowFn, actor: options.actor ?? 'owner', ...(options.logger ? { logger: options.logger } : {}) },
+  );
+  return {
+    authorizationId: authorization.authorizationId,
+    approvalId: approval.approvalId,
+    reviewItemId: item.itemId,
+    contentHash: item.contentHash,
+    amountMinor,
+    saleId,
+  };
 }
 
 export { latestPassedEvaluation, publishContentHash, validateAffiliateDisclosure };

@@ -10,7 +10,7 @@ import { Field } from '../../ui/field';
  * The wait message names the wait, because a person at a keyboard needs to know
  * how long (frontend-components.md, SignInForm).
  */
-export function SignInForm(): ReactNode {
+export function SignInForm({ returnTo = '/queue' }: { returnTo?: string } = {}): ReactNode {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,7 +32,7 @@ export function SignInForm(): ReactNode {
         setError(body.error?.message ?? 'That did not work. Try again.');
         return;
       }
-      router.replace('/queue');
+      router.replace(returnTo);
       router.refresh();
     } catch {
       setError('The app could not be reached. Check the connection and try again.');

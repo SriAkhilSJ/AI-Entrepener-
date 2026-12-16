@@ -340,6 +340,7 @@ export const overCapAuthorizations = pgTable(
     capKind: overCapKindValue('cap_kind').notNull(),
     amountMinor: integer('amount_minor').notNull(),
     issuedAt: ts('issued_at').notNull(),
+    expiresAt: ts('expires_at'),
     consumedAt: ts('consumed_at'),
   },
   (table) => [
@@ -347,7 +348,53 @@ export const overCapAuthorizations = pgTable(
       table.projectId,
       table.operationRef,
     ),
+    index('over_cap_authorization_project_issued_idx').on(table.projectId, table.issuedAt),
     check('over_cap_authorization_amount_non_negative_check', sql`${table.amountMinor} >= 0`),
+  ],
+);
+
+/* -------------------------------------------------------------------------- *
+ * OperationConfirmation — W8 immutable confirmed-operation snapshot (U8).
+ * Additive U2-owned record: authorization_ref is single-use and bound to the
+ * provider/model/capability/quality/estimate/benefit/target/overcap snapshot.
+ * -------------------------------------------------------------------------- */
+
+export const operationConfirmations = pgTable(
+  'operation_confirmation',
+  {
+    authorizationRef: uuid('authorization_ref').primaryKey(),
+    projectId: uuid('project_id').notNull(),
+    operationRef: text('operation_ref').notNull(),
+    kind: text('kind').notNull(),
+    targetId: text('target_id'),
+    capability: text('capability').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    estimateMinor: integer('estimate_minor').notNull(),
+    qualityEvaluation: jsonb('quality_evaluation').$type<Record<string, unknown>>().notNull(),
+    expectedBenefit: text('expected_benefit').notNull(),
+    snapshotFingerprint: text('snapshot_fingerprint').notNull(),
+    overCapAuthorizationId: uuid('over_cap_authorization_id'),
+    note: text('note').notNull(),
+    issuedAt: ts('issued_at').notNull(),
+    expiresAt: ts('expires_at').notNull(),
+    consumedAt: ts('consumed_at'),
+  },
+  (table) => [
+    index('operation_confirmation_project_operation_idx').on(table.projectId, table.operationRef),
+    index('operation_confirmation_project_issued_idx').on(table.projectId, table.issuedAt),
+    check('operation_confirmation_kind_check', sql`${table.kind} IN ('run', 'research', 'render')`),
+    check('operation_confirmation_capability_check', sql`${table.capability} IN ('reasoning', 'search', 'render')`),
+    check('operation_confirmation_operation_ref_check', sql`length(btrim(${table.operationRef})) between 1 and 200`),
+    check('operation_confirmation_provider_check', sql`length(btrim(${table.provider})) between 1 and 120`),
+    check('operation_confirmation_model_check', sql`length(btrim(${table.model})) between 1 and 160`),
+    check('operation_confirmation_expected_benefit_check', sql`length(btrim(${table.expectedBenefit})) between 1 and 500`),
+    check('operation_confirmation_fingerprint_check', sql`length(btrim(${table.snapshotFingerprint})) between 1 and 128`),
+    check('operation_confirmation_note_check', sql`length(btrim(${table.note})) between 1 and 500`),
+    check('operation_confirmation_estimate_non_negative_check', sql`${table.estimateMinor} >= 0`),
+    check('operation_confirmation_expiry_order_check', sql`${table.expiresAt} > ${table.issuedAt}`),
+    check('operation_confirmation_consumed_order_check', sql`${table.consumedAt} IS NULL OR ${table.consumedAt} >= ${table.issuedAt}`),
+    check('operation_confirmation_quality_object_check', sql`jsonb_typeof(${table.qualityEvaluation}) = 'object'`),
   ],
 );
 
@@ -412,6 +459,7 @@ export const u2Schema = {
   overages,
   operations,
   overCapAuthorizations,
+  operationConfirmations,
   mediaObjects,
   deliveryGrants,
 };
@@ -428,6 +476,7 @@ export type OpsHoldRow = typeof opsHolds.$inferSelect;
 export type OverageRow = typeof overages.$inferSelect;
 export type OperationRow = typeof operations.$inferSelect;
 export type OverCapAuthorizationRow = typeof overCapAuthorizations.$inferSelect;
+export type OperationConfirmationRow = typeof operationConfirmations.$inferSelect;
 export type MediaObjectRow = typeof mediaObjects.$inferSelect;
 export type DeliveryGrantRow = typeof deliveryGrants.$inferSelect;
 
