@@ -1,0 +1,18 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u8-console",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6", "NFR7", "NFR8", "NFR9", "NFR10", "NFR11"],
+  "coverage": [
+    { "id": "NFR1", "status": "OK", "target": "NFR42.1, NFR42.3, NFR42.6 project isolation/owner boundary/no PII leak; U8 reads only typed owning-unit queries" },
+    { "id": "NFR2", "status": "OK", "target": "NFR41.1 portfolio warm p95 <2s on fixed 4-project dataset; cold start reported separately" },
+    { "id": "NFR3", "status": "OK", "target": "NFR41.2, NFR41.3, NFR41.4 visible shell <=2s, async status within 60s with progress/timeout/failure/retry" },
+    { "id": "NFR4", "status": "OK", "target": "NFR42.5 console cap display/three owner choices and single-operation confirm audit; caps enforced by U2 ledger" },
+    { "id": "NFR5", "status": "OK", "target": "NFR41.6, NFR42.7 WCAG 2.1 AA axe/keyboard/focus/reduced-motion/zoom/target size" },
+    { "id": "NFR6", "status": "OK", "target": "NFR43.5 existing coverage floor unchanged and CI/test:e2e includes new console specs" },
+    { "id": "NFR7", "status": "OK", "target": "NFR42.3, NFR42.6 no secret in log/bundle/screenshot/DOM/props/storage" },
+    { "id": "NFR8", "status": "OK", "target": "NFR43.3, NFR43.6 U3-U7 calls behind existing typed runtime seams/stubs; no live provider calls in UI tests" },
+    { "id": "NFR9", "status": "N/A", "target": "backups and restore drill remain U9 Operations; U8 shows no backup controls" },
+    { "id": "NFR10", "status": "OK", "target": "NFR41.1-41.4, NFR43.1, NFR43.3 quality-first UI displays provider/estimated cost/expected benefit/quality evaluation; no silent downgrade" },
+    { "id": "NFR11", "status": "OK", "target": "NFR43.1, NFR43.3 provider switch is configuration via U2 command with evaluation and no app rewrite" }
+  ]
+}
