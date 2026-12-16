@@ -34,7 +34,7 @@
     { "id": "AC4.1.3", "status": "OK", "target": "functional-spec.md" },
     { "id": "AC4.1.4", "status": "OK", "target": "functional-spec.md" },
     { "id": "AC10.1.1", "status": "OK", "target": "functional-spec.md" },
-    { "id": "AC10.1.2", "status": "OK", "target": "frontend-components.md" },
+    { "id": "AC10.1.2", "status": "N/A", "target": "signed payment webhook and single-sale/replay invariant owned by U6 Commerce; U8 only displays U6 confirmed-sale read model in functional-spec.md W4 Sales panel" },
     { "id": "AC10.1.3", "status": "OK", "target": "functional-spec.md" },
     { "id": "AC10.1.4", "status": "OK", "target": "functional-spec.md" },
     { "id": "AC10.1.5", "status": "OK", "target": "frontend-components.md" },
