@@ -72,17 +72,13 @@ tables; retired tables (`playbook_entry`, `weekly_analysis`, `plan_change`,
 
 ## Deviations / implementation notes
 
-- **Logger redaction compatibility:** `weekKey` and `patternKey` are required
-  closed log fields (NFR39). The shared logger's broad `key` substring rule masked
-  them as `[masked]`; `src/shared/logger.ts` now masks `key`, `apiKey`, `api_key`
-  and `_key`-suffixed keys while leaving safe `weekKey`/`patternKey` values
-  visible. Existing `tests/shared/units.test.ts` redaction assertions remain
-  green.
 - **Direct proposal experiment provenance:** when an owner/Brain proposal is
-  synced without a weekly analysis containing `proposedPlanChangeId`, sync
-  selects the latest project analysis or creates a deterministic Ready
-  provenance analysis row (`weakestGate: reach`, zero baseline) so
-  `learning_experiment.analysis_id` is always a valid FK.
+  synced without a Ready weekly analysis containing `proposedPlanChangeId` (no
+  Ready analysis, or only a `NotEnoughData` latest row), sync uses the latest
+  Ready analysis or creates a deterministic Ready provenance analysis with a free
+  past weekKey (`weakestGate: reach`, zero baseline) so
+  `learning_experiment.analysis_id` is always a valid Ready FK and never attached
+  to `NotEnoughData`.
 - **Stored Approval invalidation:** when a PlanChange already carries an
   `approvalId`, sync re-verifies that Approval and returns `APPROVAL_STALE` if it
   became Invalidated; no Active Approval for an unapproved/unsynced item returns
@@ -102,11 +98,15 @@ tables; retired tables (`playbook_entry`, `weekly_analysis`, `plan_change`,
 - **Open owner question carry-forward:** a later Ready week carries forward an
   unanswered three-failure `ownerInputRequired`/`ownerQuestion` from the latest
   open analysis row, so the question stays visible until the owner answers and no
-  fourth plan is proposed.
+  fourth plan is proposed. When the owner answers the carried-forward row,
+  `recordOwnerAnswer` clears `ownerInputRequired` on all earlier open-question
+  rows for that project in the same transaction, so the question cannot reappear
+  in later weeks.
 - **NotEnoughData provenance safety:** approval sync never attaches an Experiment
   to a `NotEnoughData` analysis; when no Ready analysis exists it creates a Ready
   provenance analysis with a free past weekKey (never colliding with current or
-  future weekly runs), and only updates `experimentId` on a Ready row.
+  future weekly runs) using an `onConflictDoNothing` insert (so a race conflict
+  cannot abort the transaction) and only updates `experimentId` on a Ready row.
 - **Logger redaction compatibility:** `src/shared/logger.ts` keeps the broad
   `key` secret-field redaction and allowlists only the two closed safe U7 fields
   `weekKey`/`patternKey`, so camelCase key names (`accessKey`, `privateKey`,
@@ -118,7 +118,7 @@ tables; retired tables (`playbook_entry`, `weekly_analysis`, `plan_change`,
 
 - Exact unit command:
   `npx vitest run tests/learning tests/api/u7-learning.test.ts tests/api/u7-tick.test.ts`
-  — **12 files, 91 tests passed** (PGlite, no live calls, no network fetch), after review-01 fixes.
+  — **12 files, 92 tests passed** (PGlite, no live calls, no network fetch), after review-02 fixes.
 - `npm run typecheck` — passed.
 - `npm run lint` — 0 errors (only pre-existing warnings in other files).
 - `npm run build` — passed; all `/api/learning/*` routes built.

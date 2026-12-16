@@ -939,6 +939,53 @@ export async function insertWeeklyAnalysis(
   return weeklyAnalysisFromRow(row);
 }
 
+/** Provenance insert that is safe inside a transaction: conflict returns null without aborting. */
+export async function insertWeeklyAnalysisIfAbsent(
+  tx: Handle,
+  input: {
+    projectId: string;
+    weekKey: string;
+    windowStart: Date;
+    windowEnd: Date;
+    state: LearningAnalysisState;
+    weakestGate?: LearningGate | null;
+    gateNumbers?: Record<string, unknown>;
+    patternSummary?: string | null;
+    proposedPlanChangeId?: string | null;
+    experimentId?: string | null;
+    ownerInputRequired?: boolean;
+    ownerQuestion?: string | null;
+    now: Date;
+  },
+): Promise<WeeklyAnalysisView | null> {
+  const projectId = scope(input.projectId).projectId;
+  const [row] = await tx
+    .insert(learningWeeklyAnalyses)
+    .values({
+      projectId,
+      weekKey: input.weekKey,
+      windowStart: input.windowStart,
+      windowEnd: input.windowEnd,
+      state: input.state,
+      weakestGate: input.weakestGate ?? null,
+      gateNumbers: input.gateNumbers ?? {},
+      patternSummary: input.patternSummary ?? null,
+      proposedPlanChangeId: input.proposedPlanChangeId ?? null,
+      experimentId: input.experimentId ?? null,
+      ownerInputRequired: input.ownerInputRequired ?? false,
+      ownerQuestion: input.ownerQuestion ?? null,
+      ownerAnswer: null,
+      answeredAt: null,
+      createdAt: input.now,
+      updatedAt: input.now,
+    })
+    .onConflictDoNothing({
+      target: [learningWeeklyAnalyses.projectId, learningWeeklyAnalyses.weekKey],
+    })
+    .returning();
+  return row ? weeklyAnalysisFromRow(row) : null;
+}
+
 export type WeeklyAnalysisPatch = {
   state?: LearningAnalysisState;
   weakestGate?: LearningGate | null;
@@ -1577,6 +1624,24 @@ export async function getOpenOwnerQuestion(
     }
   }
   return null;
+}
+
+/** Clears carried-forward open-question flags on earlier rows after the owner answers. */
+export async function clearOpenOwnerQuestions(
+  tx: Handle,
+  rawProjectId: string,
+  now: Date,
+): Promise<void> {
+  const guard = scope(rawProjectId);
+  await tx
+    .update(learningWeeklyAnalyses)
+    .set({ ownerInputRequired: false, updatedAt: now })
+    .where(
+      and(
+        guard.where(learningWeeklyAnalyses),
+        eq(learningWeeklyAnalyses.ownerInputRequired, true),
+      ),
+    );
 }
 
 /** Project ids already having any weekly analysis for this weekKey (tick selection). */

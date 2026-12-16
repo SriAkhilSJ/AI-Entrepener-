@@ -36,9 +36,11 @@ import {
   getPlanChange,
   getPlanChangeRow,
   getWeeklyAnalysisByProposedPlan,
+  clearOpenOwnerQuestions,
   getWeeklyAnalysisByWeek,
   getWeeklyAnalysisRow,
   insertPlanChange,
+  insertWeeklyAnalysisIfAbsent,
   latestOwnerAnswerAt,
   latestReadyWeeklyAnalysisRow,
   latestWeeklyAnalysisRow,
@@ -486,20 +488,18 @@ async function resolveAnalysisForExperiment(
   if (!free) throw new LearningError('CONFLICT', 'Could not record the analysis provenance.');
   const window = rollingWindow(cursor);
   const defaultNumbers = buildGateNumbers(0, 0, 0, 0, 0);
-  let created: WeeklyAnalysisView;
-  try {
-    created = await insertWeeklyAnalysis(tx, {
-      projectId,
-      weekKey,
-      windowStart: window.windowStart,
-      windowEnd: window.windowEnd,
-      state: 'Ready',
-      weakestGate: 'reach',
-      gateNumbers: { ...defaultNumbers },
-      patternSummary: 'Weakest gate is reach. Pattern weak-gate:reach: baseline pending.',
-      now: at,
-    });
-  } catch {
+  const created = await insertWeeklyAnalysisIfAbsent(tx, {
+    projectId,
+    weekKey,
+    windowStart: window.windowStart,
+    windowEnd: window.windowEnd,
+    state: 'Ready',
+    weakestGate: 'reach',
+    gateNumbers: { ...defaultNumbers },
+    patternSummary: 'Weakest gate is reach. Pattern weak-gate:reach: baseline pending.',
+    now: at,
+  });
+  if (!created) {
     const latestAgain = await latestReadyWeeklyAnalysisRow(tx, projectId);
     if (!latestAgain) throw new LearningError('CONFLICT', 'Could not record the analysis provenance.');
     const view = weeklyAnalysisRowToView(latestAgain);
@@ -824,6 +824,7 @@ export async function recordOwnerAnswer(
       },
       at,
     );
+    await clearOpenOwnerQuestions(tx, projectId, at);
     await appendLearningAudit(tx, {
       projectId,
       actor: 'owner',

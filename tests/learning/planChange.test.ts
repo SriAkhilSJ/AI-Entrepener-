@@ -550,6 +550,36 @@ describe('syncPlanChangeApproval binding', () => {
     expect(provenance?.weekKey).not.toBe(notEnough!.weekKey);
   });
 
+  it('keeps a provenance conflict from aborting the transaction via onConflictDoNothing', async () => {
+    const existing = await repo.insertWeeklyAnalysis(db, {
+      projectId: PROJECT_A,
+      weekKey: '2026-W50',
+      windowStart: new Date(FIXED.getTime() - 7 * 86400000),
+      windowEnd: FIXED,
+      state: 'NotEnoughData',
+      patternSummary: 'not enough data',
+      now: FIXED,
+    });
+    const result = await db.transaction(async (tx) => {
+      const duplicate = await repo.insertWeeklyAnalysisIfAbsent(tx, {
+        projectId: PROJECT_A,
+        weekKey: '2026-W50',
+        windowStart: new Date(FIXED.getTime() - 7 * 86400000),
+        windowEnd: FIXED,
+        state: 'Ready',
+        weakestGate: 'reach',
+        gateNumbers: { reach: 0, factsUsed: 0 },
+        patternSummary: 'Weakest gate is reach.',
+        now: FIXED,
+      });
+      const queried = await repo.getWeeklyAnalysisByWeek(tx, PROJECT_A, '2026-W50');
+      return { duplicate, queried };
+    });
+    expect(result.duplicate).toBeNull();
+    expect(result.queried?.analysisId).toBe(existing.analysisId);
+    expect(result.queried?.state).toBe('NotEnoughData');
+  });
+
   it('marks a Rejected ReviewItem as terminal Rejected without approval', async () => {
     const proposed = await proposeAndGet();
     const item = await getReviewItem(db, PROJECT_A, proposed.reviewItemId);

@@ -322,6 +322,39 @@ describe('failure pivot and owner question', () => {
     expect(next?.proposedPlanChangeId).toBeNull();
     expect(await repo.listPlanChangeHistory(db, PROJECT_A)).toHaveLength(3);
     expect((await repo.listExperiments(db, PROJECT_A)).items).toHaveLength(1);
+
+    // Answering the carried-forward row clears earlier carried rows too, so a
+    // later Ready week can propose attempt 1 again instead of reviving the question.
+    await recordOwnerAnswer(db, OWNER_ID, PROJECT_A, next!.analysisId, 'Try a clearer offer.', {
+      now: () => nextWeek,
+    });
+    expect((await repo.getWeeklyAnalysis(db, PROJECT_A, first!.analysisId))?.ownerInputRequired).toBe(false);
+    const nextDecisionId = randomUUID();
+    await createDecisionRecord(db, PROJECT_A, {
+      strategyId: fx.strategyA,
+      decisionId: nextDecisionId,
+      proposedChange: makeProposedChange({
+        decisionId: nextDecisionId,
+        scope: 'offer',
+        current: 'Current offer',
+        proposed: 'New offer',
+        evidence: { decisionId: nextDecisionId, observed: 'Observed', expected: 'Expected' },
+      }),
+    });
+    const week3 = new Date(FIXED.getTime() + 14 * DAY);
+    await insertWeeklyFactsFor(week3);
+    const third = await runWeeklyAnalysis(db, PROJECT_A, {
+      now: week3,
+      trigger: 'owner',
+      ownerId: OWNER_ID,
+    });
+    expect(third?.ownerInputRequired).toBe(false);
+    expect(third?.proposedPlanChangeId).toBeTruthy();
+    const historyAfterAnswer = await repo.listPlanChangeHistory(db, PROJECT_A);
+    expect(historyAfterAnswer).toHaveLength(4);
+    const newest = historyAfterAnswer[historyAfterAnswer.length - 1]!;
+    expect(newest.attempt).toBe(1);
+    expect(newest.decisionId).toBe(nextDecisionId);
   });
 
   it('refuses owner answers that are blank, over 500 chars, non-applicable, missing or foreign', async () => {
