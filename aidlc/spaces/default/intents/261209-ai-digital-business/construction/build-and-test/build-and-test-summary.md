@@ -2,7 +2,7 @@
 
 ## 1. Overall build status and prerequisites
 
-**Status: PASS for the automated gate — `npm run ci` exit 0 on the assembled U1–U9 project (2026-12-16 UTC) — with 1 open hand-off finding (AC5.1.4) surfaced for the owner at the approval gate.**
+**Status: PASS for the automated gate with documented exception; recommendation: Approve with documented exception and proceed to CI Pipeline. `npm run ci` exit 0 on the assembled U1–U9 project (2026-12-16 UTC). AC5.1.4 (resumed 12-stage workflow) is explicitly Deferred / Not Met — an accepted v1 limitation pending owner confirmation — not satisfied and not N/A.**
 
 The single deployable builds, all automated tests pass with coverage above the project floor, the real-Chromium browser suite passes, and the production console timing gate passes. Evidence and exact numbers are in `test-results.md`; the final run log is `C:\Users\Administrator\AppData\Local\Temp\opencode\ci-final5.log` (exit code recorded in `ci-final5.exit` = 0).
 
@@ -48,12 +48,23 @@ Prerequisites for reproducing the build locally: Node.js 22+ and npm; `npm ci`; 
 `cross-unit-traceability.md` records the `aidlc engine sensor-traceability --stage build-and-test` result, per-ID coverage, owning stage/Unit, target files, and uncovered elements.
 
 - Sensor result: `pass: true`, `uncovered: []`, **156 IDs** (61 FR, 11 NFR, 84 AC) all reported covered true.
-- **Open hand-off finding F1 — AC5.1.4 (uncovered):** "Given a resumed run, then it continues from its stage in the 12-stage workflow without restarting completed work." `u2-runtime` marked it `N/A` handing it to `u3-brain`; no unit built the 12-stage resumed-run workflow and no test asserts it. The automated `npm run ci` gate is green because the criterion is unbuilt and untested, not because it passed. **Owner decision needed at the gate:** accept/defer AC5.1.4 as out of v1 scope, or request changes/loop-back to implement it.
-- **Hand-off note F2 — AC18.1.3 (metadata gap only):** `u1-foundation` handed webhook signature/replay to `u5-instagram` and `u6-commerce`; both implement and test it (`tests/instagram/webhook.test.ts`, `tests/commerce/webhook.test.ts`, and webhook modules), though their `traceability.json` does not list AC18.1.3. No runtime gap; traceability metadata should be updated in a follow-up.
+- **Deferred / Not Met F1 — AC5.1.4:** "Given a resumed run, then it continues from its stage in the 12-stage workflow without restarting completed work." `u2-runtime` marked it `N/A` handing it to `u3-brain`; no unit built or tested a 12-stage resumed-workflow implementation. This record corrects the misleading hand-off classification to **Deferred / Not Met**, owner **U3 Brain**, with release impact "accepted v1 limitation pending owner confirmation" and a follow-up separate implementation/test task. The automated `npm run ci` gate is green because no test asserts this criterion; it does not establish this behavior. **Owner decision at gate:** approve with AC5.1.4 documented as Deferred / Not Met (recommended if whole-workflow resume is outside v1 scope), or request changes/loop-back if it is essential to v1. Do not claim AC5.1.4 satisfied.
+- **Corrected ownership F2 — AC18.1.3:** `u1-foundation` handed webhook signature/replay to `u5-instagram` and `u6-commerce`; both implement and test it (`tests/instagram/webhook.test.ts`, `tests/commerce/webhook.test.ts`, and webhook modules). This record added AC18.1.3 to both units' `code-generation/traceability.json`; the rerun `aidlc engine sensor-traceability --stage build-and-test` now reports `built_in` for u5-instagram and u6-commerce. No duplicate tests added and no runtime gap found.
 
-The final CI run has no failing command and no applicable target in the verification matrix is `Not Met` or `Unverified`; the uncovered acceptance criterion above is surfaced explicitly for the owner rather than hidden.
+The final CI run has no failing command and no applicable target in the verification matrix is `Not Met` or `Unverified`; the deferred acceptance criterion above is recorded as Deferred / Not Met and surfaced explicitly for the owner rather than hidden as a green check.
 
-## 6. Known limitations / outstanding owner items
+## 6. Known limitations / deferred items / owner release checklist
+
+### Deferred / not-met register (must remain visible in the release decision)
+
+| Item | Status | Owner | Reason | Release impact | Follow-up |
+|---|---|---|---|---|---|
+| AC5.1.4 — resumed 12-stage workflow | **Deferred / Not Met** (not satisfied; not N/A) | U3 Brain (with U3 Mind); u2-runtime hand-off corrected | No unit built or tested whole-workflow resume; individual job retry/lease does not prove stage-safe workflow resume | Accepted v1 limitation pending owner confirmation; do not claim AC5.1.4 delivered | Separate implementation + test task; loop back before approval if essential to v1 |
+| AC18.1.3 — webhook signature/replay | Covered; metadata corrected | U5 Instagram, U6 Commerce | u1 hand-off metadata gap; implementation/tests exist (`tests/instagram/webhook.test.ts`, `tests/commerce/webhook.test.ts`); traceability updated and sensor rerun shows built_in | None | None |
+| Live Meta/Instagram, Razorpay, model/search providers | Not run in CI by design | Owner | CI must not spend money/post publicly | Owner live qualification required before Go | Manual checklist `integration-test-instructions.md` §4 |
+| Render free-host cold start / production Postgres / external monitor | Not exercised locally | Owner | No production credentials or deployed environment in local CI | Final release is conditional Go, not automatic Go | `docs/ops-runbook.md` deployment smoke/rollback + owner qualification |
+
+### Outstanding owner items
 
 1. Live external provider calls (Instagram/Meta, Razorpay, model/search) are intentionally refused in CI and must be exercised once by the owner with real credentials following `integration-test-instructions.md` §4.
 2. Render free-host cold-start behavior and external free uptime/cron monitor configuration are owner deployment/setup steps; the automated timing evidence is a local production-build Chromium gate.

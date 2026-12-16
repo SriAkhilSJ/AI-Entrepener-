@@ -2,38 +2,38 @@
 
 ## 1. Sensor result and verdict
 
-- **Command:** `aidlc engine sensor-traceability --stage build-and-test` (run 2026-12-16 UTC).
+- **Command:** `aidlc engine sensor-traceability --stage build-and-test` (run 2026-12-16 UTC after the traceability metadata corrections).
 - **Sensor result:** `pass: true`, `uncovered: []`, `coverage` entries: **156** (FR: 61, NFR: 11, AC: 84).
 - **Per-ID sensor coverage:** all 156 IDs report `covered: true` (built_in or through a covered AC, or not_applicable).
-- **Hand-off integrity check (stage Step 10 requirement):** **1 uncovered handed-off criterion found — AC5.1.4** (see §3). The sensor counts it covered because u2-runtime recorded `not_applicable`; no unit built the 12-stage resumed-run workflow. AC18.1.3 is handed off from u1-foundation to u5-instagram/u6-commerce and is functionally built and tested there, though those units did not claim it in `traceability.json`.
-- **Verdict:** **PASS for automated sensor coverage with 1 open hand-off finding for the approval gate.** This finding is surfaced to the owner at the Build and Test gate; it is not hidden as a green check. No other requirement or acceptance criterion is uncovered.
+- **Hand-off integrity correction:** AC5.1.4 is classified in this stage record as **Deferred / Not Met** (owner U3 Brain; `u2-runtime` hand-off corrected) — not satisfied and not marked N/A as though implemented. The automated sensor still reports `covered: true` because u2-runtime recorded `not_applicable`; the Build and Test review does not treat that hand-off as proof. AC18.1.3 ownership was corrected in `u5-instagram` and `u6-commerce` code-generation traceability; the rerun sensor now lists their real test targets as `built_in`.
+- **Verdict:** **Automated sensor coverage PASS; Build and Test recommendation: Approve with documented exception/Deferred item AC5.1.4.** AC5.1.4 is explicitly not met for v1 pending owner acceptance; all other requirements and acceptance criteria are covered.
 
 ## 2. Coverage rollup
 
-| Category | IDs reported by sensor | Covered true | Uncovered in sensor | Hand-off review note |
+| Category | IDs reported by sensor | Covered true | Uncovered in sensor | Review note |
 |---|---|---|---|---|
 | Functional requirements (FR) | 61 | 61 | 0 | all covered via built_in/through |
 | Non-functional requirements (NFR) | 11 | 11 | 0 | all covered via built_in/through |
-| Acceptance criteria (AC) | 84 | 84 | 0 | AC5.1.4 uncovered hand-off; AC18.1.3 implemented by u5/u6 |
+| Acceptance criteria (AC) | 84 | 84 | 0 | AC5.1.4 = Deferred / Not Met (hand-off; not built); AC18.1.3 = built_in u5/u6 tests (metadata corrected) |
 
 All IDs trace to a source file or test listed in the per-ID table below; owning units and target files were resolved from each unit's `code-generation/traceability.json` and the sensor `built_in`/`through` links.
 
-## 3. Uncovered / hand-off findings
+## 3. Findings and status corrections
 
-### F1 — AC5.1.4: resumed 12-stage workflow is not built (uncovered)
+### F1 — AC5.1.4: Deferred / Not Met — resumed 12-stage workflow is not built
 
 - **Criterion:** AC5.1.4 — "Given a resumed run, then it continues from its stage in the 12-stage workflow without restarting completed work."
+- **Status:** **Deferred / Not Met** (not satisfied; not N/A), owner **U3 Brain**, with the incorrect `u2-runtime` hand-off hand-record corrected in this Build and Test record.
 - **Hand-off:** `u2-runtime` code-generation traceability marked AC5.1.4 `N/A` ("12-stage workflow is built in u3-brain"). No other unit's `traceability.json` claims AC5.1.4, and no `built_in` target exists in the sensor output.
-- **What exists instead:** U3-mind `runOnce` runs as one job with retry/lease/idempotence; it does not model a 12-stage workflow or resume from a stage checkpoint. Search of `src/` and `tests/` finds no 12-stage/resumed-run implementation.
-- **Impact:** an owner/system resumed long run would restart the single run flow rather than continue from an intermediate workflow stage. This is a functional gap inherited from the hand-off, not something Build and Test can fix by changing tests; the automated `npm run ci` gate is green because no test asserts this criterion and the sensor treats a unit `N/A` as not uncovered.
-- **Owner decision at gate:** accept/defer AC5.1.4 as out of v1 scope, or request changes/loop-back to implement the resumable 12-stage workflow (estimated as a follow-up code-generation change in u3-brain/mind, not a one-line test fix).
+- **What exists instead:** U3-mind `runOnce` runs as one job with retry/lease/idempotence; individual jobs/operations can retry, but this does not prove resuming an entire 12-stage business workflow from the correct stage while skipping completed work. Search of `src/` and `tests/` finds no 12-stage/resumed-workflow implementation or test.
+- **Release impact:** accepted v1 limitation pending owner confirmation; this capability is not claimed as delivered in release notes. Follow-up: a separate implementation and test task in U3 Brain/U3 Mind to build and test whole-workflow resume if v1 scope requires it. Do not mark AC5.1.4 satisfied or N/A.
+- **Gate recommendation:** approve Build and Test with AC5.1.4 documented as Deferred / Not Met; if whole-workflow resume is essential to v1, request changes and loop back to implement it before approval.
 
-### F2 — AC18.1.3: hand-off metadata gap only (implemented and tested)
+### F2 — AC18.1.3: ownership metadata corrected (implemented and tested by u5/u6)
 
 - **Criterion:** AC18.1.3 — "Given a webhook, then an invalid signature is rejected and a replayed payment creates no second sale."
-- **Hand-off:** `u1-foundation` recorded `N/A` ("webhook signatures are built in u5-instagram and u6-commerce"); neither u5-instagram nor u6-commerce lists AC18.1.3 in `traceability.json`.
-- **Evidence it is actually covered:** `tests/instagram/webhook.test.ts` (invalid/missing signature refused; event dedupe/atomic audit), `tests/commerce/webhook.test.ts` (bad/missing signature 401; replayed payment creates one sale), `src/foundation/instagram/webhook.ts`, `src/foundation/commerce/webhook.ts`. These tests pass in the final suite.
-- **Action:** traceability metadata should be updated in a follow-up (record AC18.1.3 against u5-instagram/u6-commerce); no runtime code gap found. Recommended verdict: covered by tests.
+- **Correction made:** added AC18.1.3 as covered in `u5-instagram/code-generation/traceability.json` (`tests/instagram/webhook.test.ts` — invalid/missing signature rejected; event dedupe/atomic audit) and `u6-commerce/code-generation/traceability.json` (`tests/commerce/webhook.test.ts` — bad/missing signature 401; replayed payment creates one sale). Sensor rerun now reports `built_in` for both units.
+- **Evidence:** `tests/instagram/webhook.test.ts`, `tests/commerce/webhook.test.ts`, `src/foundation/instagram/webhook.ts`, `src/foundation/commerce/webhook.ts`; all pass in the final suite. No duplicate tests added.
 
 ## 4. Per-ID coverage
 
@@ -42,7 +42,7 @@ Owning stage for all rows: `build-and-test` (implementation units named beside e
 | ID | Covered | Owning Unit(s) | Target file(s) / tests | Sensor basis / note |
 |---|---|---|---|---|
 | FR1.1 | yes | u3-brain, u8-console, u1-foundation | src/foundation/brain/researchDesk.ts<br>src/app/api/console/projects/route.ts<br>src/foundation/connection/store.ts<br>src/foundation/project/repo.ts<br>src/foundation/console/validation.ts<br>src/foundation/brain/decisionStore.ts<br>src/components/console/islands.tsx<br>tests/e2e/console-portfolio.spec.ts<br>src/foundation/project/lifecycle.ts | through 9 AC link(s) |
-| FR1.2 | yes | u1-foundation | src/foundation/auth/owner-session.ts<br>src/foundation/secret/store.ts<br>src/foundation/audit/writer.ts<br>src/foundation/db/tenancy.ts | through 5 AC link(s) |
+| FR1.2 | yes | u1-foundation, u5-instagram, u6-commerce | src/foundation/auth/owner-session.ts<br>src/foundation/secret/store.ts<br>tests/instagram/webhook.test.ts<br>tests/commerce/webhook.test.ts<br>src/foundation/audit/writer.ts<br>src/foundation/db/tenancy.ts | through 5 AC link(s) |
 | FR1.3 | yes | u1-foundation | src/foundation/project/lifecycle.ts | through 4 AC link(s) |
 | FR1.4 | yes | u3-brain, u8-console, u1-foundation | src/foundation/brain/researchDesk.ts<br>src/app/api/console/projects/route.ts<br>src/foundation/connection/store.ts<br>src/foundation/project/repo.ts<br>src/foundation/console/validation.ts<br>src/foundation/brain/decisionStore.ts<br>src/components/console/islands.tsx<br>tests/e2e/console-portfolio.spec.ts | through 5 AC link(s) |
 | FR2.1 | yes | u3-brain, u8-console, u1-foundation, u3-mind | src/foundation/brain/researchDesk.ts<br>src/app/api/console/projects/route.ts<br>src/foundation/connection/store.ts<br>src/foundation/project/repo.ts<br>src/foundation/console/validation.ts<br>src/foundation/brain/decisionStore.ts<br>src/components/console/islands.tsx<br>tests/e2e/console-portfolio.spec.ts<br>src/foundation/brain/grounding.ts<br>src/foundation/mind/run.ts<br>src/foundation/console/brainView.ts<br>src/foundation/mind/registration.ts<br>src/app/api/console/brain/ask/route.ts | through 9 AC link(s) |
@@ -94,7 +94,7 @@ Owning stage for all rows: `build-and-test` (implementation units named beside e
 | FR10.4 | yes | u5-face | src/foundation/face/dashboard.ts | built_in |
 | FR10.5 | yes | u5-face | src/app/page.tsx | built_in |
 | FR10.6 | yes | u4-content, u8-console | src/foundation/content/reviewDesk.ts<br>src/foundation/console/approvalsView.ts<br>src/app/api/console/decide/route.ts<br>tests/api/u8-console.test.ts | through 7 AC link(s) |
-| FR11.1 | yes | u1-foundation | src/foundation/auth/owner-session.ts<br>src/foundation/secret/store.ts<br>src/foundation/audit/writer.ts<br>src/foundation/db/tenancy.ts | through 5 AC link(s) |
+| FR11.1 | yes | u1-foundation, u5-instagram, u6-commerce | src/foundation/auth/owner-session.ts<br>src/foundation/secret/store.ts<br>tests/instagram/webhook.test.ts<br>tests/commerce/webhook.test.ts<br>src/foundation/audit/writer.ts<br>src/foundation/db/tenancy.ts | through 5 AC link(s) |
 | FR11.2 | yes | u5-face, u7-learning | src/app/blocks.tsx<br>src/foundation/learning/repo.ts | built_in |
 | FR11.3 | yes | u7-learning | src/foundation/learning/errors.ts | built_in |
 | FR11.4 | yes | u7-learning | src/foundation/learning/validation.ts | built_in |
@@ -136,7 +136,7 @@ Owning stage for all rows: `build-and-test` (implementation units named beside e
 | AC5.1.1 | yes | u2-runtime, u3-mind | src/foundation/jobs/runner.ts<br>src/foundation/mind/drafts.ts | built_in |
 | AC5.1.2 | yes | u2-runtime | src/foundation/jobs/runner.ts | built_in |
 | AC5.1.3 | yes | u2-runtime | src/foundation/ledger/ledger.ts | built_in |
-| AC5.1.4 | UNCOVERED (hand-off) | u2-runtime -> u3-brain (none built) | (none) | hand-off only; see F1 |
+| AC5.1.4 | Deferred / Not Met | u3-brain (u2-runtime hand-off corrected) | (none) | not built/tested; accepted v1 limitation pending owner confirmation; see F1 |
 | AC5.1.5 | yes | u2-runtime | src/foundation/ledger/ledger.ts | built_in |
 | AC5.1.6 | yes | u2-runtime | src/foundation/ledger/ledger.ts | built_in |
 | AC6.1.1 | yes | u3-brain | src/foundation/brain/researchDesk.ts | built_in |
@@ -191,9 +191,18 @@ Owning stage for all rows: `build-and-test` (implementation units named beside e
 | AC17.1.4 | yes | u1-foundation | src/foundation/project/lifecycle.ts | built_in |
 | AC18.1.1 | yes | u1-foundation | src/foundation/auth/owner-session.ts | built_in |
 | AC18.1.2 | yes | u1-foundation | src/foundation/secret/store.ts | built_in |
-| AC18.1.3 | yes (via u5/u6 tests) | u5-instagram, u6-commerce | src/foundation/instagram/webhook.ts, src/foundation/commerce/webhook.ts; tests/instagram/webhook.test.ts, tests/commerce/webhook.test.ts | u1 hand-off; implementation+tests exist; metadata claim missing; see F2 |
+| AC18.1.3 | yes | u5-instagram, u6-commerce | tests/instagram/webhook.test.ts<br>tests/commerce/webhook.test.ts | built_in u5/u6 (ownership metadata corrected); see F2 |
 | AC18.1.4 | yes | u1-foundation | src/foundation/audit/writer.ts | built_in |
 | AC18.1.5 | yes | u1-foundation | src/foundation/db/tenancy.ts | built_in |
 | AC19.1.1 | yes | u8-console, u9-operations | tests/e2e/console-accessibility.spec.ts<br>tests/api/ready.test.ts | built_in |
 | AC19.1.2 | yes | u8-console, u9-operations | tests/e2e/console-accessibility.spec.ts<br>tests/api/health-timeout.test.ts | built_in |
 | AC19.1.3 | yes | u8-console, u9-operations | tests/e2e/console-accessibility.spec.ts<br>tests/ops/ci-contract.test.ts | built_in |
+
+## 5. Deferred / not-met register and release checklist
+
+| Item | Status | Owner | Reason | Release impact | Follow-up |
+|---|---|---|---|---|---|
+| AC5.1.4 — resumed 12-stage workflow | **Deferred / Not Met** | U3 Brain (with U3 Mind) | No unit built or tested whole-workflow resume; u2-runtime N/A hand-off is not implementation proof | Must be listed in release notes as a v1 limitation; do not claim satisfied | Separate implementation + test task; loop back if owner requires it in v1 |
+| AC18.1.3 — webhook signature/replay | Covered (metadata corrected) | U5 Instagram, U6 Commerce | u1 hand-off metadata gap; real implementation/tests exist | None | None |
+| Live Meta/Instagram, Razorpay, model providers | Not run in CI by design | Owner | CI must not spend money/post publicly | Manual live checklist + owner qualification required before Go | `integration-test-instructions.md` §4, `docs/ops-runbook.md` |
+| Render free-host cold start, production Postgres/ops secrets | Not exercised locally | Owner | No production credentials/remote env in local CI | Final release is conditional Go until owner evidence and approval | Deployment smoke/rollback and ops runbook |

@@ -1,6 +1,6 @@
 # Test Results — AI Entrepreneur v1 (assembled U1–U9)
 
-Final evidence from the authorised one-command verification gate, run on the assembled project on 2026-12-16 (UTC). Log: `C:\Users\Administrator\AppData\Local\Temp\opencode\ci-final5.log`; exit code recorded in `ci-final5.exit` (`0`). The final run was executed with no concurrent tool load after fixing the in-stage build/test infrastructure issues listed below; no coverage floor or timing limit was lowered.
+Final evidence from the authorised one-command verification gate, run on the assembled project on 2026-12-16 (UTC). Log: `C:\Users\Administrator\AppData\Local\Temp\opencode\ci-final5.log`; exit code recorded in `ci-final5.exit` (`0`). The green run executed on the working tree whose source, test, config, dependency and workflow files are identical to commit `c12d6cb2440aa307b1ae48b6de52c2219cd37781` (no source/config/test file changed after that run; only Build and Test documentation/traceability metadata was corrected in follow-up). The final run was executed with no concurrent tool load after fixing the in-stage build/test infrastructure issues listed below; no coverage floor or timing limit was lowered.
 
 ## 1. Overall result
 
@@ -17,7 +17,7 @@ Final evidence from the authorised one-command verification gate, run on the ass
 | 8. Production console timing | `npm run test:perf:console` (`node scripts/console-timing.mjs`, port 3200) | **exit 0; all six console routes within limits** (see §3) |
 | **Overall** | **`npm run ci`** | **exit 0** |
 
-**Overall automated gate result: `npm run ci` exit 0.** One hand-off finding from the cross-unit traceability check is surfaced at the approval gate: **AC5.1.4** (resumed 12-stage workflow) was marked `N/A` by u2-runtime and handed to u3-brain, but no unit built or tested it (see `cross-unit-traceability.md` §3 F1). The automated suite does not assert AC5.1.4, so its green result does not claim that criterion met. AC18.1.3 is implemented and tested in u5/u6 (traceability metadata gap only, F2).
+**Overall automated gate result: `npm run ci` exit 0.** One deferred acceptance criterion from cross-unit traceability is surfaced at the approval gate: **AC5.1.4** (resumed 12-stage workflow) is explicitly classified **Deferred / Not Met**, owner **U3 Brain** (u2-runtime hand-off corrected), an accepted v1 limitation pending owner confirmation (see `cross-unit-traceability.md` §3 F1 and §5). The automated suite does not assert AC5.1.4, so its green result does not claim that criterion met. AC18.1.3 is implemented and tested in u5/u6; its traceability ownership was corrected in `u5-instagram`/`u6-commerce` `code-generation/traceability.json` and the rerun sensor reports built_in for both (F2).
 
 Coverage report written to `coverage/coverage-summary.json` (gitignored local artifact) and the text report in the final log. The coverage floor is the project-wide global threshold from `vitest.config.ts` (org Testing Posture mvp floor); it was not weakened.
 
@@ -80,6 +80,15 @@ One earlier rerun of the full gate failed `tests/commerce/commissionImport.test.
 | Real external uptime monitor/GitHub Actions scheduled runs | credentials/remote repos not attached to local CI | workflow contract tests assert schedules/permissions/retention/quota; owner runs `ops-backup.yml` and `ops-drill.yml` once per runbook |
 
 These are the honest limits of a build that must not spend money, post publicly or require paid services in CI. The manual checks are documented and required before real use; they are not hidden behind green checkmarks.
+
+## 5a. Deferred / not-met register and release checklist
+
+| Item | Status | Owner | Reason | Release impact | Follow-up |
+|---|---|---|---|---|---|
+| AC5.1.4 — resumed 12-stage workflow | **Deferred / Not Met** (not satisfied; not N/A) | U3 Brain (with U3 Mind); u2-runtime hand-off corrected | No unit built or tested whole-workflow resume from the correct stage; job retry/lease does not prove stage-safe workflow resume | Accepted v1 limitation pending owner confirmation; do not claim AC5.1.4 delivered | Separate implementation + test task; loop back before approval if essential to v1 |
+| AC18.1.3 — webhook signature/replay | Covered; metadata corrected | U5 Instagram, U6 Commerce | u1 hand-off metadata gap; real implementation/tests exist and pass | None | Traceability updated; sensor rerun reports built_in for u5/u6 |
+| Live Meta/Instagram, Razorpay, model/search providers | Not run in CI by design | Owner | CI must not spend money/post publicly | Owner live qualification required before Go | Manual checklist `integration-test-instructions.md` §4 |
+| Render free-host cold start / production Postgres / external monitor | Not exercised locally | Owner | No production credentials/deployed environment in local CI | Final release is conditional Go, not automatic Go | `docs/ops-runbook.md` deployment smoke/rollback + owner qualification |
 
 ## 6. Target Verification Matrix
 
