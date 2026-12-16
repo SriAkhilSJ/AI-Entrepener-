@@ -1,74 +1,41 @@
-# Phase Check — Construction
+# Phase Boundary Verification — Construction → Operation
 
-A re-verification of the **whole MVP**, not just the code. The stage gates checked requirements → code. This checks the two links they cannot see: **scope → requirements**, and **the owner's expectation → scope**.
+**Date:** 2026-12-16 (UTC)
+**Scope:** `mvp` — AI Entrepreneur V1 (`aidlc/spaces/default/intents/261209-ai-digital-business`)
+**Verdict:** **PASS (Construction complete; Operation stages are skipped by the approved plan; final release remains conditional Go pending owner live qualification)**
 
-Date: 2026-12-12.
+## 1. All Units built and tested
 
-## Verdict
-
-| Link | Verdict | Evidence |
+| Check | Evidence | Result |
 |---|---|---|
-| Scope → requirements | **FAIL — one item changed without a decision** | see §1 |
-| Requirements → stories → code | **PASS** | 833 tests, 57 browser tests, cross-unit traceability 0 uncovered |
-| Scope milestone 1 — "the software works" | **PARTLY MET** | it posts, drafts and reports; it does **not** pick the niche |
-| Scope milestone 2 — "it earns" | **NOT MET** | no Razorpay key, no niche set, two selling gaps |
-| Owner's expectation of "digital marketing" | **NOT MET** | no reels, no DMs — neither was ever in scope, both are expected |
+| All planned Units U1–U9 implemented | `construction/u{1-foundation,u2-runtime,u2-voice,u3-brain,u3-mind,u4-content,u4-shop,u5-face,u5-instagram,u6-commerce,u7-learning,u8-console,u9-operations}/code-generation/` code summaries and source manifests; cumulative branch `u9-operations` | PASS |
+| Code-generation review status | Final recorded review READY for 12 Units. `u4-content/code-generation/reviews/review-02.md` was NOT-READY for R-10–R-15; those findings were fixed in commit `7f21d7d` (atomic lifecycle hook transaction, resume on every transition to Active, consistent latest-evaluation queue/approval predicate, render-worker retry/malformed tests, tick render drain on clock error, DM hash doc cleanup) and are covered by the green Build and Test suite. No open runtime finding remains; the historical review-02 file was not superseded by a fresh review artifact. | PASS with recorded historical note |
+| Build and Test gate | `construction/build-and-test/test-results.md` and `build-and-test-summary.md`: `npm run ci` exit 0; typecheck clean; lint 0 errors; 209 files / 1882 tests; coverage 84.46% lines/statements, 89.73% functions, 75.68% branches against 80/80/80/75 floors; production build; console budget 132.3 KB gzip; 77 Playwright real-Chromium tests; console timing p95 149–238 ms | PASS |
+| Build and Test approval | Approved with documented exception: AC5.1.4 classified **Deferred / Not Met** (owner U3 Brain; accepted v1 limitation pending owner confirmation) and AC18.1.3 ownership metadata corrected in `u5-instagram`/`u6-commerce` traceability | PASS with exception |
 
-## 1. The scope item that changed silently
+## 2. Traceability gate
 
-The scope document says, twice:
+`construction/build-and-test/cross-unit-traceability.md` from `aidlc engine sensor-traceability --stage build-and-test` and hand-off integrity review:
 
-> **S1 — Founder mind:** *"Chooses the niche angle, the product to sell, and the posts — decides like a startup CEO."*
-> **Milestone one:** *"It picks a niche, produces content, publishes an approved post, and shows the result on the dashboard."*
+- Sensor result: `pass: true`, `uncovered: []`, **156 IDs** (61 FR, 11 NFR, 84 AC) all reported covered true by the sensor.
+- Hand-off correction: **AC5.1.4 is Deferred / Not Met** (resumed 12-stage workflow not built or tested; not N/A and not satisfied); owner U3 Brain; release limitation and follow-up task visible in `cross-unit-traceability.md` §3/§5, `build-and-test-summary.md` §6, and `test-results.md` §5a.
+- AC18.1.3 is implemented and tested by u5-instagram/u6-commerce; ownership was added to their `code-generation/traceability.json` and the rerun sensor reports `built_in` for both (`tests/instagram/webhook.test.ts`, `tests/commerce/webhook.test.ts`).
+- No other requirement or acceptance criterion is uncovered.
 
-The requirements stage recorded something narrower:
+## 3. CI quality gates enforce Build and Test commands
 
-> **FR3.1** *"The owner sets the niche on first run, in their own words."*
+`.github/workflows/ci.yml` (updated by this stage) runs on pull requests, push to `main`, and manual `workflow_dispatch`:
 
-Both are defensible. But **nobody asked the owner which one they wanted**, and the difference is the product's central claim: an AI that finds an opportunity, versus software that executes on one you name.
+- `npm ci`; `npx playwright install --with-deps chromium`;
+- live-provider guard refusing `RAZORPAY_LIVE`/`INSTAGRAM_LIVE`/`MODEL_LIVE` set to `1` and refusing provider credentials; `npm run test:shop:no-live`;
+- `npm run ci` exactly as recorded by Build and Test: `typecheck && lint && test:shop:no-live && test:coverage && build && console-budget && test:e2e && test:perf:console`;
+- evidence upload `actions/upload-artifact@v4` (`if: always()`) of `coverage/coverage-summary.json` and `test-results/`;
+- `timeout-minutes: 30`, `permissions: contents: read`, concurrency cancellation for superseded refs, no deployment step, no production/live secrets.
 
-The traceability sensor passed because it traces requirements downward. It cannot see that a scope promise was reworded upstream of it. This is the one place where the framework's own verification was blind, and it is worth writing down.
+`construction/ci-pipeline/ci-config.md` and `quality-gates.md` record the same thresholds and gates without weakening any Build and Test target. The CI contract test (`tests/ops/ci-contract.test.ts`) asserts the workflow keeps `run: npm run ci`, the no-live guards, the 30-minute timeout and the evidence upload while keeping the exact `npm run ci` chain in `package.json`.
 
-**Consequence today:** the niche is a text box you must fill. Until you fill it, every run drafts for nobody. The AI never proposes one.
+## 4. Construction → Operation transition
 
-## 2. Scope → build, item by item
+All Operation stages (`deployment-pipeline`, `environment-provisioning`, `deployment-execution`, `observability-setup`, `incident-response`, `performance-validation`, `feedback-optimization`) are skipped by the approved `mvp` plan. Construction is complete. Final release is **conditional Go**, not automatic Go: owner live qualification (Meta/Instagram, Razorpay test mode, model provider, production Postgres/Render cold start, encrypted backup/restore drill, external free monitor) and owner approval of the release candidate commit remain required. The deferred AC5.1.4 limitation must remain visible in release notes and acceptance.
 
-| # | Scope item | Built | Verdict |
-|---|---|---|---|
-| S1 | Founder mind: picks the niche angle, product, posts | angle and product **yes**; niche **no** | **PARTLY** |
-| S2 | Instagram posting | yes, approved-only, one attempt | **MET** |
-| S3 | Content production: posts and the thing sold | captions, hashtags, images, PDF products | **MET** (no video — never in scope) |
-| S4 | A selling mechanism | Razorpay checkout, delivery link, refunds | **BUILT, UNVERIFIED** — no key |
-| S5 | Sales dashboard | money first, one fold, export | **MET** |
-| S6 | Daily approval round | queue, approve/edit/reject, time picker | **MET** |
-
-Out of scope and still out: other users (X1), ads (X2), physical products (X3), other platforms (X4), legal/tax (X5), localisation (X6). **DMs and reels were never in scope** — they are not regressions, they are absences the owner did not know about.
-
-## 3. The three questions the owner asked, and what the evidence says
-
-| Question | Answer | Proof |
-|---|---|---|
-| Does it create nice content? | **Yes, for text and image** | a real call with the app's prompt produced a caption a reader can act on, and refused to invent a statistic |
-| Does it take responsibility? | **Yes, where the rules reach** | R1–R7 fail closed; the model declined an unsourced claim on its own; the stop-loss is owner-only |
-| How hooked is the content? | **Structurally, yes** | hook by situation, one concrete action, a checklist post, a listing that gives the angle somewhere to land |
-
-What none of that proves is **earning**. That is milestone 2, and it is still open.
-
-## 4. What must be true for milestone 2
-
-| # | Needed | State |
-|---|---|---|
-| 1 | A niche, chosen by the owner (or proposed by the AI — a decision still to make) | **missing** |
-| 2 | Razorpay keys in `.env` | **missing** |
-| 3 | A buy link inside the listing's approved caption | **gap, code** |
-| 4 | A price the owner can type | **gap, code** |
-| 5 | A decision on DMs: draft-only, automated, or none | **undecided** |
-| 6 | One real ₹1 sale, end to end | **not attempted** |
-
-## 5. Recommendation
-
-1. **Decide S1**: keep "the owner sets the niche" (fast, honest) or restore "the AI proposes three niches with evidence" (a real unit, and the product's promise). Do not leave it silently changed.
-2. **Then the four small things**: keys, buy link, price, DM decision.
-3. **Then one ₹1 sale.** That is the only test that proves the business, and no amount of green tests substitutes for it.
-
-Reels and automated DMs are the next version's work, justified by the owner's own first weeks of figures rather than by opinion.
+**Result:** No missing traceability file and no unresolved current-scope finding blocks the Construction → Operation boundary; boundary PASS with the documented AC5.1.4 Deferred / Not Met exception and historical u4-content review note above.

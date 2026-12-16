@@ -1,14 +1,16 @@
 # Continuous integration.
 #
-# One job, one command: `npm run ci` is typecheck → lint → the no-live-provider
-# guard → coverage (the 80% floor) → build → the browser suite. The workflow adds
-# only what the command cannot do for itself: install, a browser, and the refusal
-# to carry a live payment flag or a payment key into a build.
+# One job, one command: `npm run ci` is typecheck -> lint -> the no-live-provider
+# guard -> coverage (the 80% floor) -> production build -> console budget ->
+# browser suite -> production console timing gate. The workflow adds only what
+# the command cannot do for itself: install, a browser, the refusal to carry a
+# live provider flag or credential into a build, and evidence upload.
 #
-# No payment secret is supplied here, on purpose. u4-shop's guard test
-# (`tests/shop/provider.test.ts`) proves that a client for the real host cannot be
-# built without RAZORPAY_LIVE=1, and the step below proves the variable is not set
-# even if a repository secret were added by mistake.
+# No payment/Instagram/model secret is supplied here, on purpose. The guard
+# tests refuse live clients without their explicit live flag, and the step below
+# refuses the variables before the build even if a repository secret were added
+# by mistake. CI never deploys; Render deploys main only after required checks
+# pass.
 
 name: ci
 
@@ -16,6 +18,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -46,22 +52,35 @@ jobs:
       - name: Install the browser the e2e suite drives
         run: npx playwright install --with-deps chromium
 
-      - name: Refuse a live payment provider, and refuse a payment key
+      - name: Refuse live provider flags and credentials
         run: |
-          if [ -n "${RAZORPAY_LIVE:-}" ]; then
-            echo "RAZORPAY_LIVE is set. No test or CI run may reach the provider."
-            exit 1
-          fi
-          for name in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET; do
-            if [ -n "$(printenv "$name" || true)" ]; then
-              echo "$name is set. CI holds no payment credential."
+          for name in RAZORPAY_LIVE INSTAGRAM_LIVE MODEL_LIVE; do
+            if [ "$(printenv "$name" || true)" = "1" ]; then
+              echo "$name is set. No test or CI run may reach a live provider."
               exit 1
             fi
           done
-          echo "No live payment flag and no payment key: the shop suite drives a stub."
+          for name in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET INSTAGRAM_ACCESS_TOKEN META_ACCESS_TOKEN MODEL_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY; do
+            if [ -n "$(printenv "$name" || true)" ]; then
+              echo "$name is set. CI holds no live provider credential."
+              exit 1
+            fi
+          done
+          echo "No live provider flag and no provider credential: tests drive stubs."
 
       - name: The shop's own guard, named on its own
         run: npm run test:shop:no-live
 
       - name: The whole build
         run: npm run ci
+
+      - name: Upload CI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-evidence-${{ github.sha }}
+          path: |
+            coverage/coverage-summary.json
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

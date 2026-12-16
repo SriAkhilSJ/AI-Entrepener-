@@ -1,47 +1,71 @@
 # CI Configuration
 
-One repository, one branch (`main`), one deployable, one runner. `.github/workflows/ci.yml` is the whole of it.
+One repository, one integration branch (`main`), one deployable, one workflow: `.github/workflows/ci.yml` runs the same single command the developer runs locally, `npm run ci`.
 
-## 1. Triggers
+## 1. Triggers and branch strategy
 
 | Trigger | What runs |
 |---|---|
-| every push to any branch | the full chain |
-| every pull request into `main` | the full chain |
-| manual (`workflow_dispatch`) | the full chain |
+| Pull request to any branch (required before merge) | full `npm run ci` gate + evidence upload |
+| Push to `main` (release branch) | full `npm run ci` gate + evidence upload |
+| Manual `workflow_dispatch` | full `npm run ci` gate on the chosen ref/commit + evidence upload |
 
-Nothing runs on a schedule: there is no nightly job, because a nightly job on a free tier is a nightly failure nobody reads.
+Branch strategy: short-lived branch per change; pull request review before merge; squash-merge into `main`; no direct pushes to `main`; `main` is the only deploy branch. The workflow does not deploy; Render deploys `main` only after required checks pass on that commit. `concurrency: group: ci-${{ github.ref }}` with `cancel-in-progress: true` avoids duplicate runs for a superseded branch head.
 
-## 2. The chain, in order
+## 2. Workflow steps (`.github/workflows/ci.yml`)
 
-| Step | Command | Why it is in this position |
+| Step | Command / action | Purpose |
 |---|---|---|
-| 1 | `npm ci` | a lockfile install, reproducible |
-| 2 | **live-key guard** | refuses the run if `RAZORPAY_LIVE` or `INSTAGRAM_LIVE` is set, or any live key is present |
-| 3 | `npm run typecheck` | the cheapest failure first |
-| 4 | `npm run lint` | seconds, and it catches dead code before tests do |
-| 5 | `npm run test:shop:no-live` | the guard's own suite — proves the refusal works |
-| 6 | `npm run test:coverage` | 833 tests, with the 80/80/80/75 floors |
-| 7 | `npm run build` | a build that only fails in production is the worst kind |
-| 8 | `npm run test:e2e` | 57 browser tests, one browser, one worker |
+| 1 | `actions/checkout@v4` | checkout exact commit under test |
+| 2 | `actions/setup-node@v4` with Node `'22'`, `cache: npm` | pinned runtime and lockfile cache |
+| 3 | `npm ci` | reproducible install from lockfile |
+| 4 | `npx playwright install --with-deps chromium` | real browser engine for e2e/accessibility/timing |
+| 5 | live-provider refusal shell guard | refuse `RAZORPAY_LIVE`, `INSTAGRAM_LIVE`, `MODEL_LIVE` when set to `1`; refuse `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `INSTAGRAM_ACCESS_TOKEN`, `META_ACCESS_TOKEN`, `MODEL_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` if present; exits non-zero before build/tests |
+| 6 | `npm run test:shop:no-live` | the shop's own no-live refusal suite, named separately (21 tests) |
+| 7 | `npm run ci` | the single full chain (below) |
+| 8 | `actions/upload-artifact@v4`, `if: always()`, name `ci-evidence-${{ github.sha }}`, paths `coverage/coverage-summary.json` and `test-results/`, retention 7 days, `if-no-files-found: ignore` | evidence upload on pass or failure |
 
-## 3. What CI must never do
+Workflow permissions: `contents: read` only. `timeout-minutes: 30`. No production/live secret is supplied; no deployment step exists.
 
-| Never | Because |
+### The full chain inside `npm run ci`
+
+| Order | Command | Gate it enforces |
+|---|---|---|
+| 1 | `npm run typecheck` | `tsc --noEmit` clean |
+| 2 | `npm run lint` | eslint 0 errors |
+| 3 | `npm run test:shop:no-live` | 21 live-provider refusal tests pass |
+| 4 | `npm run test:coverage` | full Vitest/PGlite suite + global coverage floors: lines/statements/functions >= 80%, branches >= 75% |
+| 5 | `npm run build` | production Next.js build succeeds with all routes |
+| 6 | `node scripts/console-budget.mjs` | Console First Load JS <= 180 KB gzip |
+| 7 | `npm run test:e2e` | Playwright real Chromium suite (seeded 3100, empty-install 3101, console 3102), 77 tests at Build and Test approval, including axe accessibility |
+| 8 | `npm run test:perf:console` | production-build console timing gate on port 3200: 6 routes, 3 warm-ups + 20 samples, p95 <= 2000 ms, portfolio strict `< 2000 ms`, cold start reported separately |
+
+`npm run ci` is unchanged from Build and Test (`typecheck && lint && test:shop:no-live && test:coverage && build && console-budget && test:e2e && test:perf:console`). CI never re-lists those individual steps; the workflow calls `npm run ci` once, so local and hosted gates cannot drift.
+
+## 3. Evidence and report location
+
+- On every run, `test-results/` may hold Playwright failure traces/screenshots; `coverage/coverage-summary.json` holds the coverage summary; the workflow's stdout/stderr is retained in GitHub Actions logs. On failure, the uploaded artifact `ci-evidence-<full-sha>` is retained for 7 days.
+- Build and Test evidence from the pre-hosted local run is recorded in `construction/build-and-test/test-results.md` and `build-and-test-summary.md` with the exact tested source tree (`c12d6cb`, approved with exception `8d0299e`). Per release guidance, that local Windows log is not described as a GitHub-hosted run; this workflow is the reproducible hosted pipeline and must pass on the release-candidate commit.
+- Stage 20 verification after this workflow update: `npm run typecheck` exit 0, `npm run lint` exit 0 (0 errors, 46 existing warnings), and `npx vitest run tests/ops/ci-contract.test.ts` 7 tests passed.
+
+## 4. What CI must never do
+
+| Never | Why |
 |---|---|
-| call Instagram, Razorpay or the model provider | it would post publicly or spend the owner's money on every push |
-| hold a live credential | the guard above exists to make this impossible by accident |
-| deploy from a branch other than `main` | one branch, one truth |
-| run longer than about 15 minutes | the chain takes ~12; a slow gate gets bypassed |
+| call Instagram/Meta, Razorpay or the model/search provider | it would post publicly or spend the owner's money on every push |
+| hold a live provider credential or production secret | the guard above refuses flags/keys; tests use fixtures and stub seams; restore owner token is never in workflows |
+| deploy from a branch or bypass a failed check | `main` + protected branch/PR checks are the only release path; Render deployment is conditional on checks passing |
+| lower coverage/timing/bundle thresholds, skip Chromium/tests, or hide a failed step | a green check must mean the same gate passed; do not weaken targets to make a build pass |
+| describe a local log as hosted CI evidence | separate local Build and Test evidence from GitHub Actions runs |
 
-## 4. Caching and cost
+## 5. Caching, cost and quotas
 
-| Item | Approach |
-|---|---|
-| npm download cache | GitHub's built-in `actions/setup-node` cache, keyed on the lockfile |
-| Playwright browsers | cached on the Playwright version |
-| minutes | ~12 minutes per push; private-repo free tier is 2,000 minutes a month, so roughly 160 pushes |
+- npm download cache: built-in `actions/setup-node` cache keyed by `package-lock.json`.
+- Playwright Chromium installed per run; no paid service, no paid runner, no Docker, no new npm dependency.
+- Local final gate took ~25-30 minutes wall clock with the 1,882-test PGlite suite, build, 77 Chromium tests and console timing on this Windows machine; the workflow timeout is 30 minutes on `ubuntu-latest`. If a clean GitHub-hosted run exceeds 30 minutes, inspect `test:coverage`/e2e timings and optimize test execution (parallelism where safe) rather than weakening checks; keep the timeout explicit and make any change through review.
+- GitHub Free private-repo allowance is 2,000 Linux minutes/month; scheduled ops workflows (backup/watch/drill) are designed for <=~100 minutes/month (see `docs/ops-runbook.md` and `tests/ops/ci-contract.test.ts`); this CI workflow runs on PR/push/manual and adds no monitor schedule.
+- No paid hosting, app-store build, paid database, backup SaaS or paid monitoring is introduced.
 
-## 5. The guard that makes the rest safe
+## 6. Guards that make the pipeline safe
 
-A build without `RAZORPAY_LIVE=1` refuses to create a live order, and without `INSTAGRAM_LIVE=1` refuses to construct a live Instagram client. Compile-time defaults are the stub; the flag is the only way to reach a real service. CI runs with neither, so a compromised runner still cannot post or charge.
+A build without `RAZORPAY_LIVE=1` refuses to construct a live Razorpay client (`tests/shop/provider.test.ts`); without `INSTAGRAM_LIVE=1` refuses a live Instagram client (`tests/voice/platform/live-guard.test.ts`); without `MODEL_LIVE=1` refuses a live model endpoint (`tests/mind/model.test.ts`). CI runs with no live flags/credentials, so a compromised runner still cannot post or charge. U9 owner-only restore is local CLI only and never a workflow or route.

@@ -1,33 +1,42 @@
 # Quality Gates
 
-Four gates stand between a commit and a real customer. Each has one owner, one trigger and one sentence for failure.
+Five gates stand between a commit and a real customer. Each has an owner, a trigger, and a failure that blocks promotion.
 
 | # | Gate | Blocks | Passes when | Owner |
 |---|---|---|---|---|
-| G1 | **The chain** | merging to `main`, and therefore deploying | `npm run ci` exits 0: typecheck, lint, 833 tests with the coverage floors, the build, 57 browser tests | CI |
-| G2 | **The live-key guard** | the chain itself | no live key and no live flag is present in the environment | CI |
-| G3 | **The health check** | the deploy | `/api/health` answers with the app and database up, after the migration has run | Render |
-| G4 | **The owner's approval** | *anything reaching a customer* | an item in the queue is approved by the session holder | the person |
+| G1 | **The full CI chain** | merging to `main` and therefore deployment | GitHub Actions `.github/workflows/ci.yml` runs on the pull request (and push to `main` / manual dispatch) and `npm run ci` exits 0 on the exact commit: typecheck, lint, no-live guard (21 tests), 209 Vitest files / 1,882 tests with coverage floors, production build, console budget 132.3 KB gzip <= 180 KB, 77 Playwright real-Chromium tests, console production timing p95 149-238 ms <= 2000 ms | CI + PR reviewer |
+| G2 | **The live-provider guard** | the CI chain itself | no live provider flag (`RAZORPAY_LIVE`, `INSTAGRAM_LIVE`, `MODEL_LIVE`) is set to `1` and no provider credential (`RAZORPAY_*`, `INSTAGRAM_ACCESS_TOKEN`, `META_ACCESS_TOKEN`, `MODEL_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) is present; `npm run test:shop:no-live` passes; real live clients refuse construction without their flag | CI |
+| G3 | **Release-candidate provenance and evidence** | release tagging/deployment | the release candidate is frozen at an exact full commit SHA; required checks passed on that same commit/PR; `ci-evidence-<sha>` artifact contains coverage summary and any Playwright traces/screenshots; no source/test/config change after the green run without a fresh check; branch protection requires the `ci` job | CI + owner |
+| G4 | **Deploy health, readiness and recovery** | production promotion | Render free web service deploys `main` only after G1/G2 pass on that commit; migration succeeds; smoke checks pass: `GET /api/health` 200 with exact `{app,db,lastTickAt,version}`, `GET /api/ready` 200 with C16 `{status:"ok",checks:{database,storage,queue}}` (cold start 503 reported separately), `/console` redirects to `/signin?next=%2Fconsole`, `/api/console/*` unauthenticated 401/foreign-origin write 403, legacy `/queue` reachable; encrypted backup and isolated restore drill have passed; rollback = redeploy previous successful Render build (no schema rollback in v1; U9 adds no migration) | Render + owner/U9 ops |
+| G5 | **The owner's approval and live qualification** | publishing, replying, listing or selling to a real customer | owner explicitly approves that item in the review queue/session; live qualification checklist run once with real credentials: one controlled model operation, one Instagram connect/publish, one Razorpay test-mode payment/refund, production Postgres/Render behavior, backup/restore and external free monitor; Go/No-Go recorded with limitations | the owner |
 
-## What each gate is protecting
+## What each gate protects
 
-**G1 protects the product's promises.** The suite is not there to raise a number: the tests named after promises (one attempt one post, a paid customer never loses their file, no source no claim, the AI cannot resume itself) are the ones that must never be deleted to make a build pass.
+- **G1** protects the product's promises: approval before any public action, one attempt/one post, paid-customer delivery, no unsourced claims, owner-only resume, capped spend, console accessibility and timing. Lowering a threshold, skipping Chromium/security/timing checks, or hiding a failed step is forbidden. The 80% lines/statements/functions and 75% branches floor in `vitest.config.ts` stays unchanged; actual Build and Test coverage was lines 84.46%, statements 84.46%, functions 89.73%, branches 75.68%. The 180 KB console budget and 2 s p95 timing limit stay unchanged.
+- **G2** protects the owner's money and account: a CI run must never post publicly or charge a card. The guard is mechanical, checked in the workflow before build/tests and by tests that refuse live clients without the explicit flag. No production secrets are supplied to CI; `RESTORE_OWNER_TOKEN` stays owner-local and never appears in a workflow.
+- **G3** protects provenance: the hosted workflow runs against the exact pull-request/push SHA, uploads evidence on pass or failure, and applies `concurrency` cancellation only to superseded runs of the same ref. Local Build and Test evidence (`ci-final5.log`/exit 0) is tied to the source/config/test tree of commit `c12d6cb`; host-run evidence is the next requirement before promoting a release candidate. Do not describe local logs as GitHub-hosted CI.
+- **G4** protects the deploy and the owner's data: a deploy is not done until smoke checks and readiness pass in the target environment; migrations are additive; encrypted backups are private artifacts, the restore drill runs in an isolated ephemeral target and refuses production, and the owner-only restore CLI clears sessions and audits inside the transaction. Render free cold start is tolerated/reported, not treated as data failure.
+- **G5** protects the business: nothing publishes, replies, lists or sells without the owner's explicit approval. That gate is not in CI because it is the product itself.
 
-**G2 protects the owner's money and their account.** A CI run has no business posting or charging. The guard is mechanical, not a policy in a document.
+## Deferred / not-met exception visible to release
 
-**G3 protects the deploy.** A migration that half-applied, or an app that boots but cannot reach its database, is worse than no deploy.
+| Item | Status | Owner | Release rule |
+|---|---|---|---|
+| AC5.1.4 — resumed 12-stage workflow | **Deferred / Not Met** (accepted v1 limitation pending owner confirmation; not satisfied, not N/A) | U3 Brain (u2-runtime hand-off corrected) | Must appear in release notes/checklist; do not claim delivered; separate implementation/test follow-up. If owner requires whole-workflow resume for v1, loop back before release. |
 
-**G4 protects the business.** Nothing publishes, replies, lists or sells without the owner's approval. That gate is not in CI because it is not a technical check — it is the product.
+Other known limitations that remain visible at release: live Meta/Instagram, Razorpay and model/search provider behavior is not exercised in CI; Render free-host cold start and production Postgres multi-session behavior are owner deployment checks; external monitor is owner-configured. Final release is **conditional Go**, not automatic Go, until those are evidenced and accepted.
 
 ## What would weaken a gate, and is therefore forbidden
 
-| Weakening | Why it is refused |
+| Weakening | Why refused |
 |---|---|
-| lowering a coverage floor | the floor is a promise, not a tuning knob |
-| `--no-verify`, force-push to `main` | G1 becomes decoration |
-| setting a live key in CI "just to test" | G2 exists for that exact typo |
-| approving an item to "see if it works" in production | G4 is the only gate a human holds, and the one that matters most |
+| lowering coverage thresholds or console budget/timing limits | promises, not tuning knobs |
+| skipping Chromium, security/no-live or timing steps in CI | a missing check is not a pass |
+| `--no-verify`, force-push to `main`, bypassing required checks/branch protection | G1/G3 become decoration |
+| setting a live key/flag in CI "just to test" | G2 exists for that exact typo |
+| approving an item to "see if it works" in production | G5 is the owner's gate and the one that matters most |
+| deploying a commit different from the one that passed CI | untraceable release; redeploy only the checked commit |
 
-## The manual gate that CI cannot replace
+## Manual gate CI cannot replace
 
-Before the first real post and the first real rupee, `integration-test-instructions.md` is run once by hand, in order. It is the only way to prove the four external services are wired, and it is the reason the app says "not connected" rather than pretending.
+Before the first real post and first real rupee, run `construction/build-and-test/integration-test-instructions.md` §4 in order and `docs/ops-runbook.md` deployment/ops checks once with real owner credentials. This is the only way to prove the external services are wired, and it is why the app says "not connected" rather than pretending.

@@ -7,12 +7,19 @@ const ROOT = process.cwd();
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
 describe('CI and workflow contract', () => {
-  it('keeps ci.yml and the single npm run ci chain unchanged with no new dependency', () => {
+  it('keeps ci.yml and the single npm run ci chain with evidence uploads and no new dependency', () => {
     const ci = read('.github/workflows/ci.yml');
     expect(ci).toContain('run: npm run ci');
     expect(ci).toContain('timeout-minutes: 30');
     expect(ci).toContain('RAZORPAY_LIVE');
+    expect(ci).toContain('INSTAGRAM_LIVE');
+    expect(ci).toContain('MODEL_LIVE');
+    expect(ci).toContain('workflow_dispatch:');
+    expect(ci).toContain('pull_request:');
     expect(ci).toContain('npm run test:shop:no-live');
+    expect(ci).toContain('actions/upload-artifact@v4');
+    expect(ci).toContain('coverage/coverage-summary.json');
+    expect(ci).toContain('test-results/');
     const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string>; dependencies: Record<string, string>; devDependencies: Record<string, string> };
     expect(pkg.scripts.ci).toBe(
       'npm run typecheck && npm run lint && npm run test:shop:no-live && npm run test:coverage && npm run build && node scripts/console-budget.mjs && npm run test:e2e && npm run test:perf:console',
