@@ -230,6 +230,99 @@ export async function requireOwnedProject(
  * `options.now` is the clock seam: a test (or a replayed import) supplies the
  * time, so no assertion depends on the wall clock.
  */
+/* -------------------------------------------------------------------------- *
+ * Additive C1 typed port: apply an owner-approved niche change (contract
+ * addendum recorded before U7 code generation). U1 owns the project write and
+ * the `project.niche_changed` audit entry; U7 never writes `project` directly.
+ * -------------------------------------------------------------------------- */
+
+export type ApprovedNicheChangeInput = {
+  niche: string;
+  planChangeId: string;
+  approvalId: string;
+  contentHash: string;
+};
+
+export type ApprovedNicheChangeResult = {
+  projectId: string;
+  previousNiche: string;
+  niche: string;
+  changed: boolean;
+  changedAt: string;
+};
+
+export async function applyApprovedNicheChange(
+  db: Db,
+  ownerId: string,
+  rawProjectId: string,
+  input: ApprovedNicheChangeInput,
+  options: { now?: () => Date } = {},
+): Promise<ApprovedNicheChangeResult> {
+  const guard = scope(rawProjectId);
+  if (typeof ownerId !== 'string' || ownerId.trim() === '') {
+    throw new ProjectNotFound(guard.projectId);
+  }
+  const owner = ownerId.trim();
+  if (typeof input.niche !== 'string' || input.niche.trim().length < 1) {
+    throw new InvalidProjectInput('niche', 'a niche needs 1 to 200 characters');
+  }
+  const niche = input.niche.trim();
+  if (niche.length > 200) {
+    throw new InvalidProjectInput('niche', 'must be 200 characters or fewer');
+  }
+  const clean = (value: unknown, field: string): string => {
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw new InvalidProjectInput(field, 'must not be blank');
+    }
+    return value.trim();
+  };
+  const planChangeId = clean(input.planChangeId, 'planChangeId');
+  const approvalId = clean(input.approvalId, 'approvalId');
+  const contentHash = clean(input.contentHash, 'contentHash');
+  const now = options.now ?? (() => new Date());
+
+  return transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(projects)
+      .where(and(eq(projects.projectId, guard.projectId), eq(projects.ownerId, owner)))
+      .limit(1);
+    if (!row) throw new ProjectNotFound(guard.projectId);
+    if (row.niche === niche) {
+      return {
+        projectId: guard.projectId,
+        previousNiche: row.niche,
+        niche,
+        changed: false,
+        changedAt: row.updatedAt.toISOString(),
+      };
+    }
+    const at = now();
+    const [updated] = await tx
+      .update(projects)
+      .set({ niche, updatedAt: at })
+      .where(and(eq(projects.projectId, guard.projectId), eq(projects.ownerId, owner)))
+      .returning();
+    if (!updated) throw new Error('the project niche update wrote no row');
+    await appendAudit(tx, {
+      projectId: guard.projectId,
+      actor: 'owner',
+      action: 'project.niche_changed',
+      subjectKind: 'project',
+      subjectId: guard.projectId,
+      details: { from: row.niche, to: niche, planChangeId, approvalId, contentHash },
+      occurredAt: at,
+    });
+    return {
+      projectId: guard.projectId,
+      previousNiche: row.niche,
+      niche,
+      changed: true,
+      changedAt: at.toISOString(),
+    };
+  }, db);
+}
+
 export function projectRepo(ownerId: string, options: ProjectRepoOptions = {}): ProjectRepo {
   const db = options.db ?? getDb();
   const now = options.now ?? (() => new Date());

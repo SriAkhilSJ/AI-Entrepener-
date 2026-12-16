@@ -63,5 +63,5 @@ Run after each layer per the team test-after posture; `npm run typecheck` and `n
 2. Accessors/repository/runtime: implement errors/repo/runtime + U4/U1 addenda, then `accessors.test.ts` and `repo.test.ts`.
 3. Metrics vault: implement validation/metricsVault + runtime wiring, then `metricsVault.test.ts`.
 4. Business logic: implement domain/playbook/experiment/planChange/weeklyAnalysis/tick, then each matching test file.
-5. API/routes/tick: implement shared/reoutes/tick, then `tests/api/u7-learning.test.ts` and `tests/api/u7-tick.test.ts`.
+5. API/routes/tick: implement shared/routes/tick, then `tests/api/u7-learning.test.ts` and `tests/api/u7-tick.test.ts`.
 6. NFR verification, log-shape, security and module-graph tests last; code-summary/traceability/source-manifest; checkpoint verification is Build and Test's to run, never lowered.

@@ -80,8 +80,20 @@ export async function freshDb(db: Db, now: Date = NOW): Promise<SeedResult> {
   await clearContentTables(db);
   await clearBrainTables(db);
   await clearU6Tables(db);
+  await clearU7Tables(db);
   seedResult = await seed(db, now);
   return seedResult;
+}
+
+/** Empties the seven u7-learning tables in FK-safe order. Test fixtures only. */
+export async function clearU7Tables(db: Db): Promise<void> {
+  await db.execute(
+    sql`TRUNCATE TABLE
+      learning_playbook_evidence, learning_experiment, learning_plan_change,
+      learning_weekly_analysis, learning_playbook_entry, learning_metric_daily,
+      learning_metric_fact
+      RESTART IDENTITY CASCADE`,
+  );
 }
 
 /** Empties the fifteen u6-commerce tables in FK-safe order. Test fixtures only. */

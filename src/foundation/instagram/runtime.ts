@@ -9,7 +9,8 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { projects } from '../db/schema';
 import { getSecret } from '../secret/store';
-import { unmeasuredMetricsPort, type MetricsPort } from '../brain/metricsPort';
+import type { MetricsPort } from '../brain/metricsPort';
+import { createMetricsVaultPort } from '../learning/metricsVault';
 import { logger as sharedLogger, type Logger } from '../../shared/logger';
 import { createInstagramClient, type InstagramClient } from './client';
 
@@ -61,6 +62,6 @@ export function resolveInstagramDeps(db: Db): ResolvedInstagramRuntime {
     appSecret: testDeps?.appSecret ?? process.env.META_APP_SECRET ?? process.env.INSTAGRAM_APP_SECRET ?? '',
     now,
     logger: testDeps?.logger ?? sharedLogger,
-    metricsPort: testDeps?.metricsPort ?? unmeasuredMetricsPort(now),
+    metricsPort: testDeps?.metricsPort ?? createMetricsVaultPort(db, { now }),
   };
 }

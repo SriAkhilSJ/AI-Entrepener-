@@ -9,7 +9,8 @@
 import { createProviderHub, type ProviderHub } from '../provider/hub';
 import type { Db } from '../db/client';
 import { logger as sharedLogger, type Logger } from '../../shared/logger';
-import { unmeasuredMetricsPort, type MetricsPort } from './metricsPort';
+import type { MetricsPort } from './metricsPort';
+import { createMetricsVaultPort } from '../learning/metricsVault';
 
 export type BrainRouteDeps = {
   hub?: ProviderHub;
@@ -34,7 +35,7 @@ export function resolveBrainDeps(db: Db): {
   const now = testDeps?.now ?? (() => new Date());
   return {
     hub: testDeps?.hub ?? createProviderHub({ db, now }),
-    metricsPort: testDeps?.metricsPort ?? unmeasuredMetricsPort(now),
+    metricsPort: testDeps?.metricsPort ?? createMetricsVaultPort(db, { now }),
     now,
     logger: testDeps?.logger ?? sharedLogger,
   };

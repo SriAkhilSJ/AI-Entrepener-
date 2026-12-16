@@ -2089,4 +2089,31 @@ export async function getApproval(
   return row ? approvalFromRow(row) : null;
 }
 
+/**
+ * Additive C9 read accessor (recorded in the contract addendum before U7 code):
+ * returns the Active Approval for `(projectId, itemId)` ordered by approvalId
+ * ascending, or null. Read-only; writes nothing.
+ */
+export async function getApprovalForItem(
+  db: Handle,
+  rawProjectId: string,
+  itemId: string,
+): Promise<Approval | null> {
+  const projectId = scope(rawProjectId).projectId;
+  if (!isUuid(itemId)) return null;
+  const [row] = await db
+    .select()
+    .from(approvals)
+    .where(
+      and(
+        eq(approvals.projectId, projectId),
+        eq(approvals.itemId, itemId),
+        eq(approvals.state, 'Active'),
+      ),
+    )
+    .orderBy(asc(approvals.approvalId))
+    .limit(1);
+  return row ? approvalFromRow(row) : null;
+}
+
 export { latestPassedEvaluation, publishContentHash, validateAffiliateDisclosure };

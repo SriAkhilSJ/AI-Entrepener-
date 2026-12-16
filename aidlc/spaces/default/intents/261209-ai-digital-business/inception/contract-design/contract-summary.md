@@ -591,3 +591,63 @@ paths:
 | C7 | Weekly analysis window: rolling 7 days or calendar week? | Rolling 7 days | U7 |
 | C10 | DM replies in `Autonomous` mode: auto-send or always approve? | Always approve (M1: nothing public without the owner) | U5, U8 |
 | C11 | Own-product refund window: 7 or 14 days? | 7 days | U6 |
+
+---
+
+## Addendum — U7 Learning additive typed cross-unit ports (recorded before U7 code generation)
+
+This addendum is additive only: it does not rewrite C9 or C13 and introduces no breaking change. It records the two typed cross-unit ports U7 consumes and the C13 preview/hash binding. Implemented in `src/foundation/content/reviewDesk.ts` (U4) and `src/foundation/project/repo.ts` (U1).
+
+### U4 — additive `reviewDesk.getApprovalForItem` (C9 read accessor)
+
+```ts
+// src/foundation/content/reviewDesk.ts
+getApprovalForItem(
+  db: Db | Tx,
+  projectId: string,
+  itemId: string,
+): Promise<Approval | null>;
+```
+
+- Read-only: performs no table writes and creates no Approval or Authorization.
+- Validates `projectId` through U1 tenancy `scope(projectId)`. A non-uuid `itemId` returns `null` (same behaviour as `getApproval`/`getReviewItem`).
+- Selects the `approval` row for the same `projectId` with `item_id = itemId` and `state = 'Active'`, ordered by `approval_id` ascending, limit 1; returns the mapped `Approval` or `null` when no Active approval exists.
+- `Approval` is the existing C9 shape: `{ approvalId, projectId, itemId, version, contentHash, approvedAt, scheduledAt, state, invalidatedAt }`.
+- U7 re-verifies the resolved approval with `reviewDesk.getApproval(db, projectId, approval.approvalId)` and checks exact `itemId`/`version`/`contentHash` before transitioning a PlanChange.
+- U4 errors map to `ContentError` with the U4 `code`; U7 maps them into its closed code set and never approves or applies.
+
+### U1 — additive `applyApprovedNicheChange` (C1 typed niche port)
+
+```ts
+// src/foundation/project/repo.ts
+applyApprovedNicheChange(
+  db: Db,
+  ownerId: string,
+  projectId: string,
+  input: {
+    niche: string;
+    planChangeId: string;
+    approvalId: string;
+    contentHash: string;
+  },
+  options?: { now?: () => Date },
+): Promise<{
+  projectId: string;
+  previousNiche: string;
+  niche: string;
+  changed: boolean;
+  changedAt: string;
+}>;
+```
+
+- Owner-owned project required: missing project, wrong owner or empty owner is `ProjectNotFound` (`NOT_FOUND`), no write.
+- Niche is trimmed and must be 1..200 characters (`InvalidProjectInput`, code `INVALID_INPUT`); non-blank `planChangeId`, `approvalId`, `contentHash` required (`InvalidProjectInput`, code `INVALID_INPUT`).
+- When the current `project.niche` differs: updates `project.niche` and `updated_at` once and appends one U1 audit entry `project.niche_changed` with subjectKind `project`, subjectId `projectId`, details `{ from, to, planChangeId, approvalId, contentHash }` in the same transaction; returns `changed: true` with the new ISO `changedAt`.
+- When the niche is unchanged: performs no update and appends no audit; returns `changed: false` with `changedAt` = existing `updated_at` ISO.
+- U1 does not inspect U4 itself; U7 verifies the exact Active Approval tuple (ReviewItem kind `niche_change` for scope `niche`, `subjectId = planChangeId`, exact version/contentHash; Approval `Active`, `itemId = reviewItemId`, exact version/contentHash) before calling this port.
+
+### C13 — U7 proposal binding through U4 (unchanged shape, recorded for implementation)
+
+- U7 calls U4 `submitReviewItem(db, projectId, { kind: 'plan_change' | 'niche_change', subjectId: planChangeId, preview, version: 1 }, { actor, now })` with preview exactly `{ proposed, current, scope, evidence: { decisionId, observed, expected } }`; `kind = 'niche_change'` when `scope === 'niche'`, else `'plan_change'`.
+- `contentHash` is the shared `reviewContentHash(kind, preview)` from `src/shared/contracts/v1.ts` (`sha256(kind + ":v1:" + canonicalStringify(preview))`).
+- U3 evidence is read only through `decisionStore.getDecision(db, projectId, decisionId)` / `listDecisions(db, projectId, { limit })`; U7 never writes U3, U4 or U1 tables directly (the only U1 write is through the typed `applyApprovedNicheChange` port), never approves a ReviewItem, never mints an Approval or Authorization, never publishes/sells/charges/reserves, and makes no paid model/search/provider call.

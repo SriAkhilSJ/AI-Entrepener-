@@ -9,7 +9,8 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { projects } from '../db/schema';
-import { unmeasuredMetricsPort, type MetricsPort } from '../brain/metricsPort';
+import type { MetricsPort } from '../brain/metricsPort';
+import { createMetricsVaultPort } from '../learning/metricsVault';
 import { createMediaStore, type MediaStore } from '../media/store';
 import { logger as sharedLogger, type Logger } from '../../shared/logger';
 import { CommerceError } from './errors';
@@ -60,7 +61,7 @@ export function resolveCommerceRuntime(db: Db): ResolvedCommerceRuntime {
     testDeps?.paymentClient ??
     createRazorpayPaymentClient({ db, env: paymentProviderEnv(), now });
   const mediaStore = testDeps?.mediaStore ?? createMediaStore({ db, now });
-  const metricsPort = testDeps?.metricsPort ?? unmeasuredMetricsPort(now);
+  const metricsPort = testDeps?.metricsPort ?? createMetricsVaultPort(db, { now });
   const logger = testDeps?.logger ?? sharedLogger;
   const ownerIdForProject =
     testDeps?.ownerIdForProject ?? ((projectId: string) => defaultOwnerIdForProject(db, projectId));
