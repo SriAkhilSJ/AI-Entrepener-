@@ -37,6 +37,30 @@ Other known limitations that remain visible at release: live Meta/Instagram, Raz
 | approving an item to "see if it works" in production | G5 is the owner's gate and the one that matters most |
 | deploying a commit different from the one that passed CI | untraceable release; redeploy only the checked commit |
 
+## Stage 20 closeout and owner handoff
+
+| Item | Status |
+|---|---|
+| CI workflow implementation | **Complete** (`.github/workflows/ci.yml` at feature tree `ce7e89b`) |
+| Local CI contract checks | **Passed** (typecheck, lint 0 errors, `tests/ops/ci-contract.test.ts` 7 tests) |
+| GitHub-hosted full CI | **Passed** (run `49924694901`, 12m 2s, feature tree `ce7e89b` / PR head `591bdf8`) |
+| Live-provider guard | **Passed** (hosted guard step and 21 no-live tests) |
+| Evidence artifact | **Downloaded and inspected** (`ci-evidence-e48030eb84009def561779f60cc00116e6609b98`, coverage summary + test-results) |
+| Construction boundary | **Pass with documented limitations** (`verification/phase-check-construction.md`) |
+| Human PR approval and merge | **Pending** — PR #1 open, unmerged; no auto-merge |
+| Production release | **Conditional Go** — not authorized by CI Pipeline alone |
+
+**Evidence distinction:** the successful hosted run tested the PR feature tree at `ce7e89b` / PR head `591bdf8`. Later commits after that run (e.g., docs-only `b44df77` and this closeout note) change only documentation/audit artifacts and do not change application source, tests, package lockfile or workflow. They trigger fresh automatic PR CI runs; this record does not claim an independently observed green result for each later docs-only head. The verified CI implementation and feature tree remain `ce7e89b` / `591bdf8`.
+
+**Owner handoff instructions:**
+
+1. **PR approval:** human owner reviews and approves PR #1 (`https://github.com/SriAkhilSJ/AI-Entrepener-/pull/1`); no automatic merge.
+2. **Merge and provenance:** after approval, merge to `main`, record the resulting full SHA, and verify the required `ci` check is green for that release-candidate commit; any subsequent source/test/workflow change requires a fresh green run.
+3. **Branch protection:** confirm GitHub actually requires the `ci` check before merging and prevents bypasses/direct pushes.
+4. **Deployment:** verify Render deployment and migrations, `/api/health` and `/api/ready`, console authentication/unauthorized API behavior, encrypted backup and isolated restore, and rollback to the previous successful Render build.
+5. **Live qualification:** perform controlled owner-credential checks: one model-provider operation, one Instagram connect/publish, one Razorpay test-mode payment and refund, production Postgres/Render cold-start behavior, and external free-monitor verification. Keep public publishing/selling behind owner approval.
+6. **Release decision:** record explicit Go/No-Go and owner acceptance/rejection of known v1 limitations. Keep **AC5.1.4 — resumed 12-stage workflow — Deferred / Not Met** visible in release notes; if the owner requires full workflow resume for v1, do not release until it is implemented and tested.
+
 ## Manual gate CI cannot replace
 
 Before the first real post and first real rupee, run `construction/build-and-test/integration-test-instructions.md` §4 in order and `docs/ops-runbook.md` deployment/ops checks once with real owner credentials. This is the only way to prove the external services are wired, and it is why the app says "not connected" rather than pretending.
