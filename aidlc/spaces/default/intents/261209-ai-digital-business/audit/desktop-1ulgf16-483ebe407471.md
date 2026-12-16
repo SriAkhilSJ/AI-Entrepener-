@@ -83291,3 +83291,86 @@
 **Context**: construction > ci-pipeline > ci-config.md
 
 ---
+
+## Change Accepted
+**Timestamp**: 2026-12-16T23:14:29Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u1-foundation
+**Checkpoint**: review-receipt
+**Changed**: .github/workflows/ci.yml, drizzle/0001_u1_foundation.sql, src/app/api/projects/[id]/secrets/route.ts, src/foundation/operations/health-config.ts, src/foundation/secret/store.ts, tests/api/download.test.ts, tests/api/u1-routes.test.ts, tests/db/u1-schema.test.ts, tests/fixtures/u1.ts, tests/ops/status.test.ts (and 4 more)
+**Recorded**: sha256:738c1c0dc9972b613b1ca1c192e0256fa338b92352b458648fb2077c537c3561
+**Current**: sha256:016ed851d4081da2e983b48579c504b4bee81e5a95165fe655f5dd7bcc11bf1f
+**Details**: .github/workflows/ci.yml, drizzle/0001_u1_foundation.sql, src/app/api/projects/[id]/secrets/route.ts, src/foundation/operations/health-config.ts, src/foundation/secret/store.ts, tests/api/download.test.ts, tests/api/u1-routes.test.ts, tests/db/u1-schema.test.ts, tests/fixtures/u1.ts, tests/ops/status.test.ts (and 4 more) changed after the foundation Unit was reviewed; carrying on.
+
+---
+
+## Change Accepted
+**Timestamp**: 2026-12-16T23:14:29Z
+**Event**: CHANGE_ACCEPTED
+**Stage**: code-generation
+**Unit**: u9-operations
+**Checkpoint**: review-receipt
+**Changed**: scripts/ops-backup.mjs, scripts/ops-restore.mjs, src/app/api/health/route.ts, tests/api/health-timeout.test.ts, tests/ops/ci-contract.test.ts
+**Recorded**: sha256:d006a5f1f1cdb4e662470577d96b35774ccebfd00d561833ded4d2f721048580
+**Current**: sha256:0ac4844fc2c6a1edf1e9171ca9ef41845c0f9918f6eff5b7f3044aaf2a914658
+**Details**: scripts/ops-backup.mjs, scripts/ops-restore.mjs, src/app/api/health/route.ts, tests/api/health-timeout.test.ts, tests/ops/ci-contract.test.ts changed after the operations Unit was reviewed; carrying on.
+
+---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-16T23:15:15Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: ci-pipeline
+**Next Stage**: none
+**Brief Digest**: none
+**Sensor State**: required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/ci-pipeline/ci-config.md=not-run; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/ci-pipeline/quality-gates.md=not-run; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/ci-pipeline/ci-pipeline-questions.md=not-run; upstream-coverage@aidlc/spaces/default/intents/261209-ai-digital-business/construction/ci-pipeline/ci-config.md=not-run
+**Open Decisions**: 0
+**Question Id**: 61647655
+**Question Type**: gate
+**Question Chat**: ses_da46e606affe6a11VzqR7xxyRZ
+**Question Shows**: sha256:4ca736b11fcca302e9b738c9f5f4e8108f3a3de7ed56181ef7040e9f735f2c62
+
+---
+
+## Gate Approved
+**Timestamp**: 2026-12-16T23:18:12Z
+**Event**: GATE_APPROVED
+**Stage**: ci-pipeline
+**User Input**: Approve
+**Brief Digest**: none
+
+---
+
+## Stage Completion
+**Timestamp**: 2026-12-16T23:18:12Z
+**Event**: STAGE_COMPLETED
+**Stage**: ci-pipeline
+**Validation Basis**: {"graphContract":"sha256:cf50c8b2fb3ea7495a9efd09328d978da763aab327fc8fe6b39fae75cdadfcd5","inputs":[{"artifact":"build-and-test-summary","contentHash":"sha256:a3f37e80461fe3fe72b249ed630efcaf77b0a73754aebb50b5682edb9a23e626","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:c29b425bf12819b8415316f464c4fd583e62f7a3048577ccc493d3961922645c"},{"artifact":"build-test-results","contentHash":"sha256:3ef718c1d2c2394373d074befc7dcf00c54952fdb90f553a3e046caa340692b6","instanceCount":1,"presentCount":1,"producer":"build-and-test","required":true,"structureHash":"sha256:b4658f720ef534b574ab9474462a26c15e3ec3d195a4afce1545b1b9c9d0a247"},{"artifact":"code-summary","contentHash":"sha256:031cf41ddebf08e279c327b81f13d4e62491ad983a04527466beac7e9dbc407e","instanceCount":9,"presentCount":9,"producer":"code-generation","required":true,"structureHash":"sha256:a26dd4505404881ac88161b3c7e1d659d387df8112fb58e41ba4f51277cc3d9f"}],"outputs":[{"artifact":"ci-config","contentHash":"sha256:83e8905ad3966423fa1ef4328a35412cb1b2796f943d477ad6acc603aa809fa3","instanceCount":1,"presentCount":1,"producer":"ci-pipeline","required":true,"structureHash":"sha256:cc33821fdbadb201ecbb5dfdc2295eea4bb895c754b50e34c0fe919aa8eee9fe"},{"artifact":"ci-pipeline-questions","contentHash":"sha256:b6f49c8d2ef4dc72a9b6897e4c8cce276ab51fd6d0ce3b3a94c7541e75e41a94","instanceCount":1,"presentCount":1,"producer":"ci-pipeline","required":true,"structureHash":"sha256:d4e6d0658674f0e8164f6518c0e5a131b06e1a43d239945d11ebdf0964120303"},{"artifact":"quality-gates","contentHash":"sha256:b5422f1a305ec64daf22c9b818e2125e6ef3c5a22ad82b57decd6d0e3906da01","instanceCount":1,"presentCount":1,"producer":"ci-pipeline","required":true,"structureHash":"sha256:363009a520240d8dd2209323fa9efd852e57c8936333e5ede5835dcfa846e287"}],"projectType":"brownfield","schema":3}
+**Details**: Stage CI Pipeline approved by gate
+
+---
+
+## Phase Completion
+**Timestamp**: 2026-12-16T23:18:12Z
+**Event**: PHASE_COMPLETED
+**From phase**: construction
+**To phase**: (end)
+**Stages completed**: 23
+
+---
+
+## Phase Verification
+**Timestamp**: 2026-12-16T23:18:12Z
+**Event**: PHASE_VERIFIED
+**Phase boundary**: construction → end
+
+---
+
+## Workflow Completion
+**Timestamp**: 2026-12-16T23:18:12Z
+**Event**: WORKFLOW_COMPLETED
+**Scope**: mvp
+**Details**: Scope: mvp, 23 stages completed
+
+---
