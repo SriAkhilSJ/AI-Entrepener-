@@ -8,7 +8,7 @@ Stories implemented: **US1** (create a project — AC1.1.1–1.1.5), **US2** (po
 
 ## Screen and route map
 
-All console routes are new (`src/app/console/**`) with a new console shell (`console-shell`, console CSS tokens from `refined-mockups/design-system-mapping.md`). Existing retired modules (`src/ui`, `src/foundation/{queue,rules,clock,voice,mind,shop,face}`, `src/app/{queue,activity,settings,setup}`) and legacy pages are **not modified or deleted**; existing `/signin` is reused for authentication. Console routes are owner-session-gated: an unauthenticated request is redirected to `/signin` before any data is read; a foreign project id answers `404 NOT_FOUND` and never renders another owner's data.
+All console routes are new (`src/app/console/**`) with a new console shell (`console-shell`, console CSS tokens from `refined-mockups/design-system-mapping.md`). Existing retired modules (`src/ui`, `src/foundation/{queue,rules,clock,voice,mind,shop,face}`, `src/app/{queue,activity,settings,setup}`) and legacy pages are **not modified or deleted**; existing `/signin` is reused for authentication. Console routes are owner-session-gated: an unauthenticated request is redirected to `/signin?next=<encoded console path>` before any data is read and returns to the requested console path after sign-in (the shared `/signin` accepts only validated internal `/console...` next paths and defaults to `/queue` for legacy callers); a foreign project id answers `404 NOT_FOUND` and never renders another owner's data.
 
 | Route | Screen | Primary owning data (read/compose) | Primary commands (owner actions) |
 |---|---|---|---|
