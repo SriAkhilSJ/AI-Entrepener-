@@ -6,6 +6,11 @@ export function clearTokenState(): TokenState {
   return { token: '', cleared: true };
 }
 
+/** A submitted connect token is dropped from component state on every response (success or failure). */
+export function tokenStateAfterCreateSubmit(_result: { ok: boolean }): TokenState {
+  return clearTokenState();
+}
+
 export function editableTokenState(value: string): TokenState {
   return { token: value, cleared: false };
 }

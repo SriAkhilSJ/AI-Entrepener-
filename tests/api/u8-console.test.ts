@@ -313,6 +313,17 @@ describe('operations, run, lifecycle, settings routing', () => {
     expect((await json(paused))['project']).toMatchObject({ lifecycle: 'Paused' });
   });
 
+  it('lifecycle parses the strict body before ownership: invalid body + foreign/missing project is 400 not 404', async () => {
+    for (const projectId of [fx.secondProjectId, randomUUID()]) {
+      const res = await lifecycle(
+        makeRequest(`/api/console/projects/${projectId}/lifecycle`, { state: 'Bogus' }),
+        { params: Promise.resolve({ projectId }) },
+      );
+      expect(res.status).toBe(400);
+      expect((await json(res)).error?.code).toBe('INVALID_INPUT');
+    }
+  });
+
   it('decide approves exact tuple, returns 409 stale, edits back to Waiting and rejects only with reason', async () => {
     const item = await submitReviewItem(db, fx.projectId, {
       kind: 'dm_reply',

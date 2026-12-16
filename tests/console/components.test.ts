@@ -15,7 +15,14 @@ import {
   StatusBadge,
 } from '../../src/components/console/primitives';
 import { PortfolioScreen, ApprovalsScreen, BrainScreen } from '../../src/components/console/screens';
-import { clearTokenState, editableTokenState, noticeFromQuery, noticeMessage, overcapStateLabel } from '../../src/foundation/console/ui-state';
+import {
+  clearTokenState,
+  editableTokenState,
+  noticeFromQuery,
+  noticeMessage,
+  overcapStateLabel,
+  tokenStateAfterCreateSubmit,
+} from '../../src/foundation/console/ui-state';
 import type { ApprovalsView, BrainView, PortfolioView } from '../../src/foundation/console/types';
 
 describe('console static components', () => {
@@ -111,6 +118,42 @@ describe('console static components', () => {
     expect(html).not.toContain('dangerouslySetInnerHTML');
   });
 
+  it('PortfolioScreen renders explicit unavailable states instead of fake zeros/default cap figures', () => {
+    const view: PortfolioView = {
+      ownerName: 'owner@example.com',
+      dateLabel: '2026-12-10',
+      projects: [],
+      summary: {
+        monthRevenueMinor: null,
+        lifetimeRevenueMinor: null,
+        commissionsMinor: null,
+        expensesMinor: null,
+        profitMinor: null,
+        moneyAvailable: false,
+        activeCount: null,
+        totalLeads: null,
+      },
+      signal: { reach: null, measured: false, weakestGate: null, weakestGateSource: 'not enough data yet', waitingCount: null },
+      charts: { revenue30d: [], projectShare: [] },
+      campaignRoi: { available: false, rows: [] },
+      budget: null,
+      today: [],
+      upcoming: { waitingCount: null, pendingOverCapCount: null },
+      sections: {
+        projects: { ok: true, data: [] },
+        budget: { ok: false, failedSection: 'budget', message: 'caps could not be read', retained: true },
+        queue: { ok: false, failedSection: 'queue', message: 'queue could not be read', retained: true },
+      },
+    };
+    const html = renderToStaticMarkup(createElement(PortfolioScreen, { view }));
+    expect(html).toContain('Budget unavailable');
+    expect(html).toContain('Waiting count unavailable');
+    expect(html).toContain('over-cap approval list unavailable');
+    expect(html).not.toContain('50000');
+    expect(html).not.toContain('0 waiting for approval');
+    expect(html).toContain('unavailable');
+  });
+
   it('ApprovalsScreen renders DM text, links safely (plain text for unsafe) and never renders raw HTML', () => {
     const view: ApprovalsView = {
       items: [
@@ -198,6 +241,9 @@ describe('console static components', () => {
     const token = editableTokenState('secret');
     expect(token).toEqual({ token: 'secret', cleared: false });
     expect(clearTokenState()).toEqual({ token: '', cleared: true });
+    // Failed and successful create responses both clear the optional connect token from state/DOM.
+    expect(tokenStateAfterCreateSubmit({ ok: false })).toEqual({ token: '', cleared: true });
+    expect(tokenStateAfterCreateSubmit({ ok: true })).toEqual({ token: '', cleared: true });
     expect(noticeFromQuery('connect_failed')).toBe('connect_failed');
     expect(noticeFromQuery(['connect_failed'])).toBe('connect_failed');
     expect(noticeFromQuery('run_refused')).toBeNull();

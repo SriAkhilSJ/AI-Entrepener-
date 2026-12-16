@@ -83,7 +83,7 @@ export type PortfolioView = {
     expensesMinor: number | null;
     profitMinor: number | null;
     moneyAvailable: boolean;
-    activeCount: number;
+    activeCount: number | null;
     totalLeads: number | null;
   };
   signal: {
@@ -98,9 +98,10 @@ export type PortfolioView = {
     projectShare: Array<{ projectId: string; name: string; sharePercent: number }>;
   };
   campaignRoi: CampaignRoiView;
-  budget: BudgetView;
+  /** Null when the caps read failed or no project exists to read caps for; never fabricated defaults. */
+  budget: BudgetView | null;
   today: Array<{ action: string; occurredAt: string }>;
-  upcoming: { waitingCount: number | null; pendingOverCapCount: number };
+  upcoming: { waitingCount: number | null; pendingOverCapCount: number | null };
   sections: Record<string, SectionResult<unknown>>;
 };
 

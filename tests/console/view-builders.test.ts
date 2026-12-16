@@ -46,7 +46,7 @@ describe('console view builders', () => {
     expect(view.signal.weakestGate).toBeNull();
     expect(view.signal.weakestGateSource).toBe('not enough data yet');
     expect(view.campaignRoi.available).toBe(false);
-    expect(view.budget.portfolio.limitMinor).toBe(50000);
+    expect(view.budget?.portfolio.limitMinor).toBe(50000);
     expect(JSON.stringify(view)).not.toMatch(/password|ciphertext|instagram_token|secret/i);
   });
 
@@ -102,6 +102,39 @@ describe('console view builders', () => {
     }
     expect(view.projects).toHaveLength(1);
     expect(view.sections['budget']?.ok).toBe(false);
+    // Failed caps read must not fabricate default cap figures or a zero over-cap count.
+    expect(view.budget).toBeNull();
+    expect(view.upcoming.pendingOverCapCount).toBeNull();
+  });
+
+  it('portfolio view reports unavailable budget/upcoming states when caps or queue fail or no project exists', async () => {
+    owner = await setup();
+    const noCaps = await readPortfolioView(db, owner, {
+      now: () => NOW,
+      deps: {
+        listQueue: async () => {
+          throw new Error('queue down');
+        },
+        readCaps: async () => {
+          throw new Error('caps down');
+        },
+      },
+    });
+    expect(noCaps.budget).toBeNull();
+    expect(noCaps.upcoming.waitingCount).toBeNull();
+    expect(noCaps.upcoming.pendingOverCapCount).toBeNull();
+
+    const noProjects = await readPortfolioView(db, owner, {
+      now: () => NOW,
+      deps: {
+        listProjects: async () => [],
+        listQueue: async () => ({ items: [] }),
+      },
+    });
+    expect(noProjects.projects).toEqual([]);
+    expect(noProjects.budget).toBeNull();
+    expect(noProjects.upcoming.pendingOverCapCount).toBeNull();
+    expect(noProjects.summary.activeCount).toBe(0);
   });
 
   it('approvals view bounds limit <=50, sanitizes previews and isolates queue failure', async () => {

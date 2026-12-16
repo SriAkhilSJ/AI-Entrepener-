@@ -286,6 +286,7 @@ export function createProviderHub(options: ProviderHubOptions): ProviderHub {
         ...(confirmed?.overCapAuthorizationId
           ? {
               authorizationId: confirmed.overCapAuthorizationId,
+              authorizedOperationRef: confirmed.operationRef,
               requireAuthorization: true,
             }
           : {}),
@@ -544,6 +545,7 @@ export function createProviderHub(options: ProviderHubOptions): ProviderHub {
               ...(confirmed?.overCapAuthorizationId
                 ? {
                     authorizationId: confirmed.overCapAuthorizationId,
+                    authorizedOperationRef: confirmed.operationRef,
                     requireAuthorization: true,
                   }
                 : {}),

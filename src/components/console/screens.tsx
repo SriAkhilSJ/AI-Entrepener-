@@ -75,7 +75,11 @@ export function PortfolioScreen({ view }: { view: PortfolioView }) {
           value={view.summary.moneyAvailable ? formatPaise(view.summary.profitMinor ?? 0) : 'not enough data'}
           sourceNote="Confirmed revenue + commissions − expenses"
         />
-        <KpiCard label="Active projects" value={String(view.summary.activeCount)} sourceNote="Paused or disconnected not counted" />
+        <KpiCard
+          label="Active projects"
+          value={view.summary.activeCount === null ? 'unavailable' : String(view.summary.activeCount)}
+          sourceNote="Paused or disconnected not counted"
+        />
         <KpiCard
           label="Total leads"
           value={view.summary.totalLeads === null ? 'not enough data' : String(view.summary.totalLeads)}
@@ -162,20 +166,26 @@ export function PortfolioScreen({ view }: { view: PortfolioView }) {
       </div>
       <div className="console-grid-2">
         <Panel title="Portfolio budget">
-          <p>
-            Used {formatPaise(view.budget.portfolio.spentMinor)} of {formatPaise(view.budget.portfolio.limitMinor)} ·
-            remaining {formatPaise(view.budget.portfolio.remainingMinor)} · resets {`00:00 IST`}
-          </p>
-          <InlineChart
-            kind="progress"
-            values={[
-              view.budget.portfolio.limitMinor > 0
-                ? (view.budget.portfolio.spentMinor / view.budget.portfolio.limitMinor) * 100
-                : 0,
-            ]}
-            labels={[`${formatPaise(view.budget.portfolio.spentMinor)} of ${formatPaise(view.budget.portfolio.limitMinor)}`]}
-            ariaLabel={`Portfolio budget ${formatPaise(view.budget.portfolio.spentMinor)} of ${formatPaise(view.budget.portfolio.limitMinor)}`}
-          />
+          {view.budget === null ? (
+            <p className="console-muted">Budget unavailable — caps could not be read or no project exists yet.</p>
+          ) : (
+            <>
+              <p>
+                Used {formatPaise(view.budget.portfolio.spentMinor)} of {formatPaise(view.budget.portfolio.limitMinor)} ·
+                remaining {formatPaise(view.budget.portfolio.remainingMinor)} · resets {`00:00 IST`}
+              </p>
+              <InlineChart
+                kind="progress"
+                values={[
+                  view.budget.portfolio.limitMinor > 0
+                    ? (view.budget.portfolio.spentMinor / view.budget.portfolio.limitMinor) * 100
+                    : 0,
+                ]}
+                labels={[`${formatPaise(view.budget.portfolio.spentMinor)} of ${formatPaise(view.budget.portfolio.limitMinor)}`]}
+                ariaLabel={`Portfolio budget ${formatPaise(view.budget.portfolio.spentMinor)} of ${formatPaise(view.budget.portfolio.limitMinor)}`}
+              />
+            </>
+          )}
         </Panel>
         <Panel title="Campaign ROI">
           {!view.campaignRoi.available ? (
@@ -211,8 +221,15 @@ export function PortfolioScreen({ view }: { view: PortfolioView }) {
         </Panel>
         <Panel title="Upcoming">
           <p>
-            {view.upcoming.waitingCount ?? 0} waiting for approval · {view.upcoming.pendingOverCapCount} active
-            one-operation approval{view.upcoming.pendingOverCapCount === 1 ? '' : 's'}
+            {view.upcoming.waitingCount === null
+              ? 'Waiting count unavailable'
+              : `${view.upcoming.waitingCount} waiting for approval`}{' '}
+            ·{' '}
+            {view.upcoming.pendingOverCapCount === null
+              ? 'over-cap approval list unavailable'
+              : `${view.upcoming.pendingOverCapCount} active one-operation approval${
+                  view.upcoming.pendingOverCapCount === 1 ? '' : 's'
+                }`}
           </p>
           <Link href="/console/approvals">Open Approvals</Link>
         </Panel>

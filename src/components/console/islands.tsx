@@ -6,7 +6,11 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { formatPaise } from '@/foundation/console/format';
 import { safeLink } from '@/foundation/console/safe-link';
 import { validateCreateProjectDraft, type DraftErrors } from '@/foundation/console/validation';
-import { clearTokenState, overcapStateLabel } from '@/foundation/console/ui-state';
+import {
+  clearTokenState,
+  overcapStateLabel,
+  tokenStateAfterCreateSubmit,
+} from '@/foundation/console/ui-state';
 
 async function postJson(path: string, body: unknown): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }> {
   try {
@@ -158,6 +162,8 @@ export function CreateProjectDialog() {
         : {}),
     };
     const result = await postJson('/api/console/projects', payload);
+    const cleared = tokenStateAfterCreateSubmit(result);
+    setToken(cleared.token);
     setBusy(false);
     if (!result.ok) {
       const err = result.body['error'] as { field?: string; message?: string } | undefined;
@@ -168,8 +174,6 @@ export function CreateProjectDialog() {
     }
     const project = result.body['project'] as { projectId: string };
     const connect = result.body['connect'] as { status?: string } | undefined;
-    const cleared = clearTokenState();
-    setToken(cleared.token);
     setOpen(false);
     router.push(
       `/console/projects/${project.projectId}${connect?.status === 'failed' ? '?notice=connect_failed' : ''}`,

@@ -122,18 +122,7 @@ export async function readPortfolioView(
       }),
       safeSection('budget', async () => {
         if (projectIds.length === 0) {
-          const nowIso = at.toISOString();
-          return {
-            portfolio: {
-              limitMinor: 50000,
-              spentMinor: 0,
-              reservedMinor: 0,
-              remainingMinor: 50000,
-            },
-            daily: [],
-            pendingOverCap: [],
-            asOf: nowIso,
-          } satisfies BudgetView;
+          throw new Error('no project to read caps for');
         }
         const views = await Promise.all(projectIds.map((id) => deps.readCaps(id)));
         const first = views[0]!;
@@ -207,7 +196,9 @@ export async function readPortfolioView(
     };
   });
 
-  const activeCount = rows.filter((r) => r.lifecycle !== 'Paused' && r.connected).length;
+  const activeCount = projectsSection.ok
+    ? rows.filter((r) => r.lifecycle !== 'Paused' && r.connected).length
+    : null;
   const ratioTotal = rows.reduce((sum, r) => sum + Math.max(0, r.revenueMinor ?? 0), 0);
   const projectShare = rows.map((r) => ({
     projectId: r.projectId,
@@ -226,12 +217,7 @@ export async function readPortfolioView(
   })();
 
   const waiting = dataOr(queueSection, { items: [] as Array<{ itemId: string; held: boolean }> });
-  const budget = dataOr(capsSection, {
-    portfolio: { limitMinor: 50000, spentMinor: 0, reservedMinor: 0, remainingMinor: 50000 },
-    daily: [],
-    pendingOverCap: [],
-    asOf: at.toISOString(),
-  } as BudgetView);
+  const budget: BudgetView | null = capsSection.ok ? capsSection.data : null;
   const weakestGate = dataOr(analysisSection, null as { gate: string; numbers: Record<string, unknown> } | null);
   const sections = {
     projects: projectsSection,
@@ -273,7 +259,9 @@ export async function readPortfolioView(
     today: dataOr(activitySection, []),
     upcoming: {
       waitingCount: queueSection.ok ? waiting.items.length : null,
-      pendingOverCapCount: budget.pendingOverCap.filter((p) => p.state === 'Active').length,
+      pendingOverCapCount: budget
+        ? budget.pendingOverCap.filter((p) => p.state === 'Active').length
+        : null,
     },
     sections,
   };

@@ -81,7 +81,10 @@ async function createPgliteDb(): Promise<Db> {
   await client.waitReady;
   await migratePglite(client);
   const db = drizzlePglite(client, { schema }) as unknown as Db;
-  if (optionalEnv('SEED_ON_BOOT', '0') === '1' && process.env.NODE_ENV !== 'production') {
+  const seedOnBoot = optionalEnv('SEED_ON_BOOT', '0') === '1';
+  const consoleTimingFixture =
+    process.env.CONSOLE_TIMING_FIXTURE === '1' && process.env.SEED_CONSOLE_FIXTURE === '1';
+  if (seedOnBoot && (process.env.NODE_ENV !== 'production' || consoleTimingFixture)) {
     const { seed } = await import('./seed');
     await seed(db);
   }

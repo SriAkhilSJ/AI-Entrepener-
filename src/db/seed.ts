@@ -107,7 +107,9 @@ function base(now: Date): Date {
  * nothing, so a dev server that boots twice does not double the queue.
  */
 export async function seed(db: Db, now: Date = new Date()): Promise<SeedResult> {
-  if (process.env.NODE_ENV === 'production') {
+  const consoleTimingFixture =
+    process.env.CONSOLE_TIMING_FIXTURE === '1' && process.env.SEED_CONSOLE_FIXTURE === '1';
+  if (process.env.NODE_ENV === 'production' && !consoleTimingFixture) {
     throw new Error('The seed refuses to run in production.');
   }
 
@@ -485,7 +487,7 @@ export async function seed(db: Db, now: Date = new Date()): Promise<SeedResult> 
   // u3-mind: the Weekly read needs one reading to render, so `/weekly` is not an
   // empty page on a fresh install. The unit tests build their own rows instead, so
   // nothing here runs under `NODE_ENV=test`.
-  if (process.env.NODE_ENV !== 'test') {
+  if (process.env.NODE_ENV !== 'test' && !consoleTimingFixture) {
     await seedMindFixtures(db, now);
     await seedShopFixtures(db, now);
   }

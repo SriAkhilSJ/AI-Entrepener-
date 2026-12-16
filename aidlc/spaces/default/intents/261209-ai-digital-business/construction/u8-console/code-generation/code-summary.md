@@ -30,10 +30,19 @@
 
 ## Verification actually run
 
-- `npx vitest run tests/console tests/api/u8-console.test.ts tests/api/u8-console-middleware.test.ts tests/api/u8-console-nfr.test.ts`: **20 files, 131 tests passed**.
+- `npx vitest run tests/console tests/api/u8-console.test.ts tests/api/u8-console-middleware.test.ts tests/api/u8-console-nfr.test.ts`: **20 files, 135 tests passed** (after review-01 fixes; initial run 131).
 - `npm run typecheck`: passed.
-- `npx eslint` on all new/modified U8 files: 0 errors (only 6 minor unused-var/hook-deps warnings, plus pre-existing unrelated warnings during build).
+- `npx eslint` on new/modified U8 files: 0 errors (only minor warnings, plus pre-existing unrelated warnings during build).
 - `npm run build`: passed; `/console*` routes built with First Load JS 130 kB.
 - `node scripts/console-budget.mjs`: **132.3 KB gzipped (15 chunks, limit 180 KB)** — within budget.
 - `node scripts/console-budget.mjs --help` and `node scripts/console-timing.mjs --help`: passed.
-- **Not run here:** Playwright `console-*.spec.ts` browser gate and `npm run test:perf:console` production timing gate (owned by Build and Test/checkpoint; require running servers/production timing), full coverage suite.
+- `node scripts/console-timing.mjs` (local production build, isolated seeded fixture): **passed** — cold start 190 ms (excluded), warm p95 `/console` 210 ms, `/approvals` 131 ms, `/settings` 165 ms, `/brain` 165 ms, `/studio` 121 ms, project 184 ms (limits 2000 ms).
+- **Not run here:** full Playwright browser gate (`npx playwright test tests/e2e/console-*.spec.ts`) and full coverage suite (owned by Build and Test/checkpoint).
+
+## Review-01 fixes
+
+- Timing gate now boots production server with isolated `test-results/console-timing-*` PGlite dir and a guarded test-only seeding path (`CONSOLE_TIMING_FIXTURE=1` + `SEED_CONSOLE_FIXTURE=1` + `SEED_ON_BOOT=1`), derives real seeded project UUIDs from `/api/projects`, resolves `:projectId` routes, and signs in via `/signin?next=/console` (avoids cached `/queue` prefetch redirect). Verified end-to-end with `node scripts/console-timing.mjs`.
+- Over-cap research: `ReserveOptions.authorizedOperationRef` binds ledger authorization check to confirmed base `operationRef` while each research hub call reserves under its derived `<base>:search:N` ref; Hub passes base ref; cumulative cap remains bounded by authorization amount and only derived calls for that base may draw on the single consumed authorization; `OVER_CAP_AUTHORIZED` audited once. Added real-ledger+hub integration test in `tests/console/overcap-execution.test.ts` proving one reservation/one consumed authorization/one dispatch.
+- Lifecycle BFF parses strict body before ownership (400 before 404) with route test for invalid body + foreign/missing project.
+- Create-project dialog clears connect token state on every response (success/failure) via `tokenStateAfterCreateSubmit` with helper test.
+- Portfolio view/screen no longer fabricates defaults: `budget` null when caps failed/no project, `activeCount`/upcoming counts null render explicit unavailable text; section/banner retained; tests added.

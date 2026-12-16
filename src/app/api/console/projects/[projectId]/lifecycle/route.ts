@@ -11,11 +11,11 @@ export async function POST(
 ): Promise<Response> {
   const access = await consoleGuard(request, { write: true });
   if (!access.ok) return access.response;
+  const body = await readStrictBody(request, lifecycleBodySchema);
+  if (!body.ok) return body.response;
   const { projectId: rawProjectId } = await params;
   const owned = await ownedProject(access.db, access.owner.ownerId, rawProjectId);
   if (!owned.ok) return owned.response;
-  const body = await readStrictBody(request, lifecycleBodySchema);
-  if (!body.ok) return body.response;
   try {
     const project = await projectRepo(access.owner.ownerId, { db: access.db }).setLifecycle(
       owned.projectId as never,

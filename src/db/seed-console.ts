@@ -47,7 +47,9 @@ import { eq } from 'drizzle-orm';
 const PAUSED_PROJECT_KEY = 'Desk Kit';
 
 export async function seedConsoleFixtures(db: Db, now: Date = new Date()): Promise<void> {
-  if (process.env.NODE_ENV === 'production') return;
+  const consoleTimingFixture =
+    process.env.CONSOLE_TIMING_FIXTURE === '1' && process.env.SEED_CONSOLE_FIXTURE === '1';
+  if (process.env.NODE_ENV === 'production' && !consoleTimingFixture) return;
   const seeded = await seedU1(db, now);
   const ownerId = seeded.ownerId;
   if (seeded.projectIds.length === 0) return;
@@ -348,13 +350,13 @@ export async function seedConsoleFixtures(db: Db, now: Date = new Date()): Promi
     providerRef: 'payref_fixture_console_1',
     amountMinor: 49900,
     currency: 'INR',
-    state: 'PartiallyRefunded',
+    state: 'Paid',
     paidAt: now,
     at: now,
   });
   await db
     .update(salesTable)
-    .set({ refundedMinor: 10000 })
+    .set({ refundedMinor: 10000, state: 'PartiallyRefunded' })
     .where(eq(salesTable.saleId, sale.saleId));
   await createDelivery(db, {
     projectId: p1,

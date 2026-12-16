@@ -43,7 +43,9 @@ const USERNAME = '@niche.notes';
  * its ids are returned, so booting twice does not triple the portfolio.
  */
 export async function seedU1(db: Db, now: Date = new Date()): Promise<SeedU1Result> {
-  if (process.env.NODE_ENV === 'production') {
+  const consoleTimingFixture =
+    process.env.CONSOLE_TIMING_FIXTURE === '1' && process.env.SEED_CONSOLE_FIXTURE === '1';
+  if (process.env.NODE_ENV === 'production' && !consoleTimingFixture) {
     throw new Error('The u1 seed refuses to run in production.');
   }
 

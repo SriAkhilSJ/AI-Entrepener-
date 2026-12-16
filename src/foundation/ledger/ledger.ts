@@ -174,6 +174,14 @@ export type ReserveOptions = LedgerOptions & {
   ceilingMinor?: number;
   /** An explicit authorization id, used to prove a mismatched tuple is refused. */
   authorizationId?: string;
+  /**
+   * Additive U8 confirmed-operation bridge: the over-cap authorization is bound
+   * to the confirmed logical operationRef while a provider call inside that
+   * operation reserves under its own derived operationRef (`<base>:...`). Only
+   * derived refs for that exact base and the same project may draw against the
+   * one authorization; cumulative cap checks still bound total overage.
+   */
+  authorizedOperationRef?: string;
   /** `reserveOverCap` semantics: with no valid authorization, OVER_CAP_NOT_AUTHORIZED. */
   requireAuthorization?: boolean;
 };
@@ -614,7 +622,9 @@ export async function reserve(
       await tx.execute(sql`ROLLBACK TO SAVEPOINT before_caps`);
 
       let auth: OverCapDbRow | undefined;
+      let authAlreadyConsumed = false;
       if (options.authorizationId !== undefined) {
+        const expectedAuthRef = options.authorizedOperationRef ?? operationRefClean;
         const authRows = await queryRows<OverCapDbRow>(
           handle,
           sql`SELECT * FROM over_cap_authorization
@@ -622,17 +632,26 @@ export async function reserve(
               FOR UPDATE`,
         );
         auth = authRows[0];
+        const expired =
+          auth !== undefined &&
+          auth.expires_at !== null &&
+          auth.expires_at !== undefined &&
+          asDate(auth.expires_at).getTime() <= at.getTime();
+        const derivedCall =
+          auth !== undefined &&
+          options.authorizedOperationRef !== undefined &&
+          options.authorizedOperationRef === auth.operation_ref &&
+          operationRefClean.startsWith(`${options.authorizedOperationRef}:`);
         if (
           !auth ||
-          auth.consumed_at !== null ||
-          (auth.expires_at !== null &&
-            auth.expires_at !== undefined &&
-            asDate(auth.expires_at).getTime() <= at.getTime()) ||
+          expired ||
           auth.project_id !== projectId ||
-          auth.operation_ref !== operationRefClean
+          auth.operation_ref !== expectedAuthRef ||
+          (auth.consumed_at !== null && !derivedCall)
         ) {
           throw new MoneyError('OVER_CAP_NOT_AUTHORIZED', { projectId });
         }
+        authAlreadyConsumed = auth.consumed_at !== null;
       } else {
         const authRows = await queryRows<OverCapDbRow>(
           handle,
@@ -679,34 +698,39 @@ export async function reserve(
         });
       }
 
-      const consumed = await queryRows<{ authorization_id: string }>(
-        handle,
-        sql`UPDATE over_cap_authorization
-            SET consumed_at = ${at}
-            WHERE authorization_id = ${auth.authorization_id}
-              AND consumed_at IS NULL
-            RETURNING authorization_id`,
-      );
-      if (consumed.length !== 1) {
+      const consumed = authAlreadyConsumed
+        ? []
+        : await queryRows<{ authorization_id: string }>(
+            handle,
+            sql`UPDATE over_cap_authorization
+                SET consumed_at = ${at}
+                WHERE authorization_id = ${auth.authorization_id}
+                  AND consumed_at IS NULL
+                RETURNING authorization_id`,
+          );
+      if (!authAlreadyConsumed && consumed.length !== 1) {
         throw new MoneyError('OVER_CAP_NOT_AUTHORIZED', { projectId });
       }
 
-      await appendAudit(handle, {
-        projectId,
-        actor: 'owner',
-        action: 'OVER_CAP_AUTHORIZED',
-        subjectKind: 'operation',
-        subjectId: operationRefClean,
-        details: {
-          authorizationId: auth.authorization_id,
+      if (!authAlreadyConsumed) {
+        await appendAudit(handle, {
           projectId,
-          operationRef: operationRefClean,
-          estimateMinor,
-          capKind: auth.cap_kind,
-          amountMinor: auth.amount_minor,
-        },
-        occurredAt: at,
-      });
+          actor: 'owner',
+          action: 'OVER_CAP_AUTHORIZED',
+          subjectKind: 'operation',
+          subjectId: auth.operation_ref,
+          details: {
+            authorizationId: auth.authorization_id,
+            projectId,
+            operationRef: auth.operation_ref,
+            reservationOperationRef: operationRefClean,
+            estimateMinor,
+            capKind: auth.cap_kind,
+            amountMinor: auth.amount_minor,
+          },
+          occurredAt: at,
+        });
+      }
     }
 
     const updatedRows = await queryRows<ReservationDbRow>(

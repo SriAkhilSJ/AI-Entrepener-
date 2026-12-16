@@ -18,6 +18,7 @@ import {
   p95,
   parseArgs,
   percentile,
+  resolveConsoleRoutes,
 } from '../../scripts/console-timing.mjs';
 
 function fixtureDist(manifest: unknown, files: Record<string, string>): string {
@@ -79,6 +80,15 @@ describe('console timing script helpers', () => {
     expect(percentile([1, 2, 3, 4, 5], 50)).toBe(3);
     expect(p95(samples)).toBe(19);
     expect(CONSOLE_ROUTES).toContain('/console');
+    expect(CONSOLE_ROUTES.join(' ')).not.toContain('demo');
+    const projectId = '11111111-1111-4111-8111-111111111111';
+    const resolved = resolveConsoleRoutes(projectId);
+    expect(resolved).toHaveLength(6);
+    expect(resolved).toContain(`/console/projects/${projectId}/brain`);
+    expect(resolved).toContain(`/console/projects/${projectId}/studio`);
+    expect(resolved).toContain(`/console/projects/${projectId}`);
+    expect(resolved.every((r: string) => !r.includes(':projectId'))).toBe(true);
+    expect(() => resolveConsoleRoutes('demo')).toThrow(/UUID/);
   });
 
   it('fails a route above threshold and passes under threshold; portfolio uses strict < 2000', () => {

@@ -3,8 +3,16 @@
  * U8 Console production timing gate: p95 navigation to console-shell-ready
  * (and portfolio-ready on /console) across 20 measured samples after 3 warm-ups.
  * Shell p95 must be <= 2000ms; portfolio p95 must be < 2000ms.
+ *
+ * Local default (no --base-url / CONSOLE_PERF_BASE_URL): starts the production
+ * build on port 3200 with an isolated test-results PGlite directory seeded at
+ * boot through the test-only CONSOLE_TIMING_FIXTURE/SEED_CONSOLE_FIXTURE path,
+ * signs in as the seeded owner, derives the seeded project UUIDs from
+ * /api/projects, and measures the six /console routes. An explicit base URL
+ * targets an existing deployment (for example the Render free service).
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,15 +20,25 @@ export const SHELL_P95_LIMIT_MS = 2000;
 export const PORTFOLIO_P95_LIMIT_MS = 2000;
 export const WARMUPS = 3;
 export const SAMPLES = 20;
+const TIMING_PORT = 3200;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const CONSOLE_ROUTES = [
   '/console',
   '/console/approvals',
   '/console/settings',
-  '/console/projects/demo/brain',
-  '/console/projects/demo/studio',
-  '/console/projects/demo',
+  '/console/projects/:projectId/brain',
+  '/console/projects/:projectId/studio',
+  '/console/projects/:projectId',
 ];
 export const EXAMPLE_ROUTES = CONSOLE_ROUTES;
+
+export function resolveConsoleRoutes(projectId) {
+  if (typeof projectId !== 'string' || !UUID_RE.test(projectId)) {
+    throw new TypeError('resolveConsoleRoutes needs a seeded project UUID.');
+  }
+  return CONSOLE_ROUTES.map((route) => route.replace(':projectId', projectId));
+}
 
 export function percentile(samples, p) {
   if (!Array.isArray(samples) || samples.length === 0) return 0;
@@ -67,44 +85,108 @@ export function parseArgs(argv) {
 const HELP = `Usage: node scripts/console-timing.mjs [--base-url http://127.0.0.1:3200] [--routes /console,...] [--help]
 Requires a built app (npm run build) and serves it with npm run start on port 3200
 unless CONSOLE_PERF_BASE_URL / --base-url points at an existing deployment.
-Seeds the console fixture in a temporary test-results directory first.`;
+Local default seeds an isolated test-results PGlite console fixture at boot
+(SEED_ON_BOOT=1, SEED_CONSOLE_FIXTURE=1, CONSOLE_TIMING_FIXTURE=1) and derives the
+seeded project UUIDs from the owner's /api/projects response. Routes may contain
+:projectId, replaced by the first seeded project UUID.`;
+
+function spawnNpm(args, env) {
+  if (process.platform === 'win32') {
+    return spawn('cmd.exe', ['/d', '/s', '/c', `npm ${args.join(' ')}`], {
+      stdio: 'ignore',
+      env,
+      windowsHide: true,
+    });
+  }
+  return spawn('npm', args, { stdio: 'ignore', env });
+}
+
+function stopChild(child) {
+  if (!child || child.exitCode !== null || child.killed) return;
+  if (process.platform === 'win32' && child.pid) {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+  } else {
+    child.kill('SIGTERM');
+  }
+}
+
+async function waitForHealth(baseUrl, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${baseUrl}/api/health`);
+      if (res.ok) return;
+      lastError = new Error(`health status ${res.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(
+    `Production timing server did not become healthy at ${baseUrl}: ${
+      lastError instanceof Error ? lastError.message : String(lastError)
+    }`,
+  );
+}
 
 async function runGate(args) {
   if (args.help) {
     console.log(HELP);
     return 0;
   }
-  const port = 3200;
+  const port = TIMING_PORT;
   const baseUrl = (args.baseUrl || `http://127.0.0.1:${port}`).replace(/\/$/, '');
   let server = null;
   if (!args.baseUrl) {
-    server = spawn('npm', ['run', 'start', '--', '-p', String(port)], {
-      stdio: 'ignore',
-      shell: true,
-      env: { ...process.env, NODE_ENV: 'production', DATABASE_DRIVER: 'pglite', SEED_ON_BOOT: '0' },
-    });
-    const deadline = Date.now() + 60_000;
-    while (Date.now() < deadline) {
-      try {
-        const res = await fetch(`${baseUrl}/api/health`);
-        if (res.ok) break;
-      } catch {
-        // wait for server
-      }
-      await new Promise((r) => setTimeout(r, 500));
-    }
+    const tag = `${process.pid}-${Date.now()}`;
+    const pgliteDir = `test-results/console-timing-pglite-${tag}`;
+    const nextDistDir = `.next`;
+    rmSync(resolve(pgliteDir), { recursive: true, force: true });
+    const fixtureEnv = {
+      ...process.env,
+      DATABASE_DRIVER: 'pglite',
+      NODE_ENV: 'production',
+      PGLITE_DATA_DIR: pgliteDir,
+      NEXT_DIST_DIR: nextDistDir,
+      SEED_ON_BOOT: '1',
+      SEED_CONSOLE_FIXTURE: '1',
+      CONSOLE_TIMING_FIXTURE: '1',
+      APP_ORIGIN: baseUrl,
+      SESSION_SECRET: 'console-timing-session-secret-0123456789abcdef',
+      TICK_SECRET: 'console-timing-tick-secret-0123456789abcdef',
+      DATA_KEY_V1: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      TOKEN_ENCRYPTION_KEY: 'console-timing-token-encryption-key-0123456789',
+      PRODUCT_STORE_DIR: `test-results/console-timing-product-store-${tag}`,
+    };
+    server = spawnNpm(['run', 'start', '--', '-p', String(port)], fixtureEnv);
   }
   try {
+    if (!args.baseUrl) await waitForHealth(baseUrl, 180_000);
     const { chromium } = await import('@playwright/test');
     const browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    await page.goto(`${baseUrl}/signin`);
+    await page.goto(`${baseUrl}/signin?next=%2Fconsole`);
     await page.getByLabel('Email').fill('owner@example.com');
     await page.getByLabel('Password').fill('correct-horse-battery');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForURL('**/queue**');
+    await page.waitForURL('**/console');
 
-    const routes = args.routes.length > 0 ? args.routes : CONSOLE_ROUTES;
+    const projectsBody = await page.evaluate(async () => {
+      const res = await fetch('/api/projects');
+      return res.ok ? res.json() : { projects: [] };
+    });
+    const projectId = Array.isArray(projectsBody?.projects)
+      ? projectsBody.projects.map((p) => p?.projectId).find((id) => typeof id === 'string' && UUID_RE.test(id))
+      : undefined;
+    if (!projectId) throw new Error('No seeded project UUID returned by /api/projects.');
+    const routes =
+      args.routes.length > 0
+        ? args.routes.map((r) => r.replace(':projectId', projectId))
+        : resolveConsoleRoutes(projectId);
     const results = {};
     let coldStartMs = null;
     for (const route of routes) {
@@ -134,7 +216,7 @@ async function runGate(args) {
     }
     return 0;
   } finally {
-    server?.kill();
+    stopChild(server);
   }
 }
 

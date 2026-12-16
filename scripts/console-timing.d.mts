@@ -4,6 +4,7 @@ export const WARMUPS: number;
 export const SAMPLES: number;
 export const CONSOLE_ROUTES: string[];
 export const EXAMPLE_ROUTES: string[];
+export function resolveConsoleRoutes(projectId: string): string[];
 export function percentile(samples: number[], p: number): number;
 export function p95(samples: number[]): number;
 export function evaluateTiming(

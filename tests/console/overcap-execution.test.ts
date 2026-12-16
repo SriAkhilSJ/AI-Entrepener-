@@ -14,6 +14,7 @@ import {
 import { authorizeOverCap, istDayKey, readCaps } from '../../src/foundation/ledger/ledger';
 import { createProviderHub } from '../../src/foundation/provider/hub';
 import type { ProviderClient } from '../../src/foundation/provider/types';
+import { runResearch } from '../../src/foundation/brain/researchDesk';
 import { closeTestDb, openTestDb, NOW } from '../setup';
 import { configureProvider, countRows, evaluateProvider } from '../fixtures/u2';
 import { freshConsoleDb, type ConsoleFixture } from './helpers';
@@ -305,5 +306,76 @@ describe('U2 over-cap execution integration', () => {
       }),
     ).rejects.toMatchObject({ code: 'CONFIRMATION_STALE' });
     expect(calls).toHaveLength(1);
+  });
+
+  it('binds a confirmed over-cap research authorization to its base operationRef so the first real research reservation dispatches once', async () => {
+    await fillCaps();
+    await configureProvider(db, fx.projectId, 'search', [
+      { provider: 'prov-search', model: 'model-search', estimateMinor: 100 },
+    ]);
+    await evaluateProvider(db, { capability: 'search', provider: 'prov-search', score: 0.9 });
+    const baseRef = 'over-research-1';
+    const auth = await authorizeOverCap(db, fx.projectId, baseRef, 100, { now: () => NOW });
+    expect(auth.expiresAt).toBe(new Date(NOW.getTime() + 15 * 60 * 1000).toISOString());
+    const confirmed = await confirmOperation(
+      db,
+      fx.ownerId,
+      fx.projectId,
+      {
+        operationRef: baseRef,
+        kind: 'research',
+        estimateMinor: 100,
+        note: 'one over cap research',
+        overCapAuthorizationId: auth.authorizationId,
+      },
+      { now: () => NOW },
+    );
+    expect(confirmed.snapshot.operationRef).toBe(baseRef);
+    expect(confirmed.snapshot.overCapAuthorizationId).toBe(auth.authorizationId);
+
+    const dispatched: string[] = [];
+    const stub: ProviderClient = {
+      provider: 'prov-search',
+      supportsHardLimit: true,
+      async call(req) {
+        dispatched.push(req.operationRef);
+        return {
+          output: { results: [] },
+          costActualMinor: 10,
+          provider: req.provider,
+          model: req.model,
+          usage: {},
+        };
+      },
+    };
+    const hub = createProviderHub({
+      db,
+      now: () => NOW,
+      clients: { 'prov-search': stub },
+      getProviderKey: async () => 'fake-provider-key',
+    });
+    await runResearch(
+      db,
+      fx.projectId,
+      hub,
+      { niche: 'Fixture overcap research' },
+      { now: () => NOW, confirmedOperation: confirmed.snapshot, costCeilingMinor: 100 },
+    );
+
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]?.startsWith(`${baseRef}:search:`)).toBe(true);
+    expect(await countRows(db, 'reservation')).toBe(1);
+    const [authRow] = await db
+      .select()
+      .from(overCapAuthorizations)
+      .where(eq(overCapAuthorizations.authorizationId, auth.authorizationId));
+    expect(authRow?.consumedAt).not.toBeNull();
+    const audits = (await db.select().from(auditEntries))
+      .filter((row) => row.action === 'OVER_CAP_AUTHORIZED');
+    expect(audits).toHaveLength(1);
+    expect(audits[0]?.subjectId).toBe(baseRef);
+    const caps = await readCaps(db, fx.projectId, { now: () => NOW });
+    expect(caps.portfolio.spentMinor).toBeGreaterThan(50000);
+    expect(caps.portfolio.limitMinor).toBe(50000);
   });
 });
