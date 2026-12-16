@@ -53,7 +53,7 @@ U9 Operations implemented from the approved plan, NFR requirements/design, infra
 
 ## Verification
 
-- `npx vitest run tests/ops tests/api/ready.test.ts tests/api/health-timeout.test.ts` — 18 files, 95 tests passed; with frozen `tests/api/health.test.ts` included, 19 files / 100 tests passed (includes existing `tests/ops/status.test.ts` 8 and `u2-status.test.ts` 2).
+- `npx vitest run tests/ops tests/api/ready.test.ts tests/api/health-timeout.test.ts` — 18 files, 97 tests passed; with frozen `tests/api/health.test.ts` included, 19 files / 100 tests passed (includes existing `tests/ops/status.test.ts` 8 and `u2-status.test.ts` 2).
 - `npx vitest run tests/api/health.test.ts` — 3 tests passed, file untouched.
 - `npm run typecheck` — passed.
 - `npm run lint` — 0 errors (existing project warnings only).

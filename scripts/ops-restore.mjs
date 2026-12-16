@@ -187,20 +187,25 @@ async function main() {
   };
   const restore = async (id, guard) => {
     const started = Date.now();
-    const found = store.get(id);
-    if (!found) throw Object.assign(new Error('missing snapshot'), { code: 'INTEGRITY_FAILED' });
-    assertManifestExact(found.manifest, found.artifactBytes);
-    let payload;
-    try {
-      payload = Buffer.from(decrypt(found.artifactBytes, keyMap(env))).toString('utf8');
-    } catch {
-      throw Object.assign(new Error('decrypt'), { code: 'DECRYPT_FAILED' });
-    }
-    const doc = JSON.parse(payload);
-    if (!doc || doc.format !== 'u9-logical-v1' || !Array.isArray(doc.tables)) throw Object.assign(new Error('schema'), { code: 'INTEGRITY_FAILED' });
-    const expectedTables = doc.tables.map((t) => ({ name: t.name, ...checksumRows(t.rows ?? []) })).sort((a, b) => a.name.localeCompare(b.name));
     let targetClient;
     try {
+      const found = store.get(id);
+      if (!found) throw Object.assign(new Error('missing snapshot'), { code: 'INTEGRITY_FAILED' });
+      assertManifestExact(found.manifest, found.artifactBytes);
+      let payload;
+      try {
+        payload = Buffer.from(decrypt(found.artifactBytes, keyMap(env))).toString('utf8');
+      } catch {
+        throw Object.assign(new Error('decrypt'), { code: 'DECRYPT_FAILED' });
+      }
+      let doc;
+      try {
+        doc = JSON.parse(payload);
+      } catch {
+        throw Object.assign(new Error('payload'), { code: 'INTEGRITY_FAILED' });
+      }
+      if (!doc || doc.format !== 'u9-logical-v1' || !Array.isArray(doc.tables)) throw Object.assign(new Error('schema'), { code: 'INTEGRITY_FAILED' });
+      const expectedTables = doc.tables.map((t) => ({ name: t.name, ...checksumRows(t.rows ?? []) })).sort((a, b) => a.name.localeCompare(b.name));
       targetClient = await createQuery(guard.targetKind === 'pglite' ? { ...env, PGLITE_DATA_DIR: guard.target, TARGET_PGLITE_DATA_DIR: guard.target, OPS_SKIP_MIGRATE: '1' } : { ...env, TARGET_DATABASE_URL: guard.target }, true);
       await importLogical(targetClient, payload, async () => {
         const entry = {

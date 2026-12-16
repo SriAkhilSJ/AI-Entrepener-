@@ -84,7 +84,7 @@ export async function runBackupJob(options = {}) {
     }
     return { ok: true, exitCode: 0, snapshotId, records };
   } catch (error) {
-    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'EXPORT_FAILED';
+    const code = closedBackupCode(error);
     log('ops.backup_failed', { errorCode: code, durationMs: Date.now() - started });
     if (options.openAlert) {
       try {
@@ -96,6 +96,13 @@ export async function runBackupJob(options = {}) {
     return { ok: false, exitCode: 1, errorCode: code, snapshotId };
   }
 }
+
+const CLOSED_BACKUP_CODES = new Set(['INVALID_INPUT', 'DB_UNAVAILABLE', 'EXPORT_FAILED', 'ENCRYPT_FAILED', 'OVERSIZE', 'STORAGE_QUOTA_EXCEEDED', 'STORAGE_FAILED', 'SNAPSHOT_EXISTS', 'AUDIT_FAILED', 'TIMEOUT']);
+const closedBackupCode = (error, fallback = 'EXPORT_FAILED') => {
+  const raw = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+  if (CLOSED_BACKUP_CODES.has(raw)) return raw;
+  return isTransientError(error) ? 'DB_UNAVAILABLE' : fallback;
+};
 
 async function main() {
   const env = process.env;
@@ -137,10 +144,7 @@ async function main() {
         }
         const usageAfterPrune = store.list().reduce((sum, e) => sum + e.bytes, 0);
         const plannedBytes = bytes.byteLength * kinds.length;
-        if (plannedBytes > MAX_SNAPSHOT_BYTES * Math.max(1, kinds.length) && plannedBytes > 480 * 1024 * 1024) {
-          throw Object.assign(new Error('quota'), { code: 'STORAGE_QUOTA_EXCEEDED' });
-        }
-        if (usageAfterPrune + bytes.byteLength > 480 * 1024 * 1024) {
+        if (usageAfterPrune + plannedBytes > 480 * 1024 * 1024) {
           throw Object.assign(new Error('quota'), { code: 'STORAGE_QUOTA_EXCEEDED' });
         }
         if (usageAfterPrune + plannedBytes >= 400 * 1024 * 1024) {
@@ -169,12 +173,12 @@ async function main() {
         completed = { outputLines, manifest: { snapshotId, createdAt, bytes: bytes.byteLength, checksum, keyVersion, kind: kinds[0] } };
         break;
       } catch (error) {
-        const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'EXPORT_FAILED';
-        if (attempt < 2 && code !== 'AUDIT_FAILED' && code !== 'OVERSIZE' && code !== 'STORAGE_QUOTA_EXCEEDED' && code !== 'SNAPSHOT_EXISTS' && isTransientError(error)) {
+        const code = closedBackupCode(error);
+        if (attempt < 2 && !['AUDIT_FAILED', 'OVERSIZE', 'STORAGE_QUOTA_EXCEEDED', 'SNAPSHOT_EXISTS'].includes(code) && isTransientError(error)) {
           attempt += 1;
           continue;
         }
-        throw error;
+        throw Object.assign(error instanceof Error ? error : new Error('backup failed'), { code });
       }
     }
     if (!completed) throw Object.assign(new Error('backup failed'), { code: 'EXPORT_FAILED' });
@@ -182,7 +186,7 @@ async function main() {
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${JSON.stringify(completed.manifest)}\n`);
     log('ops.backup_completed', { durationMs: Date.now() - started });
   } catch (error) {
-    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'EXPORT_FAILED';
+    const code = closedBackupCode(error);
     log('ops.backup_failed', { errorCode: code, durationMs: Date.now() - started });
     try {
       if (client) {
