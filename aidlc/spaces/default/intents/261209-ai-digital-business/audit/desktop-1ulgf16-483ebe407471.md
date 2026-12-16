@@ -81527,3 +81527,57 @@
 **Review Finding Dispositions**: {"version":1,"dispositions":[{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u9-operations/code-generation/code-generation-plan.md","id":"R-09","fingerprint":"sha256:f9e6b759bc05318720dae975400c8c0f59c65c9988469b5892b705d67e2fb244","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/code-generation/units/u9-operations/4ded2848e6ff7b5f/2.json","digest":"sha256:adb96e93141aa22af690fc52fa336952779fabef7971830a4de342763e9f9bd1"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u9-operations/code-generation/code-generation-plan.md","id":"R-10","fingerprint":"sha256:1a4667779506107ecd563dd2d69766acee5ff0d1cd1ebc80d41a4fcc0580b55f","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/code-generation/units/u9-operations/4ded2848e6ff7b5f/2.json","digest":"sha256:adb96e93141aa22af690fc52fa336952779fabef7971830a4de342763e9f9bd1"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u9-operations/code-generation/code-generation-plan.md","id":"R-11","fingerprint":"sha256:2c069c5e3e5fc0587cd1905a861992cd984aa2cdda628d9343d4412146e01168","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/code-generation/units/u9-operations/4ded2848e6ff7b5f/2.json","digest":"sha256:adb96e93141aa22af690fc52fa336952779fabef7971830a4de342763e9f9bd1"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u9-operations/nfr-design/security-design.md","id":"R-12","fingerprint":"sha256:4386df744acaac20438b121d4fd3c8c3e899e3f8acf3731ba1f80dfc26983d9a","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-design/units/u9-operations/4ded2848e6ff7b5f/2.json","digest":"sha256:53edbb8a4e160a385d89b6bafc8fb368d4a7f156099cb9d8c8be5fc940ec3ae2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u9-operations/nfr-design/security-design.md","id":"R-13","fingerprint":"sha256:a5928c10f15254632bc06f004a98174e6bf48bd5be54ce220409568a99af6ceb","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-design/units/u9-operations/4ded2848e6ff7b5f/2.json","digest":"sha256:53edbb8a4e160a385d89b6bafc8fb368d4a7f156099cb9d8c8be5fc940ec3ae2"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u9-operations/nfr-requirements/security-requirements.md","id":"R-09","fingerprint":"sha256:790f6dbb6478920e37e0edd23e6a438dbbed29cbb3df05c3e4e871112ff52c7c","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u9-operations/4ded2848e6ff7b5f/2.json","digest":"sha256:db2fe2214e6f753c1e66395f2a164359266cc90c2d52d795bb287b9820ec335e"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u9-operations/nfr-requirements/security-requirements.md","id":"R-10","fingerprint":"sha256:2b74c5df162b8c134440ccf6033be143af453c8f95d632cc433880fd8714794e","status":"Changed after review","decided_at_severity":"Major","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u9-operations/4ded2848e6ff7b5f/2.json","digest":"sha256:db2fe2214e6f753c1e66395f2a164359266cc90c2d52d795bb287b9820ec335e"}},{"artifact":"aidlc/spaces/default/intents/261209-ai-digital-business/construction/u9-operations/nfr-requirements/security-requirements.md","id":"R-11","fingerprint":"sha256:82abf395cefe3ffc9f8877beeef319d5da3a88a332f97c04a816250e6f67214c","status":"Changed after review","decided_at_severity":"Minor","reviewed_record":{"path":".aidlc-engine/reviews/nfr-requirements/units/u9-operations/4ded2848e6ff7b5f/2.json","digest":"sha256:db2fe2214e6f753c1e66395f2a164359266cc90c2d52d795bb287b9820ec335e"}}]}
 
 ---
+
+## Stage Awaiting Approval
+**Timestamp**: 2026-12-16T16:13:15Z
+**Event**: STAGE_AWAITING_APPROVAL
+**Stage**: functional-design
+**Next Stage**: nfr-requirements
+**Brief Digest**: none
+**Sensor State**: upstream-coverage@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/entities.md=failed(3) [detail: aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/sensors/functional-design/upstream-coverage-7b765f84.md]; upstream-coverage@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-voice/functional-design/entities.md=failed(2) [detail: aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/sensors/functional-design/upstream-coverage-a1610484.md]; upstream-coverage@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-face/functional-design/functional-spec.md=failed(2) [detail: aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/sensors/functional-design/upstream-coverage-a1d9967e.md]; upstream-coverage@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u8-console/functional-design/functional-spec.md=failed(1) [detail: aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/sensors/functional-design/upstream-coverage-5675db43.md]; traceability@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u5-face/functional-design/traceability.json=failed(7) [detail: aidlc/spaces/default/intents/261209-ai-digital-business/.aidlc-engine/sensors/functional-design/traceability-52dbb90a.md]; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/entities.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/rules.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/functional-spec.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/traceability.json=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u1-foundation/functional-design/frontend-components.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/entities.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/rules.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/functional-spec.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-runtime/functional-design/traceability.json=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-voice/functional-design/entities.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-voice/functional-design/rules.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-voice/functional-design/functional-spec.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-voice/functional-design/traceability.json=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u2-voice/functional-design/frontend-components.md=passed; required-sections@aidlc/spaces/default/intents/261209-ai-digital-business/construction/u3-brain/functional-design/entities.md=passed; +54 more
+**Open Decisions**: 0
+**Question Id**: e5af3ef0
+**Question Type**: gate
+**Question Chat**: ses_da46e606affe6a11VzqR7xxyRZ
+**Question Shows**: sha256:35123b9b8dbc3072e6d35cb1abd80091419c68e6b2b45dbe2ae1daaa5c84b686
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-16T16:19:10Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: state-transition
+**Authority**: none
+**Grant**: none
+**Actor**: main
+**Tool**: aidlc-state.ts
+**Details**: aidlc-state.ts approve
+
+---
+
+## Error Logged
+**Timestamp**: 2026-12-16T16:19:10Z
+**Event**: ERROR_LOGGED
+**Tool**: aidlc-state
+**Command**: aidlc-state engine state approve --help
+**Error**: Unknown stage: --help
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-16T16:21:27Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/aidlc-state.md
+**Context**: aidlc-state.md
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-16T16:21:27Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261209-ai-digital-business/aidlc-state.md
+**Context**: aidlc-state.md
+
+---
