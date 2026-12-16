@@ -11,6 +11,8 @@ Derived from `nfr-design/performance-design.md`, `security-design.md`, `logical-
 | Cold-start portfolio time | Stopped Render free service first request | reported separately, not part of warm p95 | free-tier cold start visibility |
 | Async visible-status lag | Playwright/Vitest async action tests with fake timers/stubbed jobs | > 5 s to in-progress or > 60 s to terminal status (NFR41.3) | frozen UI or missing polling/feedback |
 | BFF mutation latency p95 | console BFF timing/logs | > 2 s local excluding provider/job execution (NFR41.4) | guard/DB/command regression |
+| Visible busy/interaction feedback | Playwright interaction timing specs (navigation/action -> busy state render, local validation feedback, create modal open/focus) | time-to-visible-busy > 100 ms; validation/modal feedback > 200 ms (NFR41.4/NFR41.8) | sluggish or missing immediate feedback |
+| Create-modal response p95 | Vitest BFF spy / Playwright timing on `POST /api/console/projects` (server work excluding async provider/job) | > 2 s local p95 or values lost on error (NFR41.8) | creation flow regression or frozen dialog |
 | Console First Load JS gzip | `scripts/console-budget.mjs` after `npm run build` | > 180 KB gzip or non-zero exit (NFR41.5) | accidental chart/font/state dependency bloat |
 | External request count | Playwright request interception on every console screen | any non-same-origin request (fonts, charts, analytics, images) | privacy, NFR41.5/42.6, CSP safety |
 | Axe violations | Playwright axe scan per console screen | any violation (wcag2a/aa/21a/21aa) (NFR41.6) | accessibility regression |
@@ -23,13 +25,13 @@ Derived from `nfr-design/performance-design.md`, `security-design.md`, `logical-
 
 | Alert | Condition | Severity | Routes to |
 |---|---|---|---|
-| Console performance/cold-start regression | portfolio warm p95 > 2 s or any route shell p95 > 2 s warm, or release bundle over budget | High | CI/release blocker + Render logs/`npm run ops -- status`; owner review |
+| Console performance/cold-start regression | `npm run test:perf:console` (`scripts/console-timing.mjs`) reports portfolio warm p95 >= 2 s or any route shell p95 > 2 s warm, or `scripts/console-budget.mjs` reports console bundle over 180 KB gzip / non-zero; cold start reported separately for Render free service | High | `npm run ci`/release blocker (exits non-zero in `ci` chain after build/e2e) + Render logs/`npm run ops -- status`; owner review |
 | Accessibility gate failure | axe violation or target-size/keyboard/focus/reduced-motion test failure | High | Bolt 8 Playwright gate/CI block; owner/engineering review |
 | Security boundary failure | 401/403/400/404 precedence test failure, cross-origin console write accepted, secret/PII found in DOM/props/storage/log/screenshot, unsafe link scheme rendered as href | High (security) | CI/security stop; U1 audit page for refusal logs; owner review |
 | Unit read/write errors | spike in section failures or BFF mapped refusals (5xx/DB unavailable/owning-unit coded errors) | Medium/High | `npm run ops -- status` + U8 console banners; check owning unit/shared Postgres |
 | External request leaked | Playwright detects any third-party request, font/chart/analytics package chunk | High | CI block; remove dependency/asset before deploy |
-| Bundle budget exceeded | `scripts/console-budget.mjs` exit non-zero | Medium | CI block; reduce console JS, never raise budget silently |
-| Legacy regression | existing e2e (`screens`, `dashboard*`, `queue`, etc.) or legacy API tests fail | High | CI block; restore backward-compatible signin/middleware behavior |
+| Bundle budget exceeded | `node scripts/console-budget.mjs` (invoked by `npm run ci` after build) exit non-zero | Medium | CI block (`ci` script exits non-zero); reduce console JS, never raise budget silently |
+| Legacy regression | existing 9 `test:e2e` specs (screens, connection, disconnected, weekly, paused, buy, sales, dashboard, dashboard-empty) or legacy unit tests fail | High | CI block; restore backward-compatible signin/middleware behavior (`tests/e2e/first-paint.spec.ts` is not in the current `test:e2e` list and is left unchanged) |
 
 ## SLIs / SLOs
 
@@ -49,10 +51,11 @@ Derived from `nfr-design/performance-design.md`, `security-design.md`, `logical-
 - Browser console/network: no application PII/secrets logged; Playwright asserts no token/secret/PII in DOM, storage, console logs, screenshots; request interception asserts same-origin only.
 - No new tracing backend needed on free tier; render timing uses Performance Navigation Timing in measurement script; existing U1/U2/U5/U6/U7 unit logs/audit remain their owners' closed shapes; console logs do not alter their events.
 - Screenshots/traces from Playwright are failure artifacts under `test-results/` only (development/CI), not public; tests assert planted fake secrets/PII absent from DOM/screenshots.
-- C16 `/api/health` and `/api/ready` unchanged and generic; no console project data/status exposed there; U8 does not add project health data.
+- C16 `/api/health` exists (`src/app/api/health/route.ts`) and stays unchanged/generic; no console project data/status exposed there; U8 does not add project health data. `/api/ready` does not exist at U8 (it is U9 Operations' C16 responsibility, not yet built) and is not monitored, required, or smoke-checked by U8.
+- Timing measurement is an executable gate, not only a report: `scripts/console-timing.mjs` (`npm run test:perf:console`) seeds the 4-project fixture via a separate `NODE_ENV=test` PGlite seed invocation (`CONSOLE_TIMING_FIXTURE=1`, production seed refusal unchanged), then starts local production `npm run build && npm run start -- -p 3200`, drives Playwright Chromium (3 warm-ups + 20 samples to `[data-testid="console-shell-ready"]` per route, `[data-testid="portfolio-ready"]` for `/console`), and exits non-zero if any warm p95 > 2000 ms; wired into the `ci` script after `test:e2e` so the existing `ci.yml` workflow enforces it; `CONSOLE_PERF_BASE_URL` targets Render free service for the release run with cold start reported separately.
 
 ## Verification
 
-- Timing script runs the NFR41.1/41.2 protocol; Vitest/Playwright async tests cover NFR41.3/41.4/41.8; `scripts/console-budget.mjs` enforces NFR41.5; accessibility/responsive specs cover NFR41.6; section-error tests cover NFR41.7.
+- Timing script `npm run test:perf:console` runs the NFR41.1/41.2 protocol and exits non-zero above 2000 ms p95; Vitest/Playwright async tests cover NFR41.3/41.4/41.8 (visible busy <= 100 ms, validation/modal <= 200 ms, create response p95 <= 2 s local); `scripts/console-budget.mjs` enforces NFR41.5 within `npm run ci`; accessibility/responsive specs cover NFR41.6; `tests/e2e/console*.spec.ts` appended to `test:e2e` while legacy 9 specs stay green; section-error tests cover NFR41.7.
 - Security tests cover 401→403→400→404 order (including middleware integration), token clearing both carriers, secret/PII absence, link scheme allowlist, approval/cap/refund/pre-op/provider safeguards, sign-in next allowlist, no external requests.
 - Existing coverage floor lines/statements/functions 80%, branches 75% and `npm run ci` green; existing legacy e2e stays green.
