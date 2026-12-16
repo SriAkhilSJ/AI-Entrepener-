@@ -49,7 +49,6 @@
     { "path": "tests/learning/failurePivot.test.ts" },
     { "path": "tests/learning/nfr-verification.test.ts" },
     { "path": "tests/api/u7-learning.test.ts" },
-    { "path": "tests/api/u7-tick.test.ts" },
-    { "path": "aidlc/spaces/default/intents/261209-ai-digital-business/inception/contract-design/contract-summary.md" }
+    { "path": "tests/api/u7-tick.test.ts" }
   ]
 }
