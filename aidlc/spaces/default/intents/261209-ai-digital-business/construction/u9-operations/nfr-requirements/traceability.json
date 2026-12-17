@@ -1,0 +1,18 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u9-operations",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6", "NFR7", "NFR8", "NFR9", "NFR10", "NFR11"],
+  "coverage": [
+    { "id": "NFR1", "status": "N/A", "target": "U9 exposes no project-scoped read route and owns no business table; health/ready are generic with no project data and full-database backup/restore is an owner-only operational path (isolation enforced by U1-U7 and project boundary)" },
+    { "id": "NFR2", "status": "N/A", "target": "portfolio warm load <2s is verified in u8-console; U9 health endpoints are bounded by NFR44.1" },
+    { "id": "NFR3", "status": "OK", "target": "NFR44.1 health/readiness respond within bounded time and return status; async job UX remains u2-runtime/u8-console" },
+    { "id": "NFR4", "status": "N/A", "target": "spending caps and reservations are built in u2-runtime; U9 backup/restore does not alter cap semantics" },
+    { "id": "NFR5", "status": "N/A", "target": "accessibility is verified in u8-console; U9 has no user interface beyond owner ops scripts/workflows" },
+    { "id": "NFR6", "status": "OK", "target": "NFR44.5, NFR46.6 existing 80/80/80/75 coverage floor and single npm run ci gate unchanged; additive ops workflows bounded" },
+    { "id": "NFR7", "status": "OK", "target": "NFR45.1, NFR45.4, NFR45.5 no secret in logs/artifacts/alerts/bundle/health responses" },
+    { "id": "NFR8", "status": "OK", "target": "NFR49.1, NFR49.3 existing interfaces and injectable exporter/storage/health seams; no live provider calls in ops tests" },
+    { "id": "NFR9", "status": "OK", "target": "NFR44.2, NFR44.3, NFR45.1, NFR45.2, NFR46.1, NFR46.2, NFR46.3, NFR46.4, NFR46.8, NFR47.1, NFR48.1, NFR48.3 daily encrypted off-site backup, C15 method parity, retention 7+4 under 500MB cap, failure/missed alerts, monthly restore drill, owner-only restore" },
+    { "id": "NFR10", "status": "N/A", "target": "quality evaluation belongs to u2-runtime/u4-content; U9 backup preserves quality data without changing it" },
+    { "id": "NFR11", "status": "N/A", "target": "provider switching is built in u2-runtime/u8-console; U9 introduces no provider/model path" }
+  ]
+}

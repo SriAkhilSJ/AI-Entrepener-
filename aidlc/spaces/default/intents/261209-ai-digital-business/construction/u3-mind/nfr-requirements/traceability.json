@@ -1,0 +1,19 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u3-mind",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6", "NFR7"],
+  "coverage": [
+    { "id": "NFR1", "status": "OK", "target": "security-requirements.md#S31-S40" },
+    { "id": "NFR2", "status": "OK", "target": "performance-requirements.md#RL1-RL5" },
+    { "id": "NFR3", "status": "OK", "target": "performance-requirements.md#PF1-PF8" },
+    { "id": "NFR4", "status": "OK", "target": "performance-requirements.md#O1-O4" },
+    { "id": "NFR5", "status": "OK", "target": "performance-requirements.md#Y1-Y3" },
+    { "id": "NFR6", "status": "OK", "target": "performance-requirements.md#CO1-CO5" },
+    { "id": "NFR7", "status": "OK", "target": "performance-requirements.md#D1-D3" }
+  ],
+  "reverse": [
+    { "id": "S31-S40", "status": "N/A", "target": "this unit's own security requirements, derived from the model's blast radius rather than an inception NFR" },
+    { "id": "TM1-TM2", "status": "N/A", "target": "one analysis a week is a product rule, not an inception NFR" },
+    { "id": "CO2-CO5", "status": "N/A", "target": "the budget rules in project.md and u1's CO3/CO5, applied to the model" }
+  ]
+}

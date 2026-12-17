@@ -1,0 +1,33 @@
+{
+  "stage": "functional-design",
+  "unit": "u4-content",
+  "upstream_ids": [
+    "AC3.1.1", "AC3.1.2", "AC3.1.3", "AC3.1.4", "AC3.1.5", "AC3.1.6", "AC3.1.7",
+    "AC7.1.1", "AC7.1.2", "AC7.1.3", "AC7.1.4",
+    "AC8.1.1", "AC8.1.2", "AC8.1.3", "AC8.1.4"
+  ],
+  "coverage": [
+    { "id": "AC3.1.1", "status": "OK", "target": "BR4.6" },
+    { "id": "AC3.1.2", "status": "OK", "target": "BR4.7" },
+    { "id": "AC3.1.3", "status": "OK", "target": "BR4.8" },
+    { "id": "AC3.1.4", "status": "OK", "target": "BR4.9" },
+    { "id": "AC3.1.5", "status": "OK", "target": "BR4.10" },
+    { "id": "AC3.1.6", "status": "OK", "target": "BR4.8" },
+    { "id": "AC3.1.7", "status": "OK", "target": "BR4.11" },
+    { "id": "AC7.1.1", "status": "OK", "target": "BR4.1" },
+    { "id": "AC7.1.2", "status": "OK", "target": "BR4.3" },
+    { "id": "AC7.1.3", "status": "OK", "target": "BR4.2" },
+    { "id": "AC7.1.4", "status": "OK", "target": "BR4.4" },
+    { "id": "AC8.1.1", "status": "N/A", "target": "u5-instagram" },
+    { "id": "AC8.1.2", "status": "N/A", "target": "u5-instagram" },
+    { "id": "AC8.1.3", "status": "N/A", "target": "u5-instagram" },
+    { "id": "AC8.1.4", "status": "N/A", "target": "u5-instagram" }
+  ],
+  "reverse": [
+    { "id": "BR4.5", "status": "OK", "target": "FR5.5 affiliate disclosure on line 1" },
+    { "id": "BR4.12", "status": "OK", "target": "C9 approval and authorization binding rule" },
+    { "id": "BR4.13", "status": "OK", "target": "FR10.2 plan and niche change approval" },
+    { "id": "BR4.14", "status": "OK", "target": "FR10.2 tenancy and no public action by U4" },
+    { "id": "BR4.15", "status": "OK", "target": "FR10.6 consistent lock order for decision transactions" }
+  ]
+}

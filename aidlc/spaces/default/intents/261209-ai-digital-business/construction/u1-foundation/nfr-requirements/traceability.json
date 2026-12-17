@@ -1,0 +1,21 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u1-foundation",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6", "NFR7", "FR1.2", "FR1.4", "NFR8", "NFR9", "NFR10", "NFR11"],
+  "coverage": [
+    {"id": "NFR1", "status": "OK", "target": "NFR2.5"},
+    {"id": "NFR2", "status": "OK", "target": "NFR1.2"},
+    {"id": "NFR3", "status": "N/A", "target": "job status within 60s is built in u2-runtime"},
+    {"id": "NFR4", "status": "N/A", "target": "spending caps are built in u2-runtime"},
+    {"id": "NFR5", "status": "N/A", "target": "WCAG 2.1 AA is verified in u8-console"},
+    {"id": "NFR6", "status": "N/A", "target": "coverage floor and CI are enforced in u9-operations"},
+    {"id": "NFR7", "status": "OK", "target": "NFR2.4"},
+    {"id": "FR1.2", "status": "OK", "target": "NFR2.5"},
+    {"id": "FR1.4", "status": "OK", "target": "NFR4.1"},
+    {"id": "NFR8", "status": "OK", "target": "NFR6.1"},
+    {"id": "NFR9", "status": "OK", "target": "NFR4.3"},
+    {"id": "NFR10", "status": "N/A", "target": "quality measurement is built in u2-runtime"},
+    {"id": "NFR11", "status": "N/A", "target": "provider switching is built in u2-runtime"}
+  ],
+  "reverse": []
+}

@@ -1,0 +1,27 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-runtime",
+  "version": 1,
+  "writes": [
+    { "path": "src/foundation/ledger/" },
+    { "path": "src/foundation/provider/" },
+    { "path": "src/foundation/jobs/" },
+    { "path": "src/foundation/media/" },
+    { "path": "src/foundation/reconcile/" },
+    { "path": "src/foundation/db/u2-schema.ts" },
+    { "path": "src/db/schema.ts" },
+    { "path": "src/app/api/jobs/" },
+    { "path": "drizzle/0007_u2_runtime.sql" },
+    { "path": "drizzle/meta/_journal.json" },
+    { "path": "tests/ledger/" },
+    { "path": "tests/provider/" },
+    { "path": "tests/jobs/" },
+    { "path": "tests/media/" },
+    { "path": "tests/reconcile/" },
+    { "path": "tests/api/u2-jobs.test.ts" },
+    { "path": "tests/fixtures/u2.ts" },
+    { "path": "tests/ops/u2-status.test.ts" },
+    { "path": "scripts/ops.mjs" },
+    { "path": "README.md" }
+  ]
+}

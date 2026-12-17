@@ -1,0 +1,86 @@
+# Continuous integration.
+#
+# One job, one command: `npm run ci` is typecheck -> lint -> the no-live-provider
+# guard -> coverage (the 80% floor) -> production build -> console budget ->
+# browser suite -> production console timing gate. The workflow adds only what
+# the command cannot do for itself: install, a browser, the refusal to carry a
+# live provider flag or credential into a build, and evidence upload.
+#
+# No payment/Instagram/model secret is supplied here, on purpose. The guard
+# tests refuse live clients without their explicit live flag, and the step below
+# refuses the variables before the build even if a repository secret were added
+# by mistake. CI never deploys; Render deploys main only after required checks
+# pass.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      NODE_ENV: test
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the browser the e2e suite drives
+        run: npx playwright install --with-deps chromium
+
+      - name: Refuse live provider flags and credentials
+        run: |
+          for name in RAZORPAY_LIVE INSTAGRAM_LIVE MODEL_LIVE; do
+            if [ "$(printenv "$name" || true)" = "1" ]; then
+              echo "$name is set. No test or CI run may reach a live provider."
+              exit 1
+            fi
+          done
+          for name in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET INSTAGRAM_ACCESS_TOKEN META_ACCESS_TOKEN MODEL_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY; do
+            if [ -n "$(printenv "$name" || true)" ]; then
+              echo "$name is set. CI holds no live provider credential."
+              exit 1
+            fi
+          done
+          echo "No live provider flag and no provider credential: tests drive stubs."
+
+      - name: The shop's own guard, named on its own
+        run: npm run test:shop:no-live
+
+      - name: The whole build
+        run: npm run ci
+
+      - name: Upload CI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-evidence-${{ github.sha }}
+          path: |
+            coverage/coverage-summary.json
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

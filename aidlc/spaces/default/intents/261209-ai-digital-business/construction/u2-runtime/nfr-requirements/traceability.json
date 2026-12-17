@@ -1,0 +1,19 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u2-runtime",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6", "NFR7", "NFR8", "NFR9", "NFR10", "NFR11"],
+  "coverage": [
+    {"id": "NFR1", "status": "OK", "target": "NFR1.1"},
+    {"id": "NFR2", "status": "N/A", "target": "portfolio load time is verified in u8-console"},
+    {"id": "NFR3", "status": "OK", "target": "NFR3.1"},
+    {"id": "NFR4", "status": "OK", "target": "NFR4.1"},
+    {"id": "NFR5", "status": "N/A", "target": "accessibility is verified in u8-console"},
+    {"id": "NFR6", "status": "N/A", "target": "coverage and CI are enforced in u9-operations"},
+    {"id": "NFR7", "status": "OK", "target": "NFR7.1"},
+    {"id": "NFR8", "status": "OK", "target": "NFR8.1"},
+    {"id": "NFR9", "status": "N/A", "target": "backup and restore are built in u9-operations under C15"},
+    {"id": "NFR10", "status": "OK", "target": "NFR10.1"},
+    {"id": "NFR11", "status": "OK", "target": "NFR11.1"}
+  ],
+  "reverse": []
+}

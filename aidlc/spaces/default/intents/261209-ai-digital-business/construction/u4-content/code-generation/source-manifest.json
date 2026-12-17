@@ -1,0 +1,27 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-content",
+  "version": 1,
+  "writes": [
+    { "path": "package.json" },
+    { "path": "package-lock.json" },
+    { "path": "src/shared/contracts/v1.ts" },
+    { "path": "src/shared/logger.ts" },
+    { "path": "drizzle/0009_u4_content.sql" },
+    { "path": "src/foundation/db/u4-schema.ts" },
+    { "path": "src/foundation/project/repo.ts" },
+    { "path": "src/db/schema.ts" },
+    { "path": "src/foundation/db/schema.ts" },
+    { "path": "src/foundation/content/" },
+    { "path": "src/foundation/jobs/runner.ts" },
+    { "path": "src/app/api/content/" },
+    { "path": "src/app/api/review/" },
+    { "path": "src/app/api/tick/route.ts" },
+    { "path": "src/app/api/projects/[id]/lifecycle/route.ts" },
+    { "path": "tests/setup.ts" },
+    { "path": "tests/content/" },
+    { "path": "tests/api/u4-content.test.ts" },
+    { "path": "tests/api/u4-tick-worker.test.ts" },
+    { "path": "README.md" }
+  ]
+}

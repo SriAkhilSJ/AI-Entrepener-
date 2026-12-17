@@ -1,0 +1,19 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u5-face",
+  "upstream_ids": ["NFR1.1", "NFR2.1", "NFR3.1", "NFR3.2", "NFR3.3", "NFR4.1", "NFR5.1", "NFR6.1", "NFR7.1"],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR2.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR3.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR3.2", "status": "OK", "target": "monitoring-design.md" },
+    { "id": "NFR3.3", "status": "OK", "target": "monitoring-design.md" },
+    { "id": "NFR4.1", "status": "OK", "target": "monitoring-design.md" },
+    { "id": "NFR5.1", "status": "OK", "target": "cicd-pipeline.md" },
+    { "id": "NFR6.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR7.1", "status": "OK", "target": "infrastructure-specification.md" }
+  ],
+  "reverse": [
+    { "id": "bundle-guard", "status": "N/A", "target": "keeps the 3 s budget honest; no inception NFR names a bundle check" }
+  ]
+}

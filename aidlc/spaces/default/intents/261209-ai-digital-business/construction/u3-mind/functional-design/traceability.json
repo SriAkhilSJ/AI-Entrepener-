@@ -1,0 +1,39 @@
+{
+  "stage": "functional-design",
+  "unit": "u3-mind",
+  "upstream_ids": [
+    "AC4.1.1", "AC4.1.2", "AC4.2.1", "AC4.3.1", "AC4.3.2",
+    "AC5.1.1", "AC5.2.1", "AC5.3.1",
+    "AC8.1.1", "AC8.2.1",
+    "AC12.1.1", "AC12.2.1", "AC12.2.2",
+    "AC14.1.1", "AC14.1.2", "AC14.2.1", "AC14.3.1", "AC14.4.1", "AC14.4.2"
+  ],
+  "coverage": [
+    { "id": "AC4.1.1", "status": "OK", "target": "BR1.3" },
+    { "id": "AC4.1.2", "status": "OK", "target": "BR1.3" },
+    { "id": "AC4.2.1", "status": "OK", "target": "BR1.1" },
+    { "id": "AC4.3.1", "status": "OK", "target": "BR1.2" },
+    { "id": "AC4.3.2", "status": "OK", "target": "BR1.1" },
+    { "id": "AC5.1.1", "status": "OK", "target": "BR2.1" },
+    { "id": "AC5.2.1", "status": "OK", "target": "BR2.2" },
+    { "id": "AC5.3.1", "status": "OK", "target": "BR2.3" },
+    { "id": "AC8.1.1", "status": "OK", "target": "BR2.4" },
+    { "id": "AC8.2.1", "status": "OK", "target": "BR2.4" },
+    { "id": "AC12.1.1", "status": "OK", "target": "BR3.1" },
+    { "id": "AC12.2.1", "status": "OK", "target": "BR3.2" },
+    { "id": "AC12.2.2", "status": "OK", "target": "BR3.2" },
+    { "id": "AC14.1.1", "status": "OK", "target": "BR4.1" },
+    { "id": "AC14.1.2", "status": "OK", "target": "BR4.1" },
+    { "id": "AC14.2.1", "status": "OK", "target": "BR4.2" },
+    { "id": "AC14.3.1", "status": "OK", "target": "BR4.2" },
+    { "id": "AC14.4.1", "status": "OK", "target": "BR4.1" },
+    { "id": "AC14.4.2", "status": "OK", "target": "BR4.3" }
+  ],
+  "reverse": [
+    { "id": "BR5.1", "status": "N/A", "target": "the stop-loss from the intent's honest-guarantee clause and FR13; no acceptance criterion names four weeks" },
+    { "id": "BR5.2", "status": "N/A", "target": "carries FR13.2's pause behaviour into this unit" },
+    { "id": "BR6.1", "status": "N/A", "target": "carries NFR CO3 and CO5 into the run" },
+    { "id": "BR6.2", "status": "N/A", "target": "carries NFR CO2 into every model call" },
+    { "id": "BR7.1", "status": "N/A", "target": "carries NFR4's plain-language rule into drafts and analyses" }
+  ]
+}

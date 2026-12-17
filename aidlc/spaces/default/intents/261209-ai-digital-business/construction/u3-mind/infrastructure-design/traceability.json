@@ -1,0 +1,19 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u3-mind",
+  "upstream_ids": ["NFR1.1", "NFR2.1", "NFR3.1", "NFR3.2", "NFR3.3", "NFR4.1", "NFR5.1", "NFR6.1", "NFR7.1"],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR2.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR3.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR3.2", "status": "OK", "target": "monitoring-design.md" },
+    { "id": "NFR3.3", "status": "OK", "target": "monitoring-design.md" },
+    { "id": "NFR4.1", "status": "OK", "target": "monitoring-design.md" },
+    { "id": "NFR5.1", "status": "OK", "target": "cicd-pipeline.md" },
+    { "id": "NFR6.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR7.1", "status": "OK", "target": "performance-design reference kept in nfr-design" }
+  ],
+  "reverse": [
+    { "id": "publisher-allowlist", "status": "N/A", "target": "configuration the source rule needs; no inception NFR names it" }
+  ]
+}

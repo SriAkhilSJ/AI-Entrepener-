@@ -1,0 +1,19 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u6-commerce",
+  "upstream_ids": ["NFR1", "NFR2", "NFR3", "NFR4", "NFR5", "NFR6", "NFR7", "NFR8", "NFR9", "NFR10", "NFR11"],
+  "coverage": [
+    { "id": "NFR1", "status": "OK", "target": "NFR31.5" },
+    { "id": "NFR2", "status": "N/A", "target": "portfolio load time is verified in u8-console" },
+    { "id": "NFR3", "status": "OK", "target": "NFR29.2, NFR29.3" },
+    { "id": "NFR4", "status": "N/A", "target": "spending caps are built in u2-runtime" },
+    { "id": "NFR5", "status": "N/A", "target": "accessibility is verified in u8-console" },
+    { "id": "NFR6", "status": "N/A", "target": "coverage and CI are enforced in u9-operations" },
+    { "id": "NFR7", "status": "OK", "target": "NFR31.7" },
+    { "id": "NFR8", "status": "OK", "target": "NFR34.1" },
+    { "id": "NFR9", "status": "OK", "target": "NFR32.8 live-data retention enforcement in U6; backup/restore retention owned by u9-operations consuming the same U6 RetentionPolicy" },
+    { "id": "NFR10", "status": "N/A", "target": "quality evaluation belongs to u4-content" },
+    { "id": "NFR11", "status": "OK", "target": "NFR34.1" }
+  ],
+  "reverse": []
+}

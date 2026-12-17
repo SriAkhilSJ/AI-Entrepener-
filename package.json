@@ -1,0 +1,54 @@
+{
+  "name": "ai-founder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/db tests/chronicle tests/facts tests/queue tests/rules tests/clock tests/auth tests/api tests/voice tests/mind tests/security tests/shop tests/face",
+    "test:face": "vitest run tests/face",
+    "test:shop": "vitest run tests/shop",
+    "test:shop:no-live": "vitest run tests/shop/provider.test.ts",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test tests/e2e/screens.spec.ts tests/e2e/connection.spec.ts tests/e2e/disconnected.spec.ts tests/e2e/weekly.spec.ts tests/e2e/paused.spec.ts tests/e2e/buy.spec.ts tests/e2e/sales.spec.ts tests/e2e/dashboard.spec.ts tests/e2e/dashboard-empty.spec.ts tests/e2e/console-portfolio.spec.ts tests/e2e/console-approvals.spec.ts tests/e2e/console-project.spec.ts tests/e2e/console-settings.spec.ts tests/e2e/console-accessibility.spec.ts",
+    "test:perf:console": "node scripts/console-timing.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "ops": "node scripts/ops.mjs",
+    "ci": "npm run typecheck && npm run lint && npm run test:shop:no-live && npm run test:coverage && npm run build && node scripts/console-budget.mjs && npm run test:e2e && npm run test:perf:console"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.13",
+    "@noble/hashes": "^1.8.0",
+    "@node-rs/argon2": "^2.2.2",
+    "drizzle-orm": "^0.44.7",
+    "h264-mp4-encoder": "^1.0.12",
+    "next": "^15.5.7",
+    "pg": "^8.16.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^22.20.0",
+    "@types/pg": "^8.15.5",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitest/coverage-v8": "^3.2.4",
+    "axe-core": "^4.11.0",
+    "drizzle-kit": "^0.31.6",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "^15.5.7",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

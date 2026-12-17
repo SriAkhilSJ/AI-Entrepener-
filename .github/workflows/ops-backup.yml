@@ -1,0 +1,73 @@
+name: ops-backup
+
+on:
+  schedule:
+    - cron: '30 20 * * *'
+    - cron: '30 22 * * *'
+
+concurrency:
+  group: ops-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.event_name == 'schedule' && github.event.schedule == '30 20 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Run encrypted backup
+        id: backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          BACKUP_ENCRYPTION_KEY_VERSION: ${{ secrets.BACKUP_ENCRYPTION_KEY_VERSION }}
+          OPS_ENVIRONMENT: ${{ vars.OPS_ENVIRONMENT || 'production' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPS_ARTIFACT_DIR: ${{ runner.temp }}/ops-artifacts
+        run: node scripts/ops-backup.mjs
+      - name: Upload encrypted daily artifact
+        if: steps.backup.outputs.daily_artifact_name != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.backup.outputs.daily_artifact_name }}
+          path: ${{ steps.backup.outputs.daily_artifact_path }}
+          retention-days: 7
+      - name: Upload encrypted weekly artifact (IST Sunday)
+        if: steps.backup.outputs.weekly_artifact_name != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.backup.outputs.weekly_artifact_name }}
+          path: ${{ steps.backup.outputs.weekly_artifact_path }}
+          retention-days: 30
+
+  ops-backup-watch:
+    if: github.event_name == 'schedule' && github.event.schedule == '30 22 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Watch today's IST backup artifact
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OPS_ENVIRONMENT: ${{ vars.OPS_ENVIRONMENT || 'production' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ops-backup-watch.mjs

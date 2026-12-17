@@ -1,0 +1,386 @@
+{
+  "stage": "code-generation",
+  "unit": "u6-commerce",
+  "upstream_ids": [
+    "AC9.1.1",
+    "AC9.1.2",
+    "AC10.1.1",
+    "AC10.1.2",
+    "AC10.1.3",
+    "AC10.1.4",
+    "AC10.1.5",
+    "AC10.1.6",
+    "AC10.1.7",
+    "AC14.1.1",
+    "AC14.1.2",
+    "AC14.1.3",
+    "AC14.1.4",
+    "AC14.1.5",
+    "NFR29.1",
+    "NFR29.2",
+    "NFR29.3",
+    "NFR32.9",
+    "NFR29.4",
+    "NFR29.5",
+    "NFR32.4",
+    "NFR29.6",
+    "NFR29.7",
+    "NFR29.8",
+    "NFR31.1",
+    "NFR31.2",
+    "NFR31.3",
+    "NFR31.4",
+    "NFR31.5",
+    "NFR31.6",
+    "NFR32.8",
+    "NFR31.7",
+    "NFR31.8",
+    "NFR30.1",
+    "NFR30.2",
+    "NFR30.3",
+    "NFR30.4",
+    "NFR30.5",
+    "NFR30.6",
+    "NFR30.7",
+    "NFR30.8",
+    "NFR32.1",
+    "NFR32.2",
+    "NFR32.3",
+    "NFR32.5",
+    "NFR32.6",
+    "NFR32.7",
+    "NFR33.4",
+    "NFR33.5",
+    "BR6.1",
+    "BR6.2",
+    "BR6.3",
+    "BR6.5",
+    "BR6.4",
+    "BR6.6",
+    "BR6.7",
+    "BR6.8",
+    "BR6.9",
+    "BR6.10",
+    "BR6.11",
+    "BR6.12",
+    "BR6.13",
+    "AC18.1.3"
+  ],
+  "coverage": [
+    {
+      "id": "AC9.1.1",
+      "status": "OK",
+      "target": "src/foundation/commerce/listing.ts"
+    },
+    {
+      "id": "AC9.1.2",
+      "status": "OK",
+      "target": "src/foundation/commerce/outbox.ts"
+    },
+    {
+      "id": "AC10.1.1",
+      "status": "OK",
+      "target": "src/foundation/commerce/listing.ts"
+    },
+    {
+      "id": "AC10.1.2",
+      "status": "OK",
+      "target": "src/foundation/commerce/checkout.ts"
+    },
+    {
+      "id": "AC10.1.3",
+      "status": "OK",
+      "target": "src/foundation/commerce/delivery.ts"
+    },
+    {
+      "id": "AC10.1.4",
+      "status": "OK",
+      "target": "src/foundation/commerce/refund.ts"
+    },
+    {
+      "id": "AC10.1.5",
+      "status": "OK",
+      "target": "src/foundation/commerce/affiliate.ts"
+    },
+    {
+      "id": "AC10.1.6",
+      "status": "OK",
+      "target": "src/foundation/commerce/contentDeal.ts"
+    },
+    {
+      "id": "AC10.1.7",
+      "status": "OK",
+      "target": "src/foundation/commerce/privacy.ts"
+    },
+    {
+      "id": "AC14.1.1",
+      "status": "OK",
+      "target": "src/foundation/commerce/privacy.ts"
+    },
+    {
+      "id": "AC14.1.2",
+      "status": "OK",
+      "target": "src/foundation/commerce/privacy.ts"
+    },
+    {
+      "id": "AC14.1.3",
+      "status": "OK",
+      "target": "src/foundation/commerce/retention.ts"
+    },
+    {
+      "id": "AC14.1.4",
+      "status": "OK",
+      "target": "src/foundation/commerce/privacy.ts"
+    },
+    {
+      "id": "AC14.1.5",
+      "status": "OK",
+      "target": "src/foundation/commerce/retention.ts"
+    },
+    {
+      "id": "NFR29.1",
+      "status": "OK",
+      "target": "tests/commerce/nfr-verification.test.ts"
+    },
+    {
+      "id": "NFR29.2",
+      "status": "OK",
+      "target": "tests/commerce/nfr-verification.test.ts"
+    },
+    {
+      "id": "NFR29.3",
+      "status": "OK",
+      "target": "tests/commerce/nfr-verification.test.ts"
+    },
+    {
+      "id": "NFR32.9",
+      "status": "OK",
+      "target": "src/foundation/commerce/outbox.ts"
+    },
+    {
+      "id": "NFR29.4",
+      "status": "OK",
+      "target": "tests/commerce/nfr-verification.test.ts"
+    },
+    {
+      "id": "NFR29.5",
+      "status": "OK",
+      "target": "tests/commerce/nfr-verification.test.ts"
+    },
+    {
+      "id": "NFR32.4",
+      "status": "OK",
+      "target": "src/foundation/commerce/delivery.ts"
+    },
+    {
+      "id": "NFR29.6",
+      "status": "OK",
+      "target": "tests/commerce/commissionImport.test.ts"
+    },
+    {
+      "id": "NFR29.7",
+      "status": "OK",
+      "target": "tests/commerce/refund.test.ts"
+    },
+    {
+      "id": "NFR29.8",
+      "status": "OK",
+      "target": "tests/commerce/outbox.test.ts"
+    },
+    {
+      "id": "NFR31.1",
+      "status": "OK",
+      "target": "src/foundation/commerce/listing.ts"
+    },
+    {
+      "id": "NFR31.2",
+      "status": "OK",
+      "target": "src/foundation/commerce/checkout.ts"
+    },
+    {
+      "id": "NFR31.3",
+      "status": "OK",
+      "target": "src/foundation/commerce/webhook.ts"
+    },
+    {
+      "id": "NFR31.4",
+      "status": "OK",
+      "target": "src/foundation/commerce/delivery.ts"
+    },
+    {
+      "id": "NFR31.5",
+      "status": "OK",
+      "target": "src/foundation/commerce/repo.ts"
+    },
+    {
+      "id": "NFR31.6",
+      "status": "OK",
+      "target": "src/foundation/commerce/privacy.ts"
+    },
+    {
+      "id": "NFR32.8",
+      "status": "OK",
+      "target": "src/foundation/commerce/retention.ts"
+    },
+    {
+      "id": "NFR31.7",
+      "status": "OK",
+      "target": "tests/commerce/nfr-verification.test.ts"
+    },
+    {
+      "id": "NFR31.8",
+      "status": "OK",
+      "target": "src/foundation/commerce/listing.ts"
+    },
+    {
+      "id": "NFR30.1",
+      "status": "OK",
+      "target": "tests/commerce/repo.test.ts"
+    },
+    {
+      "id": "NFR30.2",
+      "status": "OK",
+      "target": "src/foundation/db/u6-schema.ts"
+    },
+    {
+      "id": "NFR30.3",
+      "status": "OK",
+      "target": "src/foundation/db/u6-schema.ts"
+    },
+    {
+      "id": "NFR30.4",
+      "status": "OK",
+      "target": "src/foundation/commerce/webhook.ts"
+    },
+    {
+      "id": "NFR30.5",
+      "status": "OK",
+      "target": "src/foundation/commerce/commissionImport.ts"
+    },
+    {
+      "id": "NFR30.6",
+      "status": "OK",
+      "target": "src/foundation/commerce/privacy.ts"
+    },
+    {
+      "id": "NFR30.7",
+      "status": "OK",
+      "target": "tests/commerce/delivery.test.ts"
+    },
+    {
+      "id": "NFR30.8",
+      "status": "OK",
+      "target": "src/foundation/commerce/tick.ts"
+    },
+    {
+      "id": "NFR32.1",
+      "status": "OK",
+      "target": "src/foundation/commerce/checkout.ts"
+    },
+    {
+      "id": "NFR32.2",
+      "status": "OK",
+      "target": "src/foundation/commerce/webhook.ts"
+    },
+    {
+      "id": "NFR32.3",
+      "status": "OK",
+      "target": "src/foundation/commerce/refund.ts"
+    },
+    {
+      "id": "NFR32.5",
+      "status": "OK",
+      "target": "src/foundation/commerce/affiliate.ts"
+    },
+    {
+      "id": "NFR32.6",
+      "status": "OK",
+      "target": "src/foundation/commerce/contentDeal.ts"
+    },
+    {
+      "id": "NFR32.7",
+      "status": "OK",
+      "target": "src/foundation/commerce/errors.ts"
+    },
+    {
+      "id": "NFR33.4",
+      "status": "OK",
+      "target": "src/foundation/commerce/errors.ts"
+    },
+    {
+      "id": "NFR33.5",
+      "status": "OK",
+      "target": "src/foundation/commerce/outbox.ts"
+    },
+    {
+      "id": "BR6.1",
+      "status": "OK",
+      "target": "src/foundation/commerce/listing.ts"
+    },
+    {
+      "id": "BR6.2",
+      "status": "OK",
+      "target": "src/foundation/commerce/checkout.ts"
+    },
+    {
+      "id": "BR6.3",
+      "status": "OK",
+      "target": "src/foundation/commerce/webhook.ts"
+    },
+    {
+      "id": "BR6.5",
+      "status": "OK",
+      "target": "src/foundation/commerce/refund.ts"
+    },
+    {
+      "id": "BR6.4",
+      "status": "OK",
+      "target": "src/foundation/commerce/delivery.ts"
+    },
+    {
+      "id": "BR6.6",
+      "status": "OK",
+      "target": "src/foundation/commerce/affiliate.ts"
+    },
+    {
+      "id": "BR6.7",
+      "status": "OK",
+      "target": "src/foundation/commerce/commissionImport.ts"
+    },
+    {
+      "id": "BR6.8",
+      "status": "OK",
+      "target": "src/foundation/commerce/contentDeal.ts"
+    },
+    {
+      "id": "BR6.9",
+      "status": "OK",
+      "target": "src/foundation/commerce/privacy.ts"
+    },
+    {
+      "id": "BR6.10",
+      "status": "OK",
+      "target": "src/foundation/commerce/privacy.ts"
+    },
+    {
+      "id": "BR6.11",
+      "status": "OK",
+      "target": "tests/commerce/nfr-verification.test.ts"
+    },
+    {
+      "id": "BR6.12",
+      "status": "OK",
+      "target": "src/foundation/commerce/listing.ts"
+    },
+    {
+      "id": "BR6.13",
+      "status": "OK",
+      "target": "src/foundation/commerce/repo.ts"
+    },
+    {
+      "id": "AC18.1.3",
+      "status": "OK",
+      "target": "tests/commerce/webhook.test.ts"
+    }
+  ]
+}

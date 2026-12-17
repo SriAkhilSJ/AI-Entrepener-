@@ -1,0 +1,30 @@
+{
+  "stage": "units-generation",
+  "notes": "One target per story is a schema limit, not a statement of sole ownership. A story's complete owner set is its row in unit-of-work-story-map.md; e.g. US4.1 is built by U3 (Brain) and U8 (the Business Brain screen).",
+  "upstream_ids": [
+    "US1.1", "US2.1", "US3.1", "US4.1", "US5.1", "US6.1", "US7.1", "US8.1", "US9.1", "US10.1",
+    "US11.1", "US12.1", "US13.1", "US14.1", "US15.1", "US16.1", "US17.1", "US18.1", "US19.1"
+  ],
+  "coverage": [
+    {"id": "US1.1", "status": "OK", "target": "U1"},
+    {"id": "US2.1", "status": "OK", "target": "U8"},
+    {"id": "US3.1", "status": "OK", "target": "U4"},
+    {"id": "US4.1", "status": "OK", "target": "U3"},
+    {"id": "US5.1", "status": "OK", "target": "U2"},
+    {"id": "US6.1", "status": "OK", "target": "U3"},
+    {"id": "US7.1", "status": "OK", "target": "U4"},
+    {"id": "US8.1", "status": "OK", "target": "U5"},
+    {"id": "US9.1", "status": "OK", "target": "U5"},
+    {"id": "US10.1", "status": "OK", "target": "U6"},
+    {"id": "US11.1", "status": "OK", "target": "U2"},
+    {"id": "US12.1", "status": "OK", "target": "U7"},
+    {"id": "US13.1", "status": "OK", "target": "U7"},
+    {"id": "US14.1", "status": "OK", "target": "U6"},
+    {"id": "US15.1", "status": "OK", "target": "U2"},
+    {"id": "US16.1", "status": "OK", "target": "U9"},
+    {"id": "US17.1", "status": "OK", "target": "U1"},
+    {"id": "US18.1", "status": "OK", "target": "U1"},
+    {"id": "US19.1", "status": "OK", "target": "U8"}
+  ],
+  "reverse": []
+}

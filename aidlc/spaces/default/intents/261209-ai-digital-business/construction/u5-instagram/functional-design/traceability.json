@@ -1,0 +1,22 @@
+{
+  "stage": "functional-design",
+  "unit": "u5-instagram",
+  "upstream_ids": ["AC8.1.1", "AC8.1.2", "AC8.1.3", "AC8.1.4", "AC9.1.1", "AC9.1.2"],
+  "coverage": [
+    { "id": "AC8.1.1", "status": "OK", "target": "BR5.4" },
+    { "id": "AC8.1.2", "status": "OK", "target": "BR5.3" },
+    { "id": "AC8.1.3", "status": "OK", "target": "BR5.5" },
+    { "id": "AC8.1.4", "status": "OK", "target": "BR5.6" },
+    { "id": "AC9.1.1", "status": "OK", "target": "BR5.10, BR5.11" },
+    { "id": "AC9.1.2", "status": "OK", "target": "BR5.11, BR5.12" }
+  ],
+  "reverse": [
+    { "id": "BR5.1", "status": "N/A", "target": "FR6.1 account connection and encrypted token; no acceptance criterion assigned to U5 beyond AC8.1.3 reconnect" },
+    { "id": "BR5.2", "status": "N/A", "target": "FR6.2 authorization gate and C10 hash recompute; supports AC8.1.1 publish path" },
+    { "id": "BR5.7", "status": "N/A", "target": "FR6.3 idempotent insight pulls and MetricsPort handoff; supports AC8.1.4" },
+    { "id": "BR5.8", "status": "N/A", "target": "FR11.3 signature-verified idempotent webhook; cross-cutting requirement" },
+    { "id": "BR5.9", "status": "N/A", "target": "FR6.4 verified comment intake and no auto-reply; cross-cutting webhook rule" },
+    { "id": "BR5.13", "status": "N/A", "target": "FR11.2 project isolation and only-Instagram-caller boundary; cross-cutting requirement" },
+    { "id": "BR5.14", "status": "N/A", "target": "FR10.6 single-use authorization revalidation for retries of failed publication or DM; supports AC8.1.1 retry-safe publishing" }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "stage": "functional-design",
+  "unit": "u4-shop",
+  "upstream_ids": ["AC9.1.1", "AC9.1.2", "AC9.2.1", "AC9.2.2", "AC9.3.1", "AC9.4.1"],
+  "coverage": [
+    { "id": "AC9.1.1", "status": "OK", "target": "BR2.2" },
+    { "id": "AC9.1.2", "status": "OK", "target": "BR2.1" },
+    { "id": "AC9.2.1", "status": "OK", "target": "BR4.1" },
+    { "id": "AC9.2.2", "status": "OK", "target": "BR3.1, BR4.2" },
+    { "id": "AC9.3.1", "status": "OK", "target": "BR2.2" },
+    { "id": "AC9.4.1", "status": "OK", "target": "BR2.4" }
+  ],
+  "reverse": [
+    { "id": "BR1.1", "status": "N/A", "target": "carries AC8.1.1 and C17 into manufacture; the listing itself is u3's" },
+    { "id": "BR1.2", "status": "N/A", "target": "answers this stage's Q4 (owner's price, ladder as suggestion)" },
+    { "id": "BR2.3", "status": "N/A", "target": "answers this stage's Q2 (72 hours, five downloads)" },
+    { "id": "BR3.2", "status": "N/A", "target": "carries C7's one-fact-per-event guarantee" },
+    { "id": "BR3.3", "status": "N/A", "target": "carries the security requirements for buyer data" },
+    { "id": "BR4.3", "status": "N/A", "target": "protects delivery; no AC names an undeliverable file" },
+    { "id": "BR4.4", "status": "N/A", "target": "resolves the circularity between C6d's buy link and u2's approved-caption rule" }
+  ]
+}

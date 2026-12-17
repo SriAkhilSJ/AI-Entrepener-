@@ -1,0 +1,21 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-foundation",
+  "version": 1,
+  "writes": [
+    { "path": "src/" },
+    { "path": "tests/" },
+    { "path": "drizzle/" },
+    { "path": ".github/workflows/ci.yml" },
+    { "path": "package.json" },
+    { "path": "package-lock.json" },
+    { "path": "tsconfig.json" },
+    { "path": "next.config.mjs" },
+    { "path": ".env.example" },
+    { "path": "drizzle.config.ts" },
+    { "path": "vitest.config.ts" },
+    { "path": "playwright.config.ts" },
+    { "path": "eslint.config.mjs" },
+    { "path": "README.md" }
+  ]
+}

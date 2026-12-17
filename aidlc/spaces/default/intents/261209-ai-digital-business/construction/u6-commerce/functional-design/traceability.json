@@ -1,0 +1,30 @@
+{
+  "stage": "functional-design",
+  "unit": "u6-commerce",
+  "upstream_ids": [
+    "AC9.1.1", "AC9.1.2",
+    "AC10.1.1", "AC10.1.2", "AC10.1.3", "AC10.1.4", "AC10.1.5", "AC10.1.6", "AC10.1.7",
+    "AC14.1.1", "AC14.1.2", "AC14.1.3", "AC14.1.4", "AC14.1.5"
+  ],
+  "coverage": [
+    { "id": "AC9.1.1", "status": "OK", "target": "BR6.1, BR6.6, BR6.12" },
+    { "id": "AC9.1.2", "status": "OK", "target": "BR6.3, BR6.7, BR6.12" },
+    { "id": "AC10.1.1", "status": "OK", "target": "BR6.1" },
+    { "id": "AC10.1.2", "status": "OK", "target": "BR6.3" },
+    { "id": "AC10.1.3", "status": "OK", "target": "BR6.4" },
+    { "id": "AC10.1.4", "status": "OK", "target": "BR6.5" },
+    { "id": "AC10.1.5", "status": "OK", "target": "BR6.4" },
+    { "id": "AC10.1.6", "status": "OK", "target": "BR6.7" },
+    { "id": "AC10.1.7", "status": "OK", "target": "BR6.8" },
+    { "id": "AC14.1.1", "status": "OK", "target": "BR6.10" },
+    { "id": "AC14.1.2", "status": "OK", "target": "BR6.10" },
+    { "id": "AC14.1.3", "status": "OK", "target": "BR6.9" },
+    { "id": "AC14.1.4", "status": "OK", "target": "BR6.9" },
+    { "id": "AC14.1.5", "status": "OK", "target": "BR6.10" }
+  ],
+  "reverse": [
+    { "id": "BR6.2", "status": "N/A", "target": "FR7.3 checkout authorization path behind AC10.1.2; refund/checkout enforcement supports AC10.1.2" },
+    { "id": "BR6.11", "status": "N/A", "target": "FR11.2/FR11.5 project isolation and port boundaries; cross-cutting" },
+    { "id": "BR6.13", "status": "N/A", "target": "FR11.4 audit actor/time/project/reason on every public action; cross-cutting" }
+  ]
+}

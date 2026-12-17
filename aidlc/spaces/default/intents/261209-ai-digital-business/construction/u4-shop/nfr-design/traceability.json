@@ -1,0 +1,19 @@
+{
+  "stage": "nfr-design",
+  "unit": "u4-shop",
+  "upstream_ids": ["NFR1.1", "NFR2.1", "NFR3.1", "NFR3.2", "NFR3.3", "NFR4.1", "NFR5.1", "NFR6.1", "NFR7.1"],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "security-design.md" },
+    { "id": "NFR2.1", "status": "OK", "target": "performance-design.md" },
+    { "id": "NFR3.1", "status": "OK", "target": "performance-design.md" },
+    { "id": "NFR3.2", "status": "OK", "target": "performance-design.md" },
+    { "id": "NFR3.3", "status": "OK", "target": "performance-design.md" },
+    { "id": "NFR4.1", "status": "OK", "target": "performance-design.md" },
+    { "id": "NFR5.1", "status": "OK", "target": "performance-design.md" },
+    { "id": "NFR6.1", "status": "OK", "target": "performance-design.md" },
+    { "id": "NFR7.1", "status": "OK", "target": "performance-design.md" }
+  ],
+  "reverse": [
+    { "id": "webhook-only-door", "status": "N/A", "target": "the single inbound write; no inception NFR names it" }
+  ]
+}
