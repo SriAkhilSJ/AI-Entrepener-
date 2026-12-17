@@ -33,11 +33,16 @@ export const MAX_PRODUCT_BYTES = 2_000_000;
 export const PRODUCT_STORE_ENV = 'PRODUCT_STORE';
 export const PRODUCT_STORE_LOCAL = 'local';
 export const PRODUCT_STORE_R2 = 'r2';
+export const PRODUCT_STORE_SUPABASE = 'supabase';
+export const SUPABASE_URL_ENV = 'SUPABASE_URL';
+export const SUPABASE_SERVICE_ROLE_KEY_ENV = 'SUPABASE_SERVICE_ROLE_KEY';
+export const SUPABASE_PRODUCT_BUCKET_ENV = 'SUPABASE_PRODUCT_BUCKET';
+export const DEFAULT_SUPABASE_PRODUCT_BUCKET = 'ai-founder-products';
 
 export type StoredFile = { fileRef: string; bytes: number };
 
 export type ProductStore = {
-  readonly kind: 'local' | 'r2';
+  readonly kind: 'local' | 'r2' | 'supabase';
   put(input: { name: string; bytes: Uint8Array }): Promise<Result<StoredFile>>;
   stat(input: { fileRef: string }): Promise<Result<{ bytes: number }>>;
   open(input: { fileRef: string }): Promise<Result<{ body: ReadableStream<Uint8Array>; size: number }>>;
@@ -291,6 +296,76 @@ export function createR2ProductStore(
   };
 }
 
+/** Supabase Storage product store (private bucket, streamed through the app). */
+export function createSupabaseProductStore(
+  env: Record<string, string | undefined> = process.env,
+  fetchImpl?: typeof fetch,
+): ProductStore {
+  const send: typeof fetch = fetchImpl ?? ((input, init) => fetch(input, init));
+  const base = (env[SUPABASE_URL_ENV] ?? '').trim().replace(/\/+$/, '');
+  const key = (env[SUPABASE_SERVICE_ROLE_KEY_ENV] ?? '').trim();
+  const bucket = (env[SUPABASE_PRODUCT_BUCKET_ENV] ?? DEFAULT_SUPABASE_PRODUCT_BUCKET).trim() || DEFAULT_SUPABASE_PRODUCT_BUCKET;
+
+  function missing(): Result<never> | null {
+    if (base === '' || key === '' || bucket === '') return failWith('PRODUCT_BUCKET_MISSING', PRODUCT_BUCKET_MISSING_SENTENCE);
+    return null;
+  }
+  function objectUrl(fileRef: string): string {
+    const path = objectKeyOf(fileRef).split('/').map(encodeURIComponent).join('/');
+    return `${base}/storage/v1/object/authenticated/${encodeURIComponent(bucket)}/${path}`;
+  }
+  const authHeaders = { apikey: key, authorization: `Bearer ${key}` };
+
+  return {
+    kind: 'supabase',
+
+    async put({ name, bytes }) {
+      const fail = missing();
+      if (fail) return fail;
+      try {
+        const path = `products/${encodeURIComponent(name)}`;
+        const payload = new Uint8Array(bytes);
+        const response = await send(`${base}/storage/v1/object/${encodeURIComponent(bucket)}/${path}`, {
+          method: 'POST',
+          headers: { ...authHeaders, 'content-type': 'application/pdf', 'x-upsert': 'true' },
+          body: new Blob([payload], { type: 'application/pdf' }),
+          redirect: 'manual',
+        });
+        if (!response.ok) return failWith('FILE_STORE_FAILED', STORE_FAILED);
+        return ok({ fileRef: fileRefFor(name), bytes: bytes.length });
+      } catch {
+        return failWith('FILE_STORE_FAILED', STORE_FAILED);
+      }
+    },
+
+    async stat({ fileRef }) {
+      const fail = missing();
+      if (fail) return fail;
+      try {
+        const response = await send(objectUrl(fileRef), { method: 'HEAD', headers: authHeaders, redirect: 'manual' });
+        if (!response.ok) return failWith('FILE_MISSING', 'The file is not there.');
+        const length = Number.parseInt(response.headers.get('content-length') ?? '0', 10);
+        return ok({ bytes: Number.isFinite(length) ? length : 0 });
+      } catch {
+        return failWith('FILE_MISSING', 'The file is not there.');
+      }
+    },
+
+    async open({ fileRef }) {
+      const fail = missing();
+      if (fail) return fail;
+      try {
+        const response = await send(objectUrl(fileRef), { method: 'GET', headers: authHeaders, redirect: 'manual' });
+        if (!response.ok || response.body === null) return failWith('FILE_MISSING', READ_FAILED);
+        const length = Number.parseInt(response.headers.get('content-length') ?? '0', 10);
+        return ok({ body: response.body, size: Number.isFinite(length) ? length : 0 });
+      } catch {
+        return failWith('FILE_MISSING', READ_FAILED);
+      }
+    },
+  };
+}
+
 /**
  * The choice: R2 in production, the local directory only where a dev or test
  * flag says so — because a free host throws its disk away, and a file
@@ -303,6 +378,7 @@ export function productStoreFromEnv(
   const mode = (env[PRODUCT_STORE_ENV] ?? '').trim().toLowerCase();
   if (mode === PRODUCT_STORE_LOCAL) return createLocalProductStore(env.PRODUCT_STORE_DIR ?? '.product-store');
   if (mode === PRODUCT_STORE_R2) return createR2ProductStore(env, fetchImpl);
+  if (mode === PRODUCT_STORE_SUPABASE) return createSupabaseProductStore(env, fetchImpl);
   if ((env.NODE_ENV ?? '') === 'production') return createR2ProductStore(env, fetchImpl);
   return createLocalProductStore(env.PRODUCT_STORE_DIR ?? '.product-store');
 }
