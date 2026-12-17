@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1080, initial-scale=1" />
+<title>Reel 1 — Slow replies lose customer interest (fictional demo)</title>
+<style>
+  :root {
+    --navy: #0f1b2d;
+    --navy-2: #12263a;
+    --cream: #fbf6ec;
+    --orange: #f08a4b;
+    --orange-deep: #d9642b;
+    --green: #1f6f50;
+    --muted: #6b7280;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: var(--navy);
+    font-family: "Segoe UI", Arial, sans-serif;
+  }
+  #stage {
+    position: relative;
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: linear-gradient(160deg, #0b1524 0%, #12263a 55%, #0d1a2b 100%);
+  }
+  .glow {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(90px);
+    pointer-events: none;
+  }
+  #glow-orange {
+    width: 620px; height: 620px;
+    left: -220px; top: 1020px;
+    background: rgba(217, 100, 43, 0.30);
+  }
+  #glow-green {
+    width: 560px; height: 560px;
+    right: -200px; top: -140px;
+    background: rgba(31, 111, 80, 0.32);
+  }
+  #badge {
+    position: absolute;
+    top: 178px;
+    left: 64px;
+    z-index: 30;
+    padding: 12px 22px;
+    border: 1.5px solid rgba(251, 246, 236, 0.34);
+    border-radius: 999px;
+    color: rgba(251, 246, 236, 0.72);
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: 2.6px;
+    background: rgba(15, 27, 45, 0.5);
+    white-space: nowrap;
+  }
+
+  /* ----- Hook (0 – 2.35s) ----- */
+  #hook {
+    position: absolute;
+    inset: 522px 84px 0 84px;
+    text-align: center;
+    z-index: 20;
+  }
+  .hook-line {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 84px;
+    line-height: 1.12;
+    letter-spacing: -1.8px;
+    color: var(--cream);
+    text-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+    white-space: nowrap;
+  }
+  #hook-line-2 {
+    margin-top: 14px;
+    color: var(--orange);
+  }
+  #hook-line-2 .underline {
+    display: inline-block;
+    position: relative;
+  }
+  #hook-line-2 .underline::after {
+    content: "";
+    position: absolute;
+    left: 2%; right: 2%;
+    bottom: -14px;
+    height: 10px;
+    border-radius: 8px;
+    background: rgba(240, 138, 75, 0.55);
+  }
+  #notif {
+    position: absolute;
+    left: 84px;
+    top: 920px;
+    width: 780px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 28px 30px;
+    background: #ffffff;
+    border-radius: 36px;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.38);
+    transform-origin: 50% 50%;
+  }
+  .ig-avatar {
+    width: 104px; height: 104px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #f6b26b 0%, #d9642b 48%, #8c3d8f 100%);
+    padding: 6px;
+    flex: 0 0 auto;
+  }
+  .ig-avatar-inner {
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    background: #fff4e6;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: #9a4c17; font-size: 40px;
+    letter-spacing: -1px;
+  }
+  #notif-text { text-align: left; flex: 1 1 auto; min-width: 0; }
+  #notif-title { font-size: 31px; font-weight: 800; color: #162235; letter-spacing: -0.4px; }
+  #notif-msg { font-size: 41px; font-weight: 600; color: #1f2937; margin-top: 6px; line-height: 1.2; }
+  #notif-time { font-size: 27px; color: #8b95a3; font-weight: 600; align-self: flex-start; padding-top: 8px; }
+
+  /* ----- Phone / chat scene (2.2 – 13.6s) ----- */
+  #phone-scene {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+  }
+  .scene-headline {
+    position: absolute;
+    left: 80px; right: 80px;
+    top: 258px;
+    height: 116px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 58px;
+    line-height: 1.12;
+    letter-spacing: -1px;
+    color: var(--cream);
+    text-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+    opacity: 0;
+  }
+  .scene-headline em {
+    font-style: normal;
+    color: var(--orange);
+  }
+  #phone {
+    position: absolute;
+    left: 110px;
+    top: 420px;
+    width: 860px;
+    height: 1030px;
+    border-radius: 62px;
+    background: var(--cream);
+    box-shadow: 0 40px 90px rgba(0, 0, 0, 0.42);
+    overflow: hidden;
+    transform-origin: 50% 60%;
+  }
+  #phone-header {
+    position: relative;
+    height: 140px;
+    background: var(--navy-2);
+    display: flex;
+    align-items: center;
+    padding: 0 36px;
+    gap: 22px;
+  }
+  #phone-header .ig-avatar { width: 82px; height: 82px; }
+  #phone-header .ig-avatar-inner { font-size: 31px; }
+  #phone-name { color: var(--cream); font-size: 40px; font-weight: 800; letter-spacing: -0.4px; line-height: 1.12; }
+  #phone-sub { color: rgba(251, 246, 236, 0.66); font-size: 25px; font-weight: 500; margin-top: 4px; }
+  #phone-dots {
+    margin-left: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding-right: 6px;
+  }
+  #phone-dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(251, 246, 236, 0.78); }
+
+  #chat-body {
+    position: relative;
+    height: 750px;
+    background:
+      radial-gradient(circle at 18% 10%, rgba(240, 138, 75, 0.10), transparent 42%),
+      radial-gradient(circle at 86% 88%, rgba(31, 111, 80, 0.09), transparent 44%),
+      var(--cream);
+  }
+  .bubble {
+    position: absolute;
+    max-width: 646px;
+    font-size: 42px;
+    line-height: 1.3;
+    letter-spacing: -0.3px;
+    word-wrap: break-word;
+    transform-origin: var(--origin, 0% 100%);
+  }
+  #incoming-wrap {
+    left: 38px;
+    top: 54px;
+  }
+  #typing-bubble {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 26px 30px;
+    background: #ffffff;
+    border: 1.5px solid rgba(18, 38, 58, 0.08);
+    border-radius: 10px 34px 34px 34px;
+    box-shadow: 0 8px 22px rgba(18, 38, 58, 0.08);
+  }
+  #typing-bubble .dot {
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    background: #8a94a3;
+  }
+  #incoming-bubble {
+    display: inline-block;
+    padding: 24px 30px;
+    background: #ffffff;
+    border: 1.5px solid rgba(18, 38, 58, 0.08);
+    border-radius: 10px 34px 34px 34px;
+    box-shadow: 0 10px 26px rgba(18, 38, 58, 0.09);
+    color: #162235;
+    font-weight: 600;
+  }
+  #time-chip {
+    position: absolute;
+    left: 50%;
+    top: 282px;
+    transform: translateX(-50%);
+    padding: 13px 26px;
+    border-radius: 999px;
+    background: #f4e3cb;
+    color: #9a4c17;
+    font-size: 31px;
+    font-weight: 700;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+  #ready-label {
+    position: absolute;
+    right: 44px;
+    top: 384px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: var(--orange);
+    color: #1b2233;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    white-space: nowrap;
+  }
+  #outgoing-bubble {
+    right: 38px;
+    top: 440px;
+    padding: 24px 30px;
+    background: var(--green);
+    color: var(--cream);
+    font-weight: 600;
+    border-radius: 34px 34px 10px 34px;
+    box-shadow: 0 14px 30px rgba(31, 111, 80, 0.28);
+    --origin: 100% 100%;
+  }
+  #outgoing-bubble strong {
+    font-weight: 800;
+    color: #ffd2b0;
+  }
+  #delivered {
+    position: absolute;
+    right: 46px;
+    top: 636px;
+    font-size: 24px;
+    font-weight: 600;
+    color: #7d8794;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+
+  #composer {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 140px;
+    background: var(--cream);
+    border-top: 1.5px solid rgba(18, 38, 58, 0.10);
+    display: flex;
+    align-items: center;
+    padding: 0 30px;
+    gap: 18px;
+  }
+  #input-pill {
+    flex: 1 1 auto;
+    height: 88px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(18, 38, 58, 0.16);
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    padding: 0 30px;
+    position: relative;
+    overflow: hidden;
+  }
+  #placeholder, #typing-text {
+    position: absolute;
+    left: 30px;
+    top: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 31px;
+    color: #98a2af;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  #typing-text .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #9aa4b1;
+    display: inline-block;
+  }
+  #send-btn {
+    width: 86px; height: 86px;
+    border-radius: 50%;
+    background: var(--orange-deep);
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 18px rgba(217, 100, 43, 0.35);
+  }
+  #send-btn svg { width: 40px; height: 40px; }
+
+  /* ----- CTA end card (13.35 – 17s) ----- */
+  #cta {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    text-align: center;
+    opacity: 0;
+  }
+  #cta-eyebrow {
+    position: absolute;
+    left: 0; right: 0; top: 350px;
+    color: var(--orange);
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 4.2px;
+  }
+  #cta-headline {
+    position: absolute;
+    left: 60px; right: 60px; top: 446px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 94px;
+    line-height: 1.12;
+    letter-spacing: -2px;
+    color: var(--cream);
+    text-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+  }
+  #cta-headline span { display: block; white-space: nowrap; }
+  #cta-headline .accent { color: var(--orange); }
+  #cta-btn-wrap {
+    position: absolute;
+    left: 0; right: 0;
+    top: 930px;
+    display: flex;
+    justify-content: center;
+  }
+  #cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+    padding: 34px 66px 36px 66px;
+    border-radius: 999px;
+    background: var(--orange);
+    color: #12263a;
+    font-size: 64px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    box-shadow: 0 24px 56px rgba(240, 138, 75, 0.38), 0 6px 0 rgba(0, 0, 0, 0.16);
+    transform-origin: 50% 50%;
+  }
+  #cta-btn .arrow { font-size: 58px; margin-top: -5px; }
+  #cta-sub {
+    position: absolute;
+    left: 0; right: 0; top: 1118px;
+    color: rgba(251, 246, 236, 0.93);
+    font-size: 40px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+  #cta-brand {
+    position: absolute;
+    left: 0; right: 0; top: 1318px;
+    color: rgba(251, 246, 236, 0.84);
+    font-size: 33px;
+    font-weight: 700;
+    letter-spacing: 2.4px;
+  }
+  #cta-disclaimer {
+    position: absolute;
+    left: 110px; right: 110px; top: 1390px;
+    color: rgba(251, 246, 236, 0.58);
+    font-size: 25px;
+    font-weight: 500;
+    line-height: 1.36;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow" id="glow-green"></div>
+  <div class="glow" id="glow-orange"></div>
+
+  <div id="badge">FICTIONAL SHOP EXAMPLE</div>
+
+  <!-- Hook -->
+  <div id="hook">
+    <div class="hook-line" id="hook-line-1">Customer asks price…</div>
+    <div class="hook-line" id="hook-line-2"><span class="underline">you reply hours later?</span></div>
+    <div id="notif">
+      <div class="ig-avatar"><div class="ig-avatar-inner">MB</div></div>
+      <div id="notif-text">
+        <div id="notif-title">Maya Boutique</div>
+        <div id="notif-msg">Hi, price for this kurti?</div>
+      </div>
+      <div id="notif-time">now</div>
+    </div>
+  </div>
+
+  <!-- Phone chat demo -->
+  <div id="phone-scene">
+    <div class="scene-headline" id="headline-1"><span>Orders. Packing. Calls…</span></div>
+    <div class="scene-headline" id="headline-2"><span>Customer <em>may move on.</em></span></div>
+    <div class="scene-headline" id="headline-3"><span>Keep the conversation moving.</span></div>
+    <div class="scene-headline" id="headline-4"><span>Answer <em>+ next step.</em></span></div>
+
+    <div id="phone">
+      <div id="phone-header">
+        <div class="ig-avatar"><div class="ig-avatar-inner">MB</div></div>
+        <div>
+          <div id="phone-name">Maya Boutique</div>
+          <div id="phone-sub">Fictional demo chat</div>
+        </div>
+        <div id="phone-dots"><span></span><span></span><span></span></div>
+      </div>
+
+      <div id="chat-body">
+        <div id="incoming-wrap">
+          <div id="typing-bubble">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          </div>
+          <div id="incoming-bubble" class="bubble">Hi, price for this kurti?</div>
+        </div>
+
+        <div id="time-chip">2 hours later…</div>
+        <div id="ready-label">READY REPLY</div>
+        <div id="outgoing-bubble" class="bubble">Hi! This kurti is <strong>₹899</strong>. Want the available sizes?</div>
+        <div id="delivered">✓ Delivered</div>
+      </div>
+
+      <div id="composer">
+        <div id="input-pill">
+          <div id="placeholder">Message…</div>
+          <div id="typing-text">Typing a ready reply<span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        </div>
+        <div id="send-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fbf6ec" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19V5"></path>
+            <path d="M5.5 11.5L12 5l6.5 6.5"></path>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CTA end card -->
+  <div id="cta">
+    <div id="cta-eyebrow">FREE 5-REPLY SAMPLER</div>
+    <div id="cta-headline">
+      <span>Want ready-to-use</span>
+      <span>replies for your</span>
+      <span class="accent">shop DMs?</span>
+    </div>
+    <div id="cta-btn-wrap">
+      <div id="cta-btn">DM SAMPLE <span class="arrow">→</span></div>
+    </div>
+    <div id="cta-sub">5 free replies · English + Hinglish</div>
+    <div id="cta-brand">AI FOUNDER · @FREEDOM.RAW</div>
+    <div id="cta-disclaimer">Fictional shop example. Replies must match your real stock, prices &amp; policies.</div>
+  </div>
+</div>
+
+<script>
+const REEL_DURATION = 17.0;
+window.REEL_DURATION = REEL_DURATION;
+
+const $ = (id) => document.getElementById(id);
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const easeIn = (x) => x * x * x;
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const mix = (a, b, p) => a + (b - a) * p;
+
+const els = {
+  hook: $('hook'),
+  hookLine1: $('hook-line-1'),
+  hookLine2: $('hook-line-2'),
+  notif: $('notif'),
+  phoneScene: $('phone-scene'),
+  phone: $('phone'),
+  headlines: [$('headline-1'), $('headline-2'), $('headline-3'), $('headline-4')],
+  typing: $('typing-bubble'),
+  incoming: $('incoming-bubble'),
+  timeChip: $('time-chip'),
+  readyLabel: $('ready-label'),
+  outgoing: $('outgoing-bubble'),
+  delivered: $('delivered'),
+  placeholder: $('placeholder'),
+  typingText: $('typing-text'),
+  sendBtn: $('send-btn'),
+  typingDots: [...document.querySelectorAll('#typing-bubble .dot')],
+  composingDots: [...document.querySelectorAll('#typing-text .dot')],
+  cta: $('cta'),
+  ctaEyebrow: $('cta-eyebrow'),
+  ctaHeadline: $('cta-headline'),
+  ctaBtnWrap: $('cta-btn-wrap'),
+  ctaBtn: $('cta-btn'),
+  ctaSub: $('cta-sub'),
+  ctaBrand: $('cta-brand'),
+  ctaDisclaimer: $('cta-disclaimer'),
+  glowGreen: $('glow-green'),
+  glowOrange: $('glow-orange'),
+};
+
+function fadeInOut(el, t, start, end, inDur = 0.28, outDur = 0.25, yIn = 26, yOut = 18) {
+  const pIn = easeOut(seg(t, start, start + inDur));
+  const pOut = easeInOut(seg(t, end - outDur, end));
+  el.style.opacity = String(pIn * (1 - pOut));
+  el.style.transform = `translateY(${(1 - pIn) * yIn - pOut * yOut}px)`;
+}
+
+function windowFade(el, t, start, end) {
+  const pIn = easeOut(seg(t, start, start + 0.28));
+  const pOut = easeInOut(seg(t, end - 0.22, end));
+  return { pIn, pOut, vis: pIn * (1 - pOut) };
+}
+
+function renderFrame(t) {
+  // Slow ambient background movement
+  const s1 = Math.sin(t * 0.45);
+  const s2 = Math.cos(t * 0.38);
+  els.glowGreen.style.transform = `translate(${s1 * 26}px, ${s2 * 22}px)`;
+  els.glowOrange.style.transform = `translate(${s2 * 28}px, ${s1 * 24}px)`;
+
+  // ---------- Hook: 0 – 2.35s ----------
+  {
+    const sceneIn = easeOut(seg(t, 0.0, 0.3));
+    const sceneOut = easeInOut(seg(t, 2.06, 2.34));
+    els.hook.style.opacity = String(sceneIn * (1 - sceneOut));
+    els.hook.style.transform = `translateY(${-sceneOut * 46}px) scale(${mix(1, 0.975, sceneOut)})`;
+
+    const l1 = easeOut(seg(t, 0.08, 0.44));
+    els.hookLine1.style.opacity = String(l1);
+    els.hookLine1.style.transform = `translateY(${(1 - l1) * 34}px)`;
+
+    const l2 = easeOut(seg(t, 0.5, 0.86));
+    els.hookLine2.style.opacity = String(l2);
+    els.hookLine2.style.transform = `translateY(${(1 - l2) * 34}px)`;
+
+    const n = easeOut(seg(t, 0.98, 1.42));
+    els.notif.style.opacity = String(n);
+    els.notif.style.transform = `translateY(${(1 - n) * 90}px) rotate(${mix(-3, -1.4, n)}deg) scale(${mix(0.94, 1, n)})`;
+  }
+
+  // ---------- Phone / chat scene: 2.2 – 13.6s ----------
+  {
+    const inPhone = easeOut(seg(t, 2.2, 2.56));
+    const outPhone = easeInOut(seg(t, 13.28, 13.58));
+    const vis = inPhone * (1 - outPhone);
+    els.phoneScene.style.opacity = String(vis);
+    els.phoneScene.style.visibility = vis <= 0.001 ? 'hidden' : 'visible';
+    els.phoneScene.style.transform = `translateY(${(1 - inPhone) * 48 - outPhone * 34}px)`;
+
+    const panelIn = easeOut(seg(t, 2.28, 2.72));
+    els.phone.style.transform = `translateY(${(1 - panelIn) * 70}px) scale(${mix(0.965, 1, panelIn)})`;
+
+    // Top scene headlines (soft crossfades)
+    const heads = [
+      [els.headlines[0], 2.48, 5.0],
+      [els.headlines[1], 5.0, 8.3],
+      [els.headlines[2], 8.3, 10.75],
+      [els.headlines[3], 10.75, 13.35],
+    ];
+    for (const [el, start, end] of heads) {
+      const pIn = easeOut(seg(t, start, start + 0.26));
+      const pOut = easeInOut(seg(t, end - 0.22, end));
+      const o = pIn * (1 - pOut);
+      el.style.opacity = String(o);
+      el.style.transform = `translateY(${(1 - pIn) * 24 - pOut * 20}px)`;
+      el.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+    }
+
+    // Typing indicator 2.58 – 3.06s
+    const typingO = seg(t, 2.58, 2.78) * (1 - easeOut(seg(t, 2.98, 3.06)));
+    els.typing.style.opacity = String(typingO);
+    els.typing.style.display = typingO <= 0.001 ? 'none' : 'inline-flex';
+    els.typingDots.forEach((dot, i) => {
+      const phase = t * 7.5 + i * 0.9;
+      const bounce = Math.max(0, Math.sin(phase * Math.PI)) * 10;
+      dot.style.transform = `translateY(${-bounce}px)`;
+      dot.style.opacity = String(0.45 + 0.55 * Math.min(1, bounce / 6 + 0.25));
+    });
+
+    // Incoming message 3.04s pop-in
+    const inMsg = seg(t, 3.04, 3.30);
+    const inMsgE = easeOut(inMsg);
+    els.incoming.style.opacity = String(seg(t, 3.04, 3.2));
+    els.incoming.style.transform = `translateY(${(1 - inMsgE) * 24}px) scale(${mix(0.86, 1, inMsgE)})`;
+    els.incoming.style.display = inMsg <= 0 ? 'none' : 'inline-block';
+
+    // "2 hours later…" chip 4.35s
+    const chipIn = easeOut(seg(t, 4.35, 4.66));
+    els.timeChip.style.opacity = String(chipIn);
+    els.timeChip.style.transform = `translateX(-50%) translateY(${(1 - chipIn) * 18}px)`;
+
+    // Composer typing state 8.45 – 10.12s
+    const isComposing = t >= 8.45 && t < 10.12;
+    els.placeholder.style.opacity = isComposing ? '0' : '1';
+    els.typingText.style.opacity = isComposing ? '1' : '0';
+    els.composingDots.forEach((dot, i) => {
+      if (isComposing) {
+        const phase = t * 7.5 + i * 0.9;
+        const bounce = Math.max(0, Math.sin(phase * Math.PI)) * 9;
+        dot.style.transform = `translateY(${-bounce}px)`;
+        dot.style.opacity = String(0.4 + 0.6 * Math.min(1, bounce / 5 + 0.25));
+      } else {
+        dot.style.transform = 'translateY(0)';
+      }
+    });
+
+    // Send button: dim normally, bright while composing, taps down at 10.08s
+    let sendScale = 1;
+    let sendGlow = 0.28;
+    if (isComposing) sendGlow = 0.6 + 0.2 * Math.sin(t * 6);
+    const tap = seg(t, 10.04, 10.2);
+    sendScale = 1 - 0.12 * Math.sin(Math.min(1, tap) * Math.PI);
+    els.sendBtn.style.transform = `scale(${sendScale})`;
+    els.sendBtn.style.background = isComposing || t >= 10.1 ? '#d9642b' : '#c7a68f';
+    els.sendBtn.style.boxShadow = `0 8px 18px rgba(217, 100, 43, ${sendGlow})`;
+
+    // Outgoing message 10.16s
+    const outMsg = easeOut(seg(t, 10.16, 10.46));
+    els.outgoing.style.opacity = String(seg(t, 10.16, 10.34));
+    els.outgoing.style.transform = `translateY(${(1 - outMsg) * 30}px) scale(${mix(0.84, 1, outMsg)})`;
+    els.outgoing.style.visibility = t < 10.16 ? 'hidden' : 'visible';
+
+    const labIn = easeOut(seg(t, 10.12, 10.4));
+    els.readyLabel.style.opacity = String(labIn);
+    els.readyLabel.style.transform = `translateY(${(1 - labIn) * 14}px)`;
+
+    const delIn = easeOut(seg(t, 10.86, 11.1));
+    els.delivered.style.opacity = String(delIn);
+  }
+
+  // ---------- CTA end card: 13.35 – 17s ----------
+  {
+    const inCta = easeOut(seg(t, 13.38, 13.82));
+    const vis = inCta;
+    els.cta.style.opacity = String(vis);
+    els.cta.style.visibility = vis <= 0.001 ? 'hidden' : 'visible';
+
+    const eb = easeOut(seg(t, 13.52, 13.86));
+    els.ctaEyebrow.style.opacity = String(eb);
+    els.ctaEyebrow.style.transform = `translateY(${(1 - eb) * 20}px)`;
+
+    const hd = easeOut(seg(t, 13.6, 14.0));
+    els.ctaHeadline.style.opacity = String(hd);
+    els.ctaHeadline.style.transform = `translateY(${(1 - hd) * 34}px)`;
+
+    const bt = easeOut(seg(t, 13.86, 14.24));
+    els.ctaBtnWrap.style.opacity = String(bt);
+    els.ctaBtnWrap.style.transform = `translateY(${(1 - bt) * 28}px)`;
+    const pulse = 0.5 + 0.5 * Math.sin((t - 14.1) * Math.PI * 2 / 1.15);
+    els.ctaBtn.style.transform = `scale(${1 + 0.022 * pulse * seg(t, 14.1, 14.6)})`;
+
+    const sb = easeOut(seg(t, 14.1, 14.42));
+    els.ctaSub.style.opacity = String(sb);
+    els.ctaSub.style.transform = `translateY(${(1 - sb) * 18}px)`;
+
+    const br = easeOut(seg(t, 14.3, 14.62));
+    els.ctaBrand.style.opacity = String(br * 0.95);
+    els.ctaDisclaimer.style.opacity = String(br * 0.95);
+  }
+}
+
+window.renderFrame = renderFrame;
+
+const params = new URLSearchParams(location.search);
+if (params.get('capture') !== '1') {
+  let start = performance.now();
+  function loop(now) {
+    const t = ((now - start) / 1000) % REEL_DURATION;
+    renderFrame(t);
+    requestAnimationFrame(loop);
+  }
+  renderFrame(0);
+  requestAnimationFrame(loop);
+} else {
+  renderFrame(0);
+}
+</script>
+</body>
+</html>
