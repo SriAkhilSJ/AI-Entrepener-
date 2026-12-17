@@ -626,7 +626,7 @@ export function encodeJpeg(canvas: Canvas, quality = 70): Uint8Array {
  * Storage: a port with two implementations, and the one choice of which to use.
  * -------------------------------------------------------------------------- */
 
-export type ImageStoreKind = 'local' | 'r2';
+export type ImageStoreKind = 'local' | 'r2' | 'supabase';
 
 export type ImageStore = {
   /** Which implementation this is, so a test can assert the choice without a call. */
@@ -638,6 +638,11 @@ export type ImageStore = {
 export const IMAGE_STORE_ENV = 'IMAGE_STORE';
 export const IMAGE_STORE_LOCAL = 'local';
 export const IMAGE_STORE_R2 = 'r2';
+export const IMAGE_STORE_SUPABASE = 'supabase';
+export const SUPABASE_URL_ENV = 'SUPABASE_URL';
+export const SUPABASE_SERVICE_ROLE_KEY_ENV = 'SUPABASE_SERVICE_ROLE_KEY';
+export const SUPABASE_IMAGE_BUCKET_ENV = 'SUPABASE_IMAGE_BUCKET';
+export const DEFAULT_SUPABASE_IMAGE_BUCKET = 'ai-founder-images';
 
 export type ImageStoreEnv = Record<string, string | undefined>;
 
@@ -778,12 +783,45 @@ export function createR2ImageStore(env: ImageStoreEnv = process.env, fetchImpl?:
  * away, and a render that "succeeds" into it means the post is dropped later and
  * the run reports a quiet day.
  */
+/** Supabase Storage image store (public bucket, service-role key stays server-side). */
+export function createSupabaseImageStore(env: ImageStoreEnv = process.env, fetchImpl?: typeof fetch): ImageStore {
+  const send: typeof fetch = fetchImpl ?? ((input, init) => fetch(input, init));
+  return {
+    kind: 'supabase',
+    async put({ name, bytes, contentType }) {
+      const url = (env[SUPABASE_URL_ENV] ?? '').trim().replace(/\/+$/, '');
+      const key = (env[SUPABASE_SERVICE_ROLE_KEY_ENV] ?? '').trim();
+      const bucket = (env[SUPABASE_IMAGE_BUCKET_ENV] ?? DEFAULT_SUPABASE_IMAGE_BUCKET).trim() || DEFAULT_SUPABASE_IMAGE_BUCKET;
+      if (url === '' || key === '' || bucket === '') return failWith('IMAGE_STORE_NOT_CONFIGURED', IMAGE_STORE_MISSING);
+      try {
+        const payload = new Uint8Array(bytes);
+        const response = await send(`${url}/storage/v1/object/${encodeURIComponent(bucket)}/posts/${encodeURIComponent(name)}`, {
+          method: 'POST',
+          headers: {
+            apikey: key,
+            authorization: `Bearer ${key}`,
+            'content-type': contentType,
+            'x-upsert': 'true',
+          },
+          body: new Blob([payload], { type: contentType }),
+          redirect: 'manual',
+        });
+        if (!response.ok) return failWith('IMAGE_STORE_FAILED', IMAGE_STORE_FAILED);
+        return ok({ imageRef: `r2://posts/${name}` });
+      } catch {
+        return failWith('IMAGE_STORE_FAILED', IMAGE_STORE_FAILED);
+      }
+    },
+  };
+}
+
 export function imageStoreFromEnv(env: ImageStoreEnv = process.env, fetchImpl?: typeof fetch): ImageStore {
   const mode = (env[IMAGE_STORE_ENV] ?? '').trim().toLowerCase();
   const root = env.IMAGE_STORE_DIR ?? '.image-store';
 
   if (mode === IMAGE_STORE_LOCAL) return createLocalImageStore(root);
   if (mode === IMAGE_STORE_R2) return createR2ImageStore(env, fetchImpl);
+  if (mode === IMAGE_STORE_SUPABASE) return createSupabaseImageStore(env, fetchImpl);
   if ((env.NODE_ENV ?? '') === 'production') return createR2ImageStore(env, fetchImpl);
   return createLocalImageStore(root);
 }
