@@ -636,6 +636,129 @@ export function PreOperationConfirmPanel({
   );
 }
 
+export function GenerateReelControl({ projectId, disabled = false }: { projectId: string; disabled?: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [objective, setObjective] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef('');
+
+  function openDialog() {
+    try {
+      requestIdRef.current = globalThis.crypto?.randomUUID?.() ?? '';
+    } catch {
+      requestIdRef.current = '';
+    }
+    setMessage(null);
+    setError(null);
+    setOpen(true);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = objective.trim();
+    if (trimmed.length < 8 || trimmed.length > 500) {
+      setError('Describe the business objective in 8 to 500 characters.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (requestIdRef.current !== '') headers['idempotency-key'] = requestIdRef.current;
+    try {
+      const res = await fetch('/api/console/studio/reels', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ projectId, objective: trimmed }),
+      });
+      const parsed = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok || parsed['ok'] === false) {
+        setError(errorMessage(parsed, 'The reel could not be generated.'));
+        return;
+      }
+      const reel = parsed['reel'] as
+        | { durationSec?: number; scenes?: number; reviewItemId?: string | null }
+        | undefined;
+      setOpen(false);
+      setObjective('');
+      setMessage(
+        `Reel generated${reel?.durationSec ? ` (${reel.durationSec}s, ${reel.scenes ?? '?'} scenes)` : ''}. It is waiting for owner approval in Approvals.`,
+      );
+      router.refresh();
+    } catch {
+      setError('The app could not be reached. Check the connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="console-button"
+        data-testid="generate-reel"
+        disabled={disabled || busy}
+        onClick={openDialog}
+      >
+        {busy ? 'Generating reel…' : 'Generate Reel'}
+      </button>
+      {message ? (
+        <span className="console-muted" role="status" data-testid="generate-reel-status">
+          {message}
+        </span>
+      ) : null}
+      {error && !open ? (
+        <span className="console-error" role="alert">
+          {error}
+        </span>
+      ) : null}
+      <Modal open={open} onClose={() => (busy ? undefined : setOpen(false))} title="Generate a Reel from an objective">
+        <form onSubmit={submit} className="console-row-list" data-testid="generate-reel-form">
+          <p className="console-muted">
+            The configured live model writes a structured scene plan, the app renders a 1080×1920 H.264 Reel, stores it in
+            Supabase Storage and puts it in Approvals for you. Nothing is published.
+          </p>
+          <div className="console-field">
+            <label htmlFor="reel-objective">Business objective</label>
+            <textarea
+              id="reel-objective"
+              data-testid="reel-objective"
+              className="console-textarea"
+              maxLength={500}
+              value={objective}
+              placeholder="e.g. Educate Indian small-shop owners about slow DM replies and invite them to DM SAMPLE for a free sampler."
+              onChange={(e) => setObjective(e.target.value)}
+            />
+            <span className="console-muted">{objective.trim().length}/500</span>
+          </div>
+          {busy ? <p role="status">Generating and rendering the Reel… this can take up to a minute.</p> : null}
+          {error ? (
+            <div className="console-banner console-banner-danger" role="alert">
+              {error}
+            </div>
+          ) : null}
+          <div className="console-panel-actions">
+            <button
+              type="submit"
+              className="console-button console-button-primary"
+              data-testid="generate-reel-submit"
+              disabled={busy || objective.trim().length < 8}
+            >
+              {busy ? 'Generating…' : 'Generate Reel'}
+            </button>
+            <button type="button" className="console-button" onClick={() => setOpen(false)} disabled={busy}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
 export function RunNowControl({ projectId, disabled = false }: { projectId: string; disabled?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);

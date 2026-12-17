@@ -619,6 +619,7 @@ export async function runRenderJob(
     caption: item.caption,
     objective: item.objective,
     ...(item.format === 'carousel' ? { slideCount: Math.max(2, item.media.length) } : {}),
+    ...(item.reelPlan === null || item.reelPlan === undefined ? {} : { reelPlan: item.reelPlan }),
   };
   let attemptedRenderer: RendererKind = claimed.renderer;
 

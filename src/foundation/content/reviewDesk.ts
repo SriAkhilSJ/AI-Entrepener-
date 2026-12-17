@@ -256,6 +256,9 @@ export function buildContentPreview(item: ContentItem | ContentItemRow): ReviewP
   if (item.linkUrl !== null && item.linkUrl !== undefined) {
     preview['linkUrl'] = item.linkUrl;
   }
+  if (item.reelPlan !== null && item.reelPlan !== undefined) {
+    preview['reelPlan'] = item.reelPlan;
+  }
   if (item.isAffiliate === true) preview['isAffiliate'] = true;
   return preview;
 }
@@ -826,6 +829,10 @@ export async function submitForReview(
           isAffiliate: itemRow.isAffiliate,
           disclosure: itemRow.disclosure,
           media: Array.isArray(itemRow.media) ? itemRow.media : [],
+          reelPlan:
+            itemRow.reelPlan !== null && itemRow.reelPlan !== undefined
+              ? (itemRow.reelPlan as unknown as ContentItem['reelPlan'])
+              : null,
           linkUrl: itemRow.linkUrl,
           version: itemRow.version,
           contentHash: itemRow.contentHash,

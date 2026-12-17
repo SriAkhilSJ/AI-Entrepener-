@@ -25,6 +25,7 @@ import {
   ProviderSwitchForm,
   RefundAction,
   ResearchNicheButton,
+  GenerateReelControl,
   RunNowControl,
   RunWeeklyAnalysisButton,
   StudioRetryControl,
@@ -275,7 +276,46 @@ export function ApprovalsScreen({ view, highlightItemId }: { view: ApprovalsView
                 </div>
               </div>
               {item.kind === 'content' ? (
-                <div>
+                <div className="console-row-list">
+                  {/*
+                    Reel preview uses the owner-authenticated media route; the
+                    media object belongs to this project and is streamed from
+                    the private Supabase media bucket.
+                  */}
+                  {item.preview['format'] === 'reel' && (() => {
+                    const mediaList = Array.isArray(item.preview['media']) ? item.preview['media'] : [];
+                    const first = mediaList[0] as { mediaId?: unknown } | undefined;
+                    const mediaId = first && typeof first.mediaId === 'string' ? first.mediaId : null;
+                    return mediaId ? (
+                      <video
+                        data-testid={`reel-preview-${item.itemId}`}
+                        controls
+                        muted
+                        playsInline
+                        preload="metadata"
+                        src={`/api/console/studio/media/${encodeURIComponent(mediaId)}?projectId=${encodeURIComponent(item.projectId)}`}
+                        style={{ width: '100%', maxWidth: 360, maxHeight: 520, borderRadius: 16, background: '#0f1b2d' }}
+                      />
+                    ) : null;
+                  })()}
+                  {(() => {
+                    const rp = item.preview['reelPlan'];
+                    if (!rp || typeof rp !== 'object' || Array.isArray(rp)) return null;
+                    const plan = rp as Record<string, unknown>;
+                    const hook = typeof plan['hook'] === 'string' ? plan['hook'] : '';
+                    const scenes = Array.isArray(plan['scenes']) ? plan['scenes'].length : 0;
+                    const disclosure = typeof plan['fictionalDisclosure'] === 'string' ? plan['fictionalDisclosure'] : '';
+                    return (
+                      <div>
+                        {hook ? <p><strong>Reel hook:</strong> {hook}</p> : null}
+                        <p className="console-muted">
+                          {scenes} scenes · {typeof plan['durationSec'] === 'number' ? `${plan['durationSec']}s` : 'duration unknown'}
+                          {typeof plan['callToAction'] === 'string' ? ` · CTA: ${plan['callToAction']}` : ''}
+                        </p>
+                        {disclosure ? <p className="console-muted">{disclosure}</p> : null}
+                      </div>
+                    );
+                  })()}
                   {typeof item.preview['disclosure'] === 'string' ? (
                     <p>
                       <StatusBadge tone="warning" label="Disclosure" /> {item.preview['disclosure']}
@@ -643,11 +683,20 @@ export function StudioScreen({ view }: { view: StudioView }) {
           <h1>Content studio</h1>
           <p className="console-muted">{view.project.name}</p>
         </div>
-        <RunNowControl projectId={view.project.projectId} disabled={view.banners.paused} />
+        <div className="console-panel-actions">
+          <RunNowControl projectId={view.project.projectId} disabled={view.banners.paused} />
+          <GenerateReelControl projectId={view.project.projectId} disabled={view.banners.paused} />
+        </div>
       </div>
       {view.banners.paused ? <Banner tone="warning">Project paused; runs and renders are held.</Banner> : null}
       {view.banners.disconnected ? <Banner tone="warning">Instagram not connected; publishing is blocked.</Banner> : null}
       {view.lastRunStatus ? <p className="console-muted">Last job: {view.lastRunStatus}</p> : null}
+      {view.lastReelJob ? (
+        <p className="console-muted" data-testid="last-reel-job">
+          Last reel job: {view.lastReelJob.status}
+          {view.lastReelJob.lastError ? ` — ${view.lastReelJob.lastError}` : ''}
+        </p>
+      ) : null}
       {view.items.length === 0 ? (
         <EmptyState
           title="No drafts yet"
@@ -661,12 +710,35 @@ export function StudioScreen({ view }: { view: StudioView }) {
                 {item.format === 'reel' ? 'Reel' : item.format === 'carousel' ? 'Carousel' : 'Image'} · {item.status}
               </h2>
               <p className="console-muted">{item.objective}</p>
+              {item.previewUrl ? (
+                <video
+                  data-testid={`studio-reel-preview-${item.contentItemId}`}
+                  controls
+                  muted
+                  playsInline
+                  preload="metadata"
+                  src={item.previewUrl}
+                  style={{ width: '100%', maxWidth: 320, maxHeight: 480, borderRadius: 16, background: '#0f1b2d' }}
+                />
+              ) : null}
+              {item.reel ? (
+                <p className="console-muted" data-testid={`studio-reel-meta-${item.contentItemId}`}>
+                  {item.reel.scenes} scenes · {item.reel.durationSec}s · Hook: {item.reel.hook}
+                  {item.reel.disclosure ? ` · ${item.reel.disclosure}` : ''}
+                </p>
+              ) : null}
               <p>{item.captionPreview}</p>
               <p>
                 <StatusBadge
                   tone={item.renderStatus === 'failed' ? 'danger' : item.renderStatus === 'succeeded' ? 'positive' : 'neutral'}
                   label={item.renderStatus ? `Render ${item.renderStatus}` : 'Not rendered'}
                 />
+                {item.reviewState ? (
+                  <StatusBadge
+                    tone={item.reviewState === 'Approved' ? 'positive' : item.reviewState === 'Rejected' ? 'danger' : 'warning'}
+                    label={`Review ${item.reviewState}`}
+                  />
+                ) : null}
                 {item.evaluation ? (
                   <span className="console-muted">
                     {' '}

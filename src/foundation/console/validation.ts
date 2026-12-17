@@ -138,6 +138,14 @@ export const runBodySchema = z
   })
   .strict();
 
+export const reelGenerateBodySchema = z
+  .object({
+    projectId: projectIdSchema,
+    objective: trims(8, 500, 'Business objective'),
+    audienceHint: trims(1, 200, 'Audience hint').optional(),
+  })
+  .strict();
+
 export const askBodySchema = z
   .object({
     projectId: projectIdSchema,
