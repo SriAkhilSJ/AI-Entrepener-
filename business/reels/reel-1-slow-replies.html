@@ -507,7 +507,7 @@
 </div>
 
 <script>
-const REEL_DURATION = 17.0;
+const REEL_DURATION = 21.8;
 window.REEL_DURATION = REEL_DURATION;
 
 const $ = (id) => document.getElementById(id);
@@ -572,7 +572,7 @@ function renderFrame(t) {
   // ---------- Hook: 0 – 2.35s ----------
   {
     const sceneIn = easeOut(seg(t, 0.0, 0.3));
-    const sceneOut = easeInOut(seg(t, 2.06, 2.34));
+    const sceneOut = easeInOut(seg(t, 2.74, 3.02));
     els.hook.style.opacity = String(sceneIn * (1 - sceneOut));
     els.hook.style.transform = `translateY(${-sceneOut * 46}px) scale(${mix(1, 0.975, sceneOut)})`;
 
@@ -591,22 +591,22 @@ function renderFrame(t) {
 
   // ---------- Phone / chat scene: 2.2 – 13.6s ----------
   {
-    const inPhone = easeOut(seg(t, 2.2, 2.56));
-    const outPhone = easeInOut(seg(t, 13.28, 13.58));
+    const inPhone = easeOut(seg(t, 2.9, 3.26));
+    const outPhone = easeInOut(seg(t, 17.08, 17.38));
     const vis = inPhone * (1 - outPhone);
     els.phoneScene.style.opacity = String(vis);
     els.phoneScene.style.visibility = vis <= 0.001 ? 'hidden' : 'visible';
     els.phoneScene.style.transform = `translateY(${(1 - inPhone) * 48 - outPhone * 34}px)`;
 
-    const panelIn = easeOut(seg(t, 2.28, 2.72));
+    const panelIn = easeOut(seg(t, 2.96, 3.4));
     els.phone.style.transform = `translateY(${(1 - panelIn) * 70}px) scale(${mix(0.965, 1, panelIn)})`;
 
     // Top scene headlines (soft crossfades)
     const heads = [
-      [els.headlines[0], 2.48, 5.0],
-      [els.headlines[1], 5.0, 8.3],
-      [els.headlines[2], 8.3, 10.75],
-      [els.headlines[3], 10.75, 13.35],
+      [els.headlines[0], 3.12, 6.15],
+      [els.headlines[1], 6.15, 9.25],
+      [els.headlines[2], 9.25, 12.08],
+      [els.headlines[3], 12.08, 17.15],
     ];
     for (const [el, start, end] of heads) {
       const pIn = easeOut(seg(t, start, start + 0.26));
@@ -617,8 +617,8 @@ function renderFrame(t) {
       el.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
     }
 
-    // Typing indicator 2.58 – 3.06s
-    const typingO = seg(t, 2.58, 2.78) * (1 - easeOut(seg(t, 2.98, 3.06)));
+    // Typing indicator 3.12 – 3.62s
+    const typingO = seg(t, 3.12, 3.32) * (1 - easeOut(seg(t, 3.52, 3.60)));
     els.typing.style.opacity = String(typingO);
     els.typing.style.display = typingO <= 0.001 ? 'none' : 'inline-flex';
     els.typingDots.forEach((dot, i) => {
@@ -628,20 +628,20 @@ function renderFrame(t) {
       dot.style.opacity = String(0.45 + 0.55 * Math.min(1, bounce / 6 + 0.25));
     });
 
-    // Incoming message 3.04s pop-in
-    const inMsg = seg(t, 3.04, 3.30);
+    // Incoming message 3.60s pop-in
+    const inMsg = seg(t, 3.60, 3.86);
     const inMsgE = easeOut(inMsg);
-    els.incoming.style.opacity = String(seg(t, 3.04, 3.2));
+    els.incoming.style.opacity = String(seg(t, 3.60, 3.76));
     els.incoming.style.transform = `translateY(${(1 - inMsgE) * 24}px) scale(${mix(0.86, 1, inMsgE)})`;
     els.incoming.style.display = inMsg <= 0 ? 'none' : 'inline-block';
 
-    // "2 hours later…" chip 4.35s
-    const chipIn = easeOut(seg(t, 4.35, 4.66));
+    // "2 hours later…" chip 5.35s
+    const chipIn = easeOut(seg(t, 5.35, 5.66));
     els.timeChip.style.opacity = String(chipIn);
     els.timeChip.style.transform = `translateX(-50%) translateY(${(1 - chipIn) * 18}px)`;
 
-    // Composer typing state 8.45 – 10.12s
-    const isComposing = t >= 8.45 && t < 10.12;
+    // Composer typing state 9.30 – 11.02s
+    const isComposing = t >= 9.30 && t < 11.02;
     els.placeholder.style.opacity = isComposing ? '0' : '1';
     els.typingText.style.opacity = isComposing ? '1' : '0';
     els.composingDots.forEach((dot, i) => {
@@ -655,56 +655,56 @@ function renderFrame(t) {
       }
     });
 
-    // Send button: dim normally, bright while composing, taps down at 10.08s
+    // Send button: dim normally, bright while composing, taps down at 10.96s
     let sendScale = 1;
     let sendGlow = 0.28;
     if (isComposing) sendGlow = 0.6 + 0.2 * Math.sin(t * 6);
-    const tap = seg(t, 10.04, 10.2);
+    const tap = seg(t, 10.92, 11.08);
     sendScale = 1 - 0.12 * Math.sin(Math.min(1, tap) * Math.PI);
     els.sendBtn.style.transform = `scale(${sendScale})`;
-    els.sendBtn.style.background = isComposing || t >= 10.1 ? '#d9642b' : '#c7a68f';
+    els.sendBtn.style.background = isComposing || t >= 11.0 ? '#d9642b' : '#c7a68f';
     els.sendBtn.style.boxShadow = `0 8px 18px rgba(217, 100, 43, ${sendGlow})`;
 
-    // Outgoing message 10.16s
-    const outMsg = easeOut(seg(t, 10.16, 10.46));
-    els.outgoing.style.opacity = String(seg(t, 10.16, 10.34));
+    // Outgoing message 11.04s
+    const outMsg = easeOut(seg(t, 11.04, 11.34));
+    els.outgoing.style.opacity = String(seg(t, 11.04, 11.22));
     els.outgoing.style.transform = `translateY(${(1 - outMsg) * 30}px) scale(${mix(0.84, 1, outMsg)})`;
-    els.outgoing.style.visibility = t < 10.16 ? 'hidden' : 'visible';
+    els.outgoing.style.visibility = t < 11.04 ? 'hidden' : 'visible';
 
-    const labIn = easeOut(seg(t, 10.12, 10.4));
+    const labIn = easeOut(seg(t, 11.0, 11.28));
     els.readyLabel.style.opacity = String(labIn);
     els.readyLabel.style.transform = `translateY(${(1 - labIn) * 14}px)`;
 
-    const delIn = easeOut(seg(t, 10.86, 11.1));
+    const delIn = easeOut(seg(t, 11.74, 11.98));
     els.delivered.style.opacity = String(delIn);
   }
 
-  // ---------- CTA end card: 13.35 – 17s ----------
+  // ---------- CTA end card: 17.25 – 21.8s ----------
   {
-    const inCta = easeOut(seg(t, 13.38, 13.82));
+    const inCta = easeOut(seg(t, 17.24, 17.68));
     const vis = inCta;
     els.cta.style.opacity = String(vis);
     els.cta.style.visibility = vis <= 0.001 ? 'hidden' : 'visible';
 
-    const eb = easeOut(seg(t, 13.52, 13.86));
+    const eb = easeOut(seg(t, 17.38, 17.72));
     els.ctaEyebrow.style.opacity = String(eb);
     els.ctaEyebrow.style.transform = `translateY(${(1 - eb) * 20}px)`;
 
-    const hd = easeOut(seg(t, 13.6, 14.0));
+    const hd = easeOut(seg(t, 17.46, 17.86));
     els.ctaHeadline.style.opacity = String(hd);
     els.ctaHeadline.style.transform = `translateY(${(1 - hd) * 34}px)`;
 
-    const bt = easeOut(seg(t, 13.86, 14.24));
+    const bt = easeOut(seg(t, 17.7, 18.08));
     els.ctaBtnWrap.style.opacity = String(bt);
     els.ctaBtnWrap.style.transform = `translateY(${(1 - bt) * 28}px)`;
-    const pulse = 0.5 + 0.5 * Math.sin((t - 14.1) * Math.PI * 2 / 1.15);
-    els.ctaBtn.style.transform = `scale(${1 + 0.022 * pulse * seg(t, 14.1, 14.6)})`;
+    const pulse = 0.5 + 0.5 * Math.sin((t - 17.95) * Math.PI * 2 / 1.15);
+    els.ctaBtn.style.transform = `scale(${1 + 0.022 * pulse * seg(t, 17.95, 18.45)})`;
 
-    const sb = easeOut(seg(t, 14.1, 14.42));
+    const sb = easeOut(seg(t, 17.96, 18.28));
     els.ctaSub.style.opacity = String(sb);
     els.ctaSub.style.transform = `translateY(${(1 - sb) * 18}px)`;
 
-    const br = easeOut(seg(t, 14.3, 14.62));
+    const br = easeOut(seg(t, 18.12, 18.44));
     els.ctaBrand.style.opacity = String(br * 0.95);
     els.ctaDisclaimer.style.opacity = String(br * 0.95);
   }
