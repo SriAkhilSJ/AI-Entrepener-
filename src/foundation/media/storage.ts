@@ -90,7 +90,8 @@ export function createSupabaseMediaStorage(
   }
   function objectUrl(kind: 'object' | 'authenticated', objectKey: string): string {
     const path = objectKey.split('/').map(encodeURIComponent).join('/');
-    return `${base}/storage/v1/${kind}/${encodeURIComponent(bucket)}/${path}`;
+    const prefix = kind === 'authenticated' ? 'object/authenticated' : 'object';
+    return `${base}/storage/v1/${prefix}/${encodeURIComponent(bucket)}/${path}`;
   }
 
   return {
