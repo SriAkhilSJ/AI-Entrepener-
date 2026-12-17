@@ -1,0 +1,66 @@
+{
+  "business": {
+    "name": "AI Founder",
+    "instagram_handle": "freedom.raw",
+    "project_id": "ad5ae6f8-17fb-4eaf-b488-8b2bd6c797a3",
+    "project_name": "AI Digital Marketing",
+    "niche": "Digital marketing for small businesses and creators",
+    "business_model": "both",
+    "lifecycle": "Active",
+    "live_url": "https://ai-founder-v1.onrender.com"
+  },
+  "selected_opportunity": {
+    "id": "bilingual-dm-reply-pack",
+    "product": "The Small Shop Reply Pack",
+    "price_inr": 299,
+    "target_customer": "Solo Indian shop owners/creators handling Instagram DMs themselves",
+    "why": "Recurring DM pain, existing approved listing, low delivery cost, bilingual differentiation",
+    "decided_at": "2026-12-17T09:20:00Z"
+  },
+  "cycle": 1,
+  "updated_at": "2026-12-17T09:44:00Z",
+  "metrics_actual": {
+    "revenue_inr": 0,
+    "customers": 0,
+    "orders": 0,
+    "leads_tracked": 0,
+    "instagram_reach": 0,
+    "publications": 0,
+    "velona_balance_inr": 104.72,
+    "velona_spend_since_recharge_inr": 0.28,
+    "queue_total": 5,
+    "queue_waiting": 4,
+    "queue_approved": 1,
+    "approved_scheduled_utc": "2026-12-17T12:30:00.000Z",
+    "tokens_in_db": 3211,
+    "tokens_out_db": 5606,
+    "model_runs": 5
+  },
+  "metrics_targets_hypothesis_only": {
+    "reach_14d": 1000,
+    "saves_shares_14d": 30,
+    "pack_dms_14d": 10,
+    "paying_customers_14d": "1-3",
+    "revenue_inr_14d": "299-897"
+  },
+  "assets": {
+    "opportunity": "business/01-market-opportunity.md",
+    "plan": "business/02-business-plan.md",
+    "product": "business/03-product-reply-pack.md",
+    "brand_acquisition": "business/04-brand-and-acquisition.md",
+    "execution_log": "business/05-execution-log.md",
+    "landing_page": "business/landing-page.html",
+    "lead_magnet": "business/free-5-reply-sampler.md",
+    "reel_local": "business/assets/small-shop-reply-pack-reel.mp4",
+    "reel_public_url": "https://xxcywktpwhndltmfghoc.supabase.co/storage/v1/object/public/ai-founder-images/reels/small-shop-reply-pack-1797500594538.mp4",
+    "product_listing_image_url": "https://xxcywktpwhndltmfghoc.supabase.co/storage/v1/object/public/ai-founder-images/posts/0df2fdc7c1ca9f91f57ea502adcaee31.jpg"
+  },
+  "blockers": [
+    "payment rail deferred (Razorpay parked)",
+    "public publishing requires owner approval",
+    "scheduler tick not running (lastTickAt null)",
+    "landing page not deployed",
+    "no leads/customers yet"
+  ],
+  "next_action": "Owner decision: publish approved ₹299 listing/product Reel now or keep 18:00 IST schedule, and choose payment rail; then tick and measure reach/saves/DMs."
+}
