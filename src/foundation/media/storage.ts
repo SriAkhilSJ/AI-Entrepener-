@@ -63,6 +63,20 @@ export function createMemoryMediaStorage(): MemoryMediaStorage {
   };
 }
 
+/**
+ * The production media storage when Supabase is configured, or undefined for
+ * the in-memory fallback used by tests/local dev. Keeping this in one place
+ * prevents a production render from silently storing bytes in process memory.
+ */
+export function mediaStorageFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): MediaStorage | undefined {
+  const configured = Boolean(
+    env[SUPABASE_URL_ENV] || env[SUPABASE_SERVICE_ROLE_KEY_ENV] || env[SUPABASE_MEDIA_BUCKET_ENV],
+  );
+  return configured ? createSupabaseMediaStorage(env) : undefined;
+}
+
 export const SUPABASE_URL_ENV = 'SUPABASE_URL';
 export const SUPABASE_SERVICE_ROLE_KEY_ENV = 'SUPABASE_SERVICE_ROLE_KEY';
 export const SUPABASE_MEDIA_BUCKET_ENV = 'SUPABASE_MEDIA_BUCKET';

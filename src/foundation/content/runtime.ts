@@ -9,7 +9,7 @@
 
 import { createProviderHub, type ProviderHub } from '../provider/hub';
 import type { Db } from '../db/client';
-import type { MediaStorage } from '../media/storage';
+import { mediaStorageFromEnv, type MediaStorage } from '../media/storage';
 import type { MediaStore } from '../media/store';
 import { logger as sharedLogger, type Logger } from '../../shared/logger';
 import { evaluateItem } from './evaluator';
@@ -80,6 +80,9 @@ export function resolveContentDeps(db: Db): ResolvedContentRuntime {
   const logger = testDeps?.logger ?? sharedLogger;
   const canvaHealthy = testDeps?.canvaHealthy ?? testDeps?.canvaHealth ?? false;
   const canvaRenderer = testDeps?.canvaRenderer ?? testDeps?.canva;
+  // Production stores rendered media in the Supabase private media bucket when
+  // configured; tests inject a memory storage adapter through the test seam.
+  const storage = testDeps?.storage ?? mediaStorageFromEnv(process.env);
 
   const renderDeps: RenderServiceDeps = {
     renderer,
@@ -97,7 +100,7 @@ export function resolveContentDeps(db: Db): ResolvedContentRuntime {
     ...(testDeps?.geminiApproved === undefined
       ? {}
       : { geminiApproved: testDeps.geminiApproved }),
-    ...(testDeps?.storage === undefined ? {} : { storage: testDeps.storage }),
+    ...(storage === undefined ? {} : { storage }),
     ...(testDeps?.media === undefined ? {} : { media: testDeps.media }),
     ...(testDeps?.costCeilingMinor === undefined
       ? {}
@@ -124,7 +127,7 @@ export function resolveContentDeps(db: Db): ResolvedContentRuntime {
       : { geminiApproved: testDeps.geminiApproved }),
     now,
     logger,
-    ...(testDeps?.storage === undefined ? {} : { storage: testDeps.storage }),
+    ...(storage === undefined ? {} : { storage }),
     ...(testDeps?.media === undefined ? {} : { media: testDeps.media }),
     ...(testDeps?.costCeilingMinor === undefined
       ? {}

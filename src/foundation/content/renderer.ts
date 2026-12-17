@@ -15,6 +15,8 @@
 import { deflateSync } from 'node:zlib';
 
 import type { ContentFormat } from '../../shared/contracts/v1';
+import type { ReelPlan } from './reelPlan';
+import { renderScriptedReel } from './scriptedReel';
 
 export const IMAGE_WIDTH = 1080;
 export const IMAGE_HEIGHT = 1080;
@@ -57,6 +59,10 @@ export type RenderRequest = {
   caption: string;
   objective?: string;
   slideCount?: number;
+  /** Structured multi-scene plan; present for agent-generated Reels. */
+  reelPlan?: ReelPlan | null;
+  /** Test seam for the scripted renderer only (production uses 24 fps). */
+  scriptedReelOptions?: { fps?: number; maxFrames?: number };
 };
 
 export interface ContentRenderer {
@@ -670,6 +676,19 @@ export const localRenderer: ContentRenderer = {
     }
 
     if (request.format === 'reel') {
+      if (request.reelPlan !== undefined && request.reelPlan !== null) {
+        const scripted = await renderScriptedReel(request.reelPlan, request.scriptedReelOptions);
+        return {
+          media: [{ bytes: scripted.bytes, contentType: 'video/mp4', kind: 'reel' }],
+          metadata: {
+            width: scripted.width,
+            height: scripted.height,
+            fps: scripted.fps,
+            frames: scripted.frames,
+            durationMs: scripted.durationMs,
+          },
+        };
+      }
       return renderReel(request.caption);
     }
 

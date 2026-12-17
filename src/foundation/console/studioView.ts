@@ -78,6 +78,8 @@ export async function readStudioView(
       failureReason = renderJob.lastError ?? null;
     }
     const state = item.state;
+    const mediaId = item.format === 'reel' ? item.media[0]?.mediaId ?? null : null;
+    const plan = item.reelPlan;
     return {
       contentItemId: item.contentItemId,
       format: item.format,
@@ -96,17 +98,34 @@ export async function readStudioView(
           }
         : null,
       openHref: review ? `/console/approvals?item=${review.itemId}` : null,
+      previewUrl:
+        mediaId === null
+          ? null
+          : `/api/console/studio/media/${encodeURIComponent(mediaId)}?projectId=${encodeURIComponent(projectId)}`,
+      reel: plan
+        ? {
+            hook: plan.hook,
+            durationSec: plan.durationSec,
+            scenes: plan.scenes.length,
+            disclosure:
+              typeof plan.fictionalDisclosure === 'string' ? plan.fictionalDisclosure : null,
+          }
+        : null,
     };
   });
 
   const project = dataOr(projectSection, null);
   const connection = dataOr(connectionSection, null);
   const lastJob = jobs[0] ?? null;
+  const reelJob = jobs.find((job) => job.kind === 'reel.generate') ?? null;
 
   return {
     project: project ?? { projectId, name: 'Project', lifecycle: 'Unknown' },
     items: cards,
     lastRunStatus: lastJob ? `${lastJob.kind}: ${lastJob.status}` : null,
+    lastReelJob: reelJob
+      ? { jobId: reelJob.jobId, status: reelJob.status, lastError: reelJob.lastError }
+      : null,
     canRun: (project?.lifecycle ?? '') !== 'Paused',
     banners: {
       paused: project?.lifecycle === 'Paused',

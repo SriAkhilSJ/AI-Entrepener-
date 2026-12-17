@@ -160,6 +160,8 @@ export const contentItems = pgTable(
     isAffiliate: boolean('is_affiliate').notNull().default(false),
     disclosure: text('disclosure'),
     media: jsonb('media').$type<MediaRef[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Structured multi-scene Reel plan (additive, reel items only). */
+    reelPlan: jsonb('reel_plan').$type<Record<string, unknown>>(),
     linkUrl: text('link_url'),
     version: integer('version').notNull().default(1),
     contentHash: text('content_hash').notNull(),
@@ -188,6 +190,10 @@ export const contentItems = pgTable(
     check(
       'content_item_media_format_check',
       sql`jsonb_typeof(${table.media}) = 'array' AND ((${table.format} = 'single_image' AND jsonb_array_length(${table.media}) = 1) OR (${table.format} = 'carousel' AND jsonb_array_length(${table.media}) >= 2) OR (${table.format} = 'reel' AND jsonb_array_length(${table.media}) >= 1))`,
+    ),
+    check(
+      'content_item_reel_plan_object_check',
+      sql`${table.reelPlan} IS NULL OR (jsonb_typeof(${table.reelPlan}) = 'object' AND ${table.format} = 'reel')`,
     ),
     check(
       'content_item_affiliate_disclosure_check',

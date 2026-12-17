@@ -38,7 +38,7 @@ function safePreview(kind: string, preview: Record<string, unknown>): Record<str
     return out;
   };
   if (kind === 'content') {
-    const out = pick(['format', 'caption', 'disclosure', 'isAffiliate', 'linkUrl', 'media', 'firstComment']);
+    const out = pick(['format', 'caption', 'disclosure', 'isAffiliate', 'linkUrl', 'media', 'firstComment', 'reelPlan']);
     if (typeof out['caption'] === 'string') out['captionPreview'] = truncatePreview(out['caption'] as string, 240);
     return out;
   }

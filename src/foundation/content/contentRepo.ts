@@ -34,6 +34,10 @@ import { mediaObjects } from '../db/u2-schema';
 import { creativeBriefs, strategies } from '../db/u3-schema';
 import { scope } from '../db/tenancy';
 import {
+  reelPlanSchema,
+  type StoredReelPlan,
+} from './reelPlan';
+import {
   publishContentHash,
   type ContentFormat,
   type MediaRef,
@@ -70,6 +74,8 @@ export type ContentItem = {
   isAffiliate: boolean;
   disclosure: string | null;
   media: MediaRef[];
+  /** Persisted structured plan for reel items; null/undefined for other formats. */
+  reelPlan?: StoredReelPlan | null;
   linkUrl: string | null;
   version: number;
   contentHash: string;
@@ -268,6 +274,10 @@ function itemFromRow(row: ContentItemRow): ContentItem {
     isAffiliate: row.isAffiliate,
     disclosure: row.disclosure,
     media: Array.isArray(row.media) ? row.media.map((entry) => ({ ...entry })) : [],
+    reelPlan:
+      row.reelPlan !== null && row.reelPlan !== undefined
+        ? (row.reelPlan as unknown as StoredReelPlan)
+        : null,
     linkUrl: row.linkUrl,
     version: row.version,
     contentHash: row.contentHash,
@@ -308,6 +318,37 @@ function evaluationFromRow(row: ContentEvaluationRow): ContentEvaluation {
     failureReasons: Array.isArray(row.failureReasons) ? [...row.failureReasons] : [],
     rubricVersion: row.rubricVersion,
     createdAt: iso(row.createdAt),
+  };
+}
+
+function validateStoredReelPlan(
+  format: ContentFormat,
+  raw: StoredReelPlan | null | undefined,
+): StoredReelPlan | null {
+  if (raw === undefined || raw === null) return null;
+  if (format !== 'reel') {
+    throw new ContentError('INVALID_INPUT', 'Only a reel item may carry a reel plan.', {
+      field: 'reelPlan',
+    });
+  }
+  const { requestId, ...planPart } = raw;
+  const parsed = reelPlanSchema.safeParse(planPart);
+  if (!parsed.success) {
+    throw new ContentError(
+      'INVALID_INPUT',
+      `reelPlan is not valid: ${parsed.error.issues[0]?.message ?? 'invalid shape'}.`,
+      { field: 'reelPlan' },
+    );
+  }
+  if (requestId !== undefined && (typeof requestId !== 'string' || requestId.trim() === '' || requestId.length > 100)) {
+    throw new ContentError('INVALID_INPUT', 'reelPlan.requestId must be 1-100 characters.', {
+      field: 'reelPlan',
+    });
+  }
+  return {
+    ...parsed.data,
+    durationSec: Math.round(parsed.data.scenes.reduce((sum, scene) => sum + scene.durationSec, 0) * 1000) / 1000,
+    ...(requestId === undefined ? {} : { requestId: requestId.trim() }),
   };
 }
 
@@ -700,6 +741,7 @@ export type CreateItemInput = {
   isAffiliate?: boolean;
   disclosure?: string | null;
   media: MediaRef[];
+  reelPlan?: StoredReelPlan | null;
   linkUrl?: string | null;
 };
 
@@ -721,6 +763,7 @@ export async function createItem(
   const caption = input.caption;
   const isAffiliate = input.isAffiliate === true;
   const disclosure = validateAffiliateDisclosure(isAffiliate, input.disclosure, caption);
+  const reelPlan = validateStoredReelPlan(format, input.reelPlan);
   const firstComment = optionalString(input.firstComment, 'firstComment');
   const locationId = optionalString(input.locationId, 'locationId');
   const linkUrl = optionalNonBlankString(input.linkUrl, 'linkUrl');
@@ -785,6 +828,7 @@ export async function createItem(
         isAffiliate,
         disclosure,
         media,
+        reelPlan: reelPlan === null ? null : (reelPlan as unknown as Record<string, unknown>),
         linkUrl,
         version: 1,
         contentHash,

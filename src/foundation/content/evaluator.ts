@@ -215,6 +215,7 @@ export async function evaluateItem(
         objective: item.objective,
         caption: item.caption,
         media: item.media,
+        ...(item.reelPlan === null || item.reelPlan === undefined ? {} : { reelPlan: item.reelPlan }),
         isAffiliate: item.isAffiliate,
         disclosure: item.disclosure,
         ...(item.firstComment === null ? {} : { firstComment: item.firstComment }),

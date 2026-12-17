@@ -293,12 +293,22 @@ export type StudioItemView = {
   failureReason: string | null;
   evaluation: { passed: boolean; quality: number; failureReasons: string[] } | null;
   openHref: string | null;
+  /** Owner-authenticated preview URL for rendered reel video (null otherwise). */
+  previewUrl: string | null;
+  /** Safe summary of a persisted structured Reel plan. */
+  reel: {
+    hook: string;
+    durationSec: number;
+    scenes: number;
+    disclosure: string | null;
+  } | null;
 };
 
 export type StudioView = {
   project: { projectId: string; name: string; lifecycle: string };
   items: StudioItemView[];
   lastRunStatus: string | null;
+  lastReelJob: { jobId: string; status: string; lastError: string | null } | null;
   canRun: boolean;
   banners: { paused: boolean; disconnected: boolean };
   sections: Record<string, SectionResult<unknown>>;
