@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../ui/button';
 import { Field } from '../../ui/field';
@@ -11,7 +10,6 @@ import { Field } from '../../ui/field';
  * how long (frontend-components.md, SignInForm).
  */
 export function SignInForm({ returnTo = '/queue' }: { returnTo?: string } = {}): ReactNode {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,8 +30,9 @@ export function SignInForm({ returnTo = '/queue' }: { returnTo?: string } = {}):
         setError(body.error?.message ?? 'That did not work. Try again.');
         return;
       }
-      router.replace(returnTo);
-      router.refresh();
+      // Full navigation so a protected route prefetched before sign-in (and
+      // cached as a redirect to /signin) cannot trap the owner on this page.
+      window.location.assign(returnTo);
     } catch {
       setError('The app could not be reached. Check the connection and try again.');
     } finally {
