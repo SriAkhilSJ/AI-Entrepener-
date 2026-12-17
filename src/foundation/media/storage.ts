@@ -78,24 +78,57 @@ export const SUPABASE_MEDIA_BUCKET_ENV = 'SUPABASE_MEDIA_BUCKET';
 export function createSupabaseMediaStorage(
   env: Record<string, string | undefined> = process.env,
 ): MediaStorage {
-  const configured = [
-    env[SUPABASE_URL_ENV],
-    env[SUPABASE_SERVICE_ROLE_KEY_ENV],
-    env[SUPABASE_MEDIA_BUCKET_ENV],
-  ].some((value) => typeof value === 'string' && value.trim() !== '');
-
-  const unavailable = async (): Promise<never> => {
-    throw new Error(
-      configured
-        ? 'SUPABASE_MEDIA_STORAGE_NOT_IMPLEMENTED: the Supabase media adapter is still a TODO stub.'
-        : 'SUPABASE_MEDIA_STORAGE_NOT_CONFIGURED: the Supabase media adapter has no configuration and is a TODO stub.',
-    );
-  };
+  const base = (env[SUPABASE_URL_ENV] ?? '').trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+  const key = (env[SUPABASE_SERVICE_ROLE_KEY_ENV] ?? '').trim();
+  const bucket = (env[SUPABASE_MEDIA_BUCKET_ENV] ?? '').trim();
+  const configured = base !== '' && key !== '' && bucket !== '';
+  const headers = { apikey: key, authorization: `Bearer ${key}` };
+  function requireConfigured(): void {
+    if (!configured) {
+      throw new Error('SUPABASE_MEDIA_STORAGE_NOT_CONFIGURED: Supabase Storage is not configured.');
+    }
+  }
+  function objectUrl(kind: 'object' | 'authenticated', objectKey: string): string {
+    const path = objectKey.split('/').map(encodeURIComponent).join('/');
+    return `${base}/storage/v1/${kind}/${encodeURIComponent(bucket)}/${path}`;
+  }
 
   return {
     kind: 'supabase',
-    put: unavailable,
-    get: unavailable,
-    delete: unavailable,
+
+    async put({ key: objectKey, bytes, contentType }) {
+      requireConfigured();
+      const payload = new Uint8Array(bytes);
+      const response = await fetch(objectUrl('object', objectKey), {
+        method: 'POST',
+        headers: { ...headers, 'content-type': contentType, 'x-upsert': 'true' },
+        body: new Blob([payload], { type: contentType }),
+        redirect: 'manual',
+      });
+      if (!response.ok) throw new Error('SUPABASE_MEDIA_STORAGE_PUT_FAILED');
+    },
+
+    async get({ key: objectKey }) {
+      requireConfigured();
+      const response = await fetch(objectUrl('authenticated', objectKey), {
+        method: 'GET',
+        headers,
+        redirect: 'manual',
+      });
+      if (response.status === 404 || response.status === 400) return null;
+      if (!response.ok) throw new Error('SUPABASE_MEDIA_STORAGE_GET_FAILED');
+      return new Uint8Array(await response.arrayBuffer());
+    },
+
+    async delete({ key: objectKey }) {
+      requireConfigured();
+      const response = await fetch(objectUrl('object', objectKey), {
+        method: 'DELETE',
+        headers,
+        redirect: 'manual',
+      });
+      if (response.status === 404) return;
+      if (!response.ok) throw new Error('SUPABASE_MEDIA_STORAGE_DELETE_FAILED');
+    },
   };
 }
