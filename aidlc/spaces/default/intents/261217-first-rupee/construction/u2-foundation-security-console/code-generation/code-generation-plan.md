@@ -2,26 +2,66 @@
 
 ## Summary
 
-- Builds: Tests and verification for Foundation security/permission core (permission modes, token deletion, middleware exemption, edge auth boundaries), Runtime fail-closed cap/pause state + caps view, Console shell/sign-in/Settings screens, and shared setup-gate/caps UI components (SetupChecklistCard, SetupProgress, PermissionRequestCard, CapReachedBanner). No new production source files — U2's implementation already exists in the brownfield codebase.
-- Touches: `tests/foundation/permission-mode.test.ts` (new), `tests/foundation/token-deletion.test.ts` (new), `tests/foundation/middleware-exemption.test.ts` (new), `tests/runtime/cap-pause.test.ts` (new), `tests/console/setup-gate.test.ts` (new), `tests/console/settings.test.ts` (new), `tests/console/accessibility.test.ts` (new)
-- Tests: 25-35 tests covering permission modes, token deletion, middleware exemption, cap/pause fail-closed, setup gate, console accessibility; 80% line coverage floor inherited; no live external calls.
+- Builds: Production implementation + tests for Foundation security/permission core (permission-mode entities, enforcement, token deletion, middleware exemption, edge auth boundaries), Runtime fail-closed cap/pause state + caps view, Console shell/sign-in/Settings screens, four-step setup gate, and shared UI components (SetupChecklistCard, SetupProgress, PermissionRequestCard, CapReachedBanner). Drizzle schema changes and migrations included.
+- Touches: `src/foundation/db/u2-schema.ts` (new tables: permission_mode_settings, permission_requests, permission_grants, pause_states, spend_reservations), `src/middleware.ts` (PUBLIC_API exemption fix), `src/app/setup/setup-steps.tsx` (four-step setup), `src/components/console/` (new shared components), `src/foundation/auth/permission-mode.ts` (new), `src/foundation/ledger/pause-state.ts` (new), `src/app/api/console/settings/` (new routes), `drizzle/` (new migration), `tests/foundation/` (new test files), `tests/runtime/` (new test files), `tests/console/` (new test files)
+- Tests: 40-60 tests covering permission modes, token deletion, middleware exemption, cap/pause fail-closed, setup gate, console accessibility, schema validation; 80% line coverage floor; no live external calls.
 
 ## Plan steps
 
-- [ ] Step 1: Verify the existing test runner/configuration and record the exact unit-scoped command in `unit-test-instructions.md`.
-- [ ] Step 2: Data model / database behavior — PermissionModeSetting, PermissionRequest, PermissionGrant, PauseState, SpendReservation entities already exist in `src/foundation/db/schema.ts` and `u2-schema.ts`. Verify schema correctness; no new migrations needed.
-- [ ] Step 3: Repository / data access — Permission mode repo, session store, secret store, project repo already exist. Verify through tests.
-- [ ] Step 4: Business logic — Write tests for permission-mode enforcement (4 modes, request lifecycle, grant consumption, expiry), fail-closed cap/pause state, token deletion on disconnect/revocation, setup gate checks.
-- [ ] Step 5: Business logic — Write and run tests for permission modes and cap/pause (happy path + failure stubs).
-- [ ] Step 6: API / endpoint — Write contract/smoke tests for middleware PUBLIC_API exemption, edge auth boundaries (owner session + same-origin, provider signature, scheduler credential), setup gate blocking, caps view.
-- [ ] Step 7: API / endpoint — Write and run seam contract tests (happy path + failure stubs).
-- [ ] Step 8: Frontend behavior — Write accessibility tests for console shell, sign-in, Settings (WCAG 2.1 AA, 44×44 touch targets, keyboard navigation, focus indicators, contrast).
-- [ ] Step 9: Environment/build configuration — Verify `npm run ci` gate remains green; no new env vars or build config changes.
-- [ ] Step 10: Documentation and traceability — Write `code-summary.md`, `source-manifest.json`, and `traceability.json`.
+### Step 1: Verify test runner and record unit-scoped command
+- [ ] Step 1: Verify Vitest 3.2.7 runner/config; record exact unit-scoped command in `unit-test-instructions.md`.
+
+### Step 2: Data model / database behavior
+- [ ] Step 2a: Add `permissionModeSettings` table to `src/foundation/db/u2-schema.ts` (settingId, projectId, mode, grantedBy, grantedAt, expiresAt, scope, revokedAt).
+- [ ] Step 2b: Add `permissionRequests` table (requestId, projectId, action, scope, status, requestedAt, decidedAt, decidedBy, expiresAt, outcome).
+- [ ] Step 2c: Add `permissionGrants` table (grantId, projectId, requestId, action, scope, decision, grantedAt, expiresAt, consumedAt).
+- [ ] Step 2d: Add `pauseStates` table (projectId, readable, paused, pauseReason, capState, dailyRemainingPaise, lifetimeRemainingPaise, spendUnknown, resetsAtIst).
+- [ ] Step 2e: Add `spendReservations` table (reservationId, projectId, amountPaise, status, reservedAt, settledAt).
+- [ ] Step 2f: Create Drizzle migration for new tables.
+- [ ] Step 2g: Write schema validation tests.
+
+### Step 3: Repository / data access
+- [ ] Step 3a: Implement permission-mode repository (CRUD for PermissionModeSetting, PermissionRequest, PermissionGrant).
+- [ ] Step 3b: Implement pause-state repository (read/write PauseState, fail-closed on unreadable).
+- [ ] Step 3c: Implement spend-reservation repository (reserve, settle, release).
+- [ ] Step 3d: Write repository tests.
+
+### Step 4: Business logic
+- [ ] Step 4a: Implement permission-mode enforcement (4 modes: No Permission, Ask Every Time, Allow Once, Allow Automatically; request lifecycle; grant consumption; 24h expiry; 30-day window for Allow Automatically).
+- [ ] Step 4b: Implement token deletion on disconnect/revocation (immediate, permanent, idempotent, audit without token).
+- [ ] Step 4c: Implement fail-closed cap/pause state (unreadable → paused; no spend on ambiguity).
+- [ ] Step 4d: Implement setup gate (four steps, done/pending, blocks until complete + permissions/caps saved + offer accepted).
+- [ ] Step 4e: Write business logic tests (happy path + failure stubs).
+
+### Step 5: Business logic tests
+- [ ] Step 5: Write and run tests for permission modes, token deletion, cap/pause (happy path + failure stubs).
+
+### Step 6: API / endpoint
+- [ ] Step 6a: Fix middleware PUBLIC_API exemption: add `/api/webhooks/*`, `/api/instagram/tick`, `/api/commerce/tick`, `/api/learning/tick`, `/api/daily-cycle/tick`.
+- [ ] Step 6b: Implement edge auth boundaries (owner session + same-origin for console writes; provider signature for webhooks; scheduler credential for ticks).
+- [ ] Step 6c: Implement console settings routes (permission mode save, connection status, caps progress, setup steps).
+- [ ] Step 6d: Implement setup gate API (blocks content generation/publish/payment until complete).
+- [ ] Step 6e: Write contract/smoke tests for middleware exemption, edge auth, setup gate, caps view.
+
+### Step 7: API / endpoint tests
+- [ ] Step 7: Write and run seam contract tests (happy path + failure stubs).
+
+### Step 8: Frontend behavior
+- [ ] Step 8a: Implement four-step setup (replace two-step with four-step: Instagram professional account → Meta app → model API key → Razorpay).
+- [ ] Step 8b: Implement shared UI components: SetupChecklistCard, SetupProgress, PermissionRequestCard, CapReachedBanner.
+- [ ] Step 8c: Implement console shell, sign-in (/signin, email+password, no sign-up), Settings screen (/console/settings).
+- [ ] Step 8d: Implement accessibility baseline (WCAG 2.1 AA, 44×44 touch targets, keyboard navigation, focus indicators, contrast 4.5:1/3:1).
+- [ ] Step 8e: Write accessibility tests (axe scans, keyboard, contrast, touch targets).
+
+### Step 9: Environment/build configuration
+- [ ] Step 9: Verify `npm run ci` gate remains green; no new env vars or build config changes.
+
+### Step 10: Documentation and traceability
+- [ ] Step 10: Write `code-summary.md`, `source-manifest.json`, and `traceability.json`.
 
 ## Assumptions
 
-None. U2 adds no data-model elements beyond the entities already defined in `entities.md`. All implementation exists in the brownfield codebase; U2's code generation focuses on tests and verification. No upstream requirement, acceptance criterion or business rule is exceeded.
+None. U2 adds data-model elements (PermissionModeSetting, PermissionRequest, PermissionGrant, PauseState, SpendReservation) as specified in `entities.md`. All implementation is new for U2 (brownfield codebase lacks these). No upstream requirement, acceptance criterion or business rule is exceeded. No features from U3–U9 are included.
 
 ## Testing Contract
 

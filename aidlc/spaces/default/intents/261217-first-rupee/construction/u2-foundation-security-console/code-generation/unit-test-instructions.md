@@ -20,9 +20,9 @@ From the workspace root:
 
 - No live external calls (INSTAGRAM_LIVE, RAZORPAY_LIVE, live model flags must remain unset).
 - Database access uses PGlite via tests/setup.ts (openTestDb/freshDb/closeTestDb).
-- Use resetU1 from tests/fixtures/u1.ts to clean u1 tables; U2 adds permission-mode and cap/pause tables.
+- Use resetU1 from tests/fixtures/u1.ts to clean u1 tables; U2 adds permission-mode, pause-state, and spend-reservation tables.
 
 ## Test data management
 
 - Use NOW (fixed 2026-12-10T09:00:00Z) from tests/fixtures/u1.ts for all timestamps.
-- U2 tests focus on: permission-mode enforcement, token deletion, middleware exemption, cap/pause fail-closed, setup gate, console accessibility.
+- U2 tests cover: permission-mode enforcement (4 modes, request lifecycle, grant consumption, 24h expiry, 30-day window), token deletion (immediate, permanent, idempotent), middleware exemption (machine routes without Origin, owner console writes protected), cap/pause fail-closed (unreadable → paused, no spend), setup gate (four steps, blocking), console accessibility (WCAG 2.1 AA, 44×44, keyboard, contrast), schema validation (new tables).
