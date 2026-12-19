@@ -3,8 +3,8 @@
 ## Summary
 
 - Builds: Production implementation + tests for Foundation security/permission core (permission-mode entities, enforcement, token deletion, middleware exemption, edge auth boundaries), Runtime fail-closed cap/pause state + caps view, Console shell/sign-in/Settings screens, four-step setup gate, and shared UI components (SetupChecklistCard, SetupProgress, PermissionRequestCard, CapReachedBanner). Drizzle schema changes and migrations included.
-- Touches: `src/foundation/db/u2-schema.ts` (new tables: permission_mode_settings, permission_requests, permission_grants, pause_states, spend_reservations), `src/middleware.ts` (PUBLIC_API exemption fix), `src/app/setup/setup-steps.tsx` (four-step setup), `src/components/console/` (new shared components), `src/foundation/auth/permission-mode.ts` (new), `src/foundation/ledger/pause-state.ts` (new), `src/app/api/console/settings/` (new routes), `drizzle/` (new migration), `tests/foundation/` (new test files), `tests/runtime/` (new test files), `tests/console/` (new test files)
-- Tests: 40-60 tests covering permission modes, token deletion, middleware exemption, cap/pause fail-closed, setup gate, console accessibility, schema validation; 80% line coverage floor; no live external calls.
+- Touches: `src/foundation/db/u2-schema.ts` (new tables: permission_mode_settings, permission_requests, permission_grants, pause_states, spend_reservations), `src/middleware.ts` (PUBLIC_API exemption fix), `src/app/setup/setup-steps.tsx` (four-step setup), `src/components/console/` (new shared components), `src/foundation/auth/permission-mode.ts` (new), `src/foundation/ledger/pause-state.ts` (new), `src/app/api/console/settings/` (new routes), `drizzle/` (new migration), `tests/foundation/` (new test files), `tests/runtime/` (new test files), `tests/console/` (new test files), `tests/foundation/permission-mode-public-actions.test.ts` (new: INV-U2-1 boundary tests across all 4 modes)
+- Tests: 45-70 tests covering permission modes, token deletion, middleware exemption, cap/pause fail-closed, setup gate, console accessibility, schema validation, INV-U2-1 public-action boundary across all 4 modes; 80% line coverage floor; no live external calls.
 
 ## Plan steps
 
@@ -28,6 +28,7 @@
 
 ### Step 4: Business logic
 - [ ] Step 4a: Implement permission-mode enforcement (4 modes: No Permission, Ask Every Time, Allow Once, Allow Automatically; request lifecycle; grant consumption; 24h expiry; 30-day window for Allow Automatically).
+- [ ] Step 4f: Implement INV-U2-1 enforcement: Allow Automatically mode must refuse public/customer-facing and money-related actions (publish, offer publish/unpublish, checkout activation, selling, payment processing) without individual owner approval, regardless of mode. Test across all 4 modes.
 - [ ] Step 4b: Implement token deletion on disconnect/revocation (immediate, permanent, idempotent, audit without token).
 - [ ] Step 4c: Implement fail-closed cap/pause state (unreadable → paused; no spend on ambiguity).
 - [ ] Step 4d: Implement setup gate (four steps, done/pending, blocks until complete + permissions/caps saved + offer accepted).
@@ -35,6 +36,7 @@
 
 ### Step 5: Business logic tests
 - [ ] Step 5: Write and run tests for permission modes, token deletion, cap/pause (happy path + failure stubs).
+- [ ] Step 5b: Write and run INV-U2-1 boundary tests: verify Allow Automatically cannot authorize public/customer-facing or money-related actions without individual owner approval across all 4 permission modes.
 
 ### Step 6: API / endpoint
 - [ ] Step 6a: Fix middleware PUBLIC_API exemption: add `/api/webhooks/*`, `/api/instagram/tick`, `/api/commerce/tick`, `/api/learning/tick`, `/api/daily-cycle/tick`.
@@ -62,6 +64,10 @@
 ## Assumptions
 
 None. U2 adds data-model elements (PermissionModeSetting, PermissionRequest, PermissionGrant, PauseState, SpendReservation) as specified in `entities.md`. All implementation is new for U2 (brownfield codebase lacks these). No upstream requirement, acceptance criterion or business rule is exceeded. No features from U3–U9 are included.
+
+## Invariants
+
+- **INV-U2-1:** Allow Automatically mode applies to internal, non-public actions only (research, insights, drafting, self-evaluation, analysis, playbook updates). It can NEVER authorize public/customer-facing or money-related actions (publish, offer publish/unpublish, checkout activation, selling, payment processing) without individual owner approval, regardless of permission mode. Public actions always require individual owner approval. This invariant is tested across all four permission modes (No Permission, Ask Every Time, Allow Once, Allow Automatically) to ensure no mode bypasses the public-approval fence.
 
 ## Testing Contract
 
