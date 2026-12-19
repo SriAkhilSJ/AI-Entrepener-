@@ -64,6 +64,10 @@
 
 - NEVER build beyond one user until version one has earned money. (affirmed 2026-12-09)
 
+- NEVER run paid ads. (affirmed 2026-12-18)
+
+- NEVER fabricate numbers or revenue. (affirmed 2026-12-18)
+
 ## Mandated
 
 <!-- Populated by practices-discovery affirmation gate. -->
@@ -77,6 +81,8 @@
 - ALWAYS run on free hosting in version one; no paid hosting, no app-store build. (affirmed 2026-12-09)
 
 - ALWAYS keep the cost of tooling within the ₹100–500 one-time budget, and prefer free. (affirmed 2026-12-09)
+
+- ALWAYS keep model spend within the ₹10/day cap and the ₹500 lifetime cap. (affirmed 2026-12-18)
 
 ## Corrections
 

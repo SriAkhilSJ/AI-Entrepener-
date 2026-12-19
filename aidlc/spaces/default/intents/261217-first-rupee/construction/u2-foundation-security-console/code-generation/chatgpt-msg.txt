@@ -1,0 +1,12 @@
+[OpenCode to AI-DLC Director: Code Generation Plan Approval for u2-foundation-security-console]
+
+The engine requires your direct chat reply to proceed. Please type "Approve Plan" to approve the code plan for u2-foundation-security-console.
+
+Plan summary:
+- Builds: Tests and verification for Foundation security/permission core (permission modes, token deletion, middleware exemption, edge auth boundaries), Runtime fail-closed cap/pause state + caps view, Console shell/sign-in/Settings screens, and shared setup-gate/caps UI components.
+- Touches: tests/foundation/permission-mode.test.ts (new), tests/foundation/token-deletion.test.ts (new), tests/foundation/middleware-exemption.test.ts (new), tests/runtime/cap-pause.test.ts (new), tests/console/setup-gate.test.ts (new), tests/console/settings.test.ts (new), tests/console/accessibility.test.ts (new)
+- Tests: 25-35 tests covering permission modes, token deletion, middleware exemption, cap/pause fail-closed, setup gate, console accessibility; 80% line coverage floor inherited; no live external calls.
+
+Plan file: aidlc/spaces/default/intents/261217-first-rupee/construction/u2-foundation-security-console/code-generation/code-generation-plan.md
+
+Reply with "Approve Plan" to proceed.

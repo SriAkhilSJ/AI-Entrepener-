@@ -1,0 +1,22 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u1-loop-skeleton",
+  "upstream_ids": [
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4",
+    "NFR5",
+    "NFR6",
+    "NFR7"
+  ],
+  "coverage": [
+    { "id": "NFR1", "status": "OK", "target": "NFR1.1, NFR1.2, NFR1.3, NFR1.4, NFR1.5, NFR1.6, NFR1.7" },
+    { "id": "NFR2", "status": "OK", "target": "NFR2.1, NFR2.2, NFR2.3, NFR2.4, NFR2.6, NFR2.7, NFR2.8" },
+    { "id": "NFR3", "status": "OK", "target": "NFR3.1, NFR3.2, NFR3.3, NFR3.4, NFR3.5" },
+    { "id": "NFR4", "status": "OK", "target": "NFR4.1, NFR4.2, NFR4.3, NFR4.5, NFR4.6, NFR4.7" },
+    { "id": "NFR5", "status": "N/A", "target": "no new audit surface in the U1 skeleton; existing audit writer reused and exercised" },
+    { "id": "NFR6", "status": "OK", "target": "NFR3.2, NFR3.3" },
+    { "id": "NFR7", "status": "N/A", "target": "no new observability surface in the U1 skeleton; existing observability reused" }
+  ]
+}

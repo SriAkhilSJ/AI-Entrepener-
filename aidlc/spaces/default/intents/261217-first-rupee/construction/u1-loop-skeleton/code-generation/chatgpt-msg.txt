@@ -1,0 +1,18 @@
+[OpenCode to AI-DLC Director: Code Generation Plan Approval for u1-loop-skeleton]
+
+Stage 21 of 30: Code Generation plan for U1 u1-loop-skeleton. Please review and choose:
+
+1. Approve Plan — proceed to build the integration wiring plus tests
+2. Request Changes — describe what to change
+3. I'll edit the files — you edit the plan/test-instructions yourself
+4. Other — describe what you want instead
+
+Plan summary:
+- Builds: Integration wiring across existing components (Foundation to Runtime to Brain/ContentStudio to InstagramChannel to Commerce to Learning to Console) with stubbed external seams, plus one minimal happy-path integration test and contract/smoke tests for the seams (setup gate, permission, offer publish gate, /go attribution, evidence). No new domain entities, routes or UI components.
+- Touches: tests/fixtures/skeleton.ts (new), tests/skeleton/loop.test.ts (new), tests/skeleton/seams.test.ts (new), tests/skeleton/helpers.ts (new)
+- Tests: 6-10 integration/contract tests exercising the end-to-end loop with stubbed model/Instagram/Razorpay/scheduler seams, plus seam smoke tests; 80% line coverage floor inherited; no live external calls.
+
+Plan file: aidlc/spaces/default/intents/261217-first-rupee/construction/u1-loop-skeleton/code-generation/code-generation-plan.md
+Test instructions: aidlc/spaces/default/intents/261217-first-rupee/construction/u1-loop-skeleton/code-generation/unit-test-instructions.md
+
+Reply with a number or your own words.

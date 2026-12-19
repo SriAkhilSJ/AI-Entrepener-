@@ -1,0 +1,39 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u2-foundation-security-console",
+  "upstream_ids": [
+    "NFR3.1", "NFR3.7", "NFR3.2", "NFR3.3", "NFR3.4", "NFR3.5", "NFR3.6",
+    "NFR1.1", "NFR1.11", "NFR1.2", "NFR1.3", "NFR1.4", "NFR1.5", "NFR1.6", "NFR1.7", "NFR1.8", "NFR1.9", "NFR1.10",
+    "NFR2.1", "NFR2.4", "NFR2.2", "NFR2.3",
+    "NFR4.1", "NFR4.5", "NFR4.2", "NFR4.3", "NFR4.4"
+  ],
+  "coverage": [
+    { "id": "NFR3.1", "status": "N/A", "target": "no new infrastructure changes; existing monolith posture reused" },
+    { "id": "NFR3.7", "status": "N/A", "target": "no new infrastructure changes; existing monolith posture reused" },
+    { "id": "NFR3.2", "status": "N/A", "target": "no new infrastructure changes; existing console budget gate reused" },
+    { "id": "NFR3.3", "status": "N/A", "target": "no new infrastructure changes; existing console timing gate reused" },
+    { "id": "NFR3.4", "status": "N/A", "target": "no new infrastructure changes; existing PGlite/CI posture reused" },
+    { "id": "NFR3.5", "status": "N/A", "target": "no new infrastructure changes; existing query patterns reused" },
+    { "id": "NFR3.6", "status": "N/A", "target": "no new infrastructure changes; auth checks are in-process" },
+    { "id": "NFR1.1", "status": "N/A", "target": "no new infrastructure changes; existing owner session/same-origin boundary reused" },
+    { "id": "NFR1.11", "status": "N/A", "target": "no new infrastructure changes; existing redacting logger/audit reused" },
+    { "id": "NFR1.2", "status": "N/A", "target": "no new infrastructure changes; existing provider signature/scheduler credential boundary reused" },
+    { "id": "NFR1.3", "status": "N/A", "target": "no new infrastructure changes; existing redacting logger/audit reused" },
+    { "id": "NFR1.4", "status": "N/A", "target": "no new infrastructure changes; existing fail-closed cap/pause read model reused" },
+    { "id": "NFR1.5", "status": "N/A", "target": "no new infrastructure changes; existing permission boundary reused" },
+    { "id": "NFR1.6", "status": "N/A", "target": "no new infrastructure changes; existing single-owner auth reused" },
+    { "id": "NFR1.7", "status": "N/A", "target": "no new infrastructure changes; existing secret-store deletion reused" },
+    { "id": "NFR1.8", "status": "N/A", "target": "no new infrastructure changes; existing permission subsystem reused" },
+    { "id": "NFR1.9", "status": "N/A", "target": "no new infrastructure changes; existing permission subsystem reused" },
+    { "id": "NFR1.10", "status": "N/A", "target": "no new infrastructure changes; existing V1 data inventory reused" },
+    { "id": "NFR2.1", "status": "N/A", "target": "no new infrastructure changes; existing reliability posture reused" },
+    { "id": "NFR2.4", "status": "N/A", "target": "no new infrastructure changes; existing tests remain green" },
+    { "id": "NFR2.2", "status": "N/A", "target": "no new infrastructure changes; existing fail-closed cap/pause reused" },
+    { "id": "NFR2.3", "status": "N/A", "target": "no new infrastructure changes; existing permission subsystem reused" },
+    { "id": "NFR4.1", "status": "N/A", "target": "no new infrastructure changes; existing observability reused" },
+    { "id": "NFR4.5", "status": "N/A", "target": "no new infrastructure changes; existing tests remain green" },
+    { "id": "NFR4.2", "status": "N/A", "target": "no new infrastructure changes; existing audit writer reused" },
+    { "id": "NFR4.3", "status": "N/A", "target": "no new infrastructure changes; no new metrics/dashboards" },
+    { "id": "NFR4.4", "status": "N/A", "target": "no new infrastructure changes; no live external calls in tests" }
+  ]
+}

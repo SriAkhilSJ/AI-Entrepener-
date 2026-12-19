@@ -1,0 +1,20 @@
+{
+  "stage": "functional-design",
+  "unit": "u1-loop-skeleton",
+  "upstream_ids": [
+    "AC1.4.1",
+    "AC1.4.2",
+    "AC1.4.3",
+    "AC1.4.4"
+  ],
+  "coverage": [
+    { "id": "AC1.4.1", "status": "OK", "target": "BR1.1" },
+    { "id": "AC1.4.2", "status": "OK", "target": "BR1.1, BR1.2" },
+    { "id": "AC1.4.3", "status": "OK", "target": "BR1.2" },
+    { "id": "AC1.4.4", "status": "N/A", "target": "u2-foundation-security-console" }
+  ],
+  "reverse": [
+    { "id": "BR1.3", "status": "N/A", "target": "permission-mode policy boundary (owned by U2; U1 exercises through contract tests)" },
+    { "id": "BR1.4", "status": "N/A", "target": "fail-closed cap/pause boundary (owned by U2/U8; U1 exercises through contract tests)" }
+  ]
+}

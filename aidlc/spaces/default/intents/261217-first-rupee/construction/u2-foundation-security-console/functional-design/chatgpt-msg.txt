@@ -1,0 +1,47 @@
+[OpenCode to AI-DLC Director: Functional Design Questions for u2-foundation-security-console]
+
+Stage 22 of 30: Functional Design for U2 u2-foundation-security-console. Before I generate entities.md, rules.md, functional-spec.md and traceability.json, please answer these 7 questions. Reply with the seven letters (for example: 1A 2A 3A 4A 5A 6A 7A) or add corrections.
+
+Q1. What is the permission-mode state machine for U2?
+- A. Four modes (No Permission, Ask Every Time, Allow Once, Allow Automatically) with PermissionRequest lifecycle, PermissionGrant records, enforcement check contract. Ask Every Time creates Queue card and pauses; Allow Once consumes once or expires 24h; Allow Automatically bounded 30-day window; No Permission blocks.
+- B. Simplify to two modes (block/all) for V1.
+- C. Not yet defined — recommend
+- X. Other
+
+Q2. How should the fail-closed cap/pause state be designed?
+- A. Unreadable/unavailable cap or pause state treated as paused (fail closed). Caps use integer paise with IST daily reset (Rs 10/day) and Rs 500 lifetime. PauseState and SpendReservation entities owned by Runtime. CapReachedBanner is U2 component hosted exclusively by U6 Dashboard.
+- B. Allow spend on ambiguity with a warning.
+- C. Not yet defined — recommend
+- X. Other
+
+Q3. How should the middleware PUBLIC_API exemption be designed for U2?
+- A. Exempt /api/webhooks/*, /api/instagram/tick, /api/commerce/tick, /api/learning/tick, /api/daily-cycle/tick from same-origin/owner-session checks. Owner console writes (/api/console/*) remain protected. Scheduler credential validation delegated to Foundation for /api/daily-cycle/tick.
+- B. Exempt all /api/* routes.
+- C. Not yet defined — recommend
+- X. Other
+
+Q4. How should the immediate Instagram token deletion be designed?
+- A. On owner disconnect or token revocation, Foundation deletes stored Instagram access token from SecretRecord immediately and permanently, triggered by InstagramChannel (U5). Completion confirmed to owner; audit records event without logging token. Idempotent.
+- B. Soft-delete with retention window.
+- C. Not yet defined — recommend
+- X. Other
+
+Q5. How should the setup checklist and gate be designed?
+- A. Ordered four steps (Instagram professional account -> Meta app -> model API key -> Razorpay), each with done/pending status and where it connects. Setup gate blocks content generation/publish/payment until all four complete, permissions/caps saved, and offer accepted. SetupChecklistCard and SetupProgress are U2 components rendered by U4 Queue, U6 Dashboard, U2 Settings.
+- B. Simplify to single "setup complete" boolean.
+- C. Not yet defined — recommend
+- X. Other
+
+Q6. How should the console shell and sign-in be designed?
+- A. Single-owner sign-in (/signin, email+password, no sign-up/second-account path), landing on /console/approvals. Console shell with navigation, accessibility baseline (WCAG 2.1 AA, 44x44 touch targets, keyboard navigation, focus indicators, contrast 4.5:1 text / 3:1 controls). Settings screen (/console/settings) with PermissionModeForm, connection status incl. insights permission, caps progress, ordered setup steps when connections incomplete.
+- B. Multi-user auth with roles.
+- C. Not yet defined — recommend
+- X. Other
+
+Q7. How should the caps view be designed?
+- A. Caps view shows Rs 10/day IST reset, Rs 500 lifetime cap, integer paise, daily remaining, lifetime remaining, spend-unknown indicator ("unknown" not Rs 0), and paused state. CapReachedBanner is U2 component (sole host, consumed exclusively by U6 Dashboard). No cap banner on Settings.
+- B. Show only single "cap reached" boolean.
+- C. Not yet defined — recommend
+- X. Other
+
+Reply with the seven letters or your own words.

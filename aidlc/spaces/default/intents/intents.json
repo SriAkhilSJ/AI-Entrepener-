@@ -6,5 +6,19 @@
     "scope": "mvp",
     "status": "complete",
     "request": "af07609c"
+  },
+  {
+    "uuid": "01a2857d-1384-7d40-8d1f-5fbfd490ba58",
+    "slug": "probe",
+    "dirName": "261217-probe",
+    "scope": "feature",
+    "status": "archived"
+  },
+  {
+    "uuid": "01a2857e-a801-725f-9119-f432dc1eba07",
+    "slug": "first-rupee",
+    "dirName": "261217-first-rupee",
+    "scope": "feature",
+    "status": "in-flight"
   }
 ]

@@ -1,0 +1,11 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-loop-skeleton",
+  "version": 1,
+  "writes": [
+    { "path": "tests/fixtures/skeleton.ts" },
+    { "path": "tests/skeleton/helpers.ts" },
+    { "path": "tests/skeleton/loop.test.ts" },
+    { "path": "tests/skeleton/seams.test.ts" }
+  ]
+}

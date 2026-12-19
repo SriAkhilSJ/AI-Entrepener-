@@ -2,24 +2,24 @@
 
 ## Run Record
 
-- Date: 2026-12-12
-- Commit: 980a9b324b919a51e904e7aa192214691ac69592
-- Kind: full rescan of the unrecorded project-root repository
-- Performed by: aidlc-developer-agent (Reverse Engineering, collaborators off:
-  scan and synthesis in one pass)
-- Depth: Standard; breadth: full, paths `./`
+- Date: 2026-12-18
+- Commit: 6d8fcd34812738db8c583d1013a25d07ca41b70f
 
-The scan read the application source, migrations, tests, configuration and CI. It
-did not run the test suite, the build or the app, and did not open build output,
-dependencies, environment files or the AI-DLC workspace.
+Notes: full rescan of the unrecorded project-root repository
+(`AI-Digital-Marketing-Money-Machine`), performed by `aidlc-developer-agent`
+(collaborators off: scan and synthesis in one pass), intent `first-rupee`,
+depth Standard. Scan-only: no tests, build, lint or app start were run. AI-DLC
+tooling, `.env`/`.env.local`, build output, dependency folders and caches were
+not opened. See `inception/reverse-engineering/developer-scan.md` in the intent
+record for the detailed coverage list.
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
 kind: full
-intent: ai-digital-business
-fingerprint: bacbf78d5e03c51323bf2c1efd741579efcda6f4
+intent: first-rupee
+fingerprint: b1acc581060af7f1b213398615336969eddc823e
 analyzed:
   paths:
     - ./
@@ -37,9 +37,19 @@ analyzed:
     - mind
     - shop
     - face
+    - u1-foundation
+    - u2-runtime
+    - u3-brain
+    - u4-content
+    - u5-instagram
+    - u6-commerce
+    - u7-learning
+    - u8-console
+    - u9-operations
     - app
     - ui
     - middleware
+    - scripts
 shallow:
   paths:
     - demo/

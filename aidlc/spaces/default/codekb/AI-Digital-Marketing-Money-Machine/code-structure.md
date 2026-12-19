@@ -5,204 +5,217 @@
 ```
 .
 ├── src/
-│   ├── app/            Next.js App Router: pages, client components, route handlers
-│   ├── db/             schema, engine switch, index register, seed/reset
-│   ├── foundation/     the five units, one folder per capability
-│   ├── shared/         Result/Failure, errors, redacting logger, zod boundary schemas, env access
-│   ├── ui/             four presentational components + design tokens
-│   └── middleware.ts   edge origin check + cookie signature
-├── tests/              vitest suites by layer, Playwright e2e, shared fixtures
-├── drizzle/            generated SQL migrations 0000–0006 and snapshots
-├── scripts/            quality-probe.mjs (one-off, not part of the app)
-├── demo/               static HTML design demo (not built, not linted)
-├── .github/workflows/  one CI job
-├── package.json, tsconfig.json, next.config.mjs, eslint.config.mjs
+│   ├── app/                    Next.js App Router: 19 page/layout files, 78 route.ts files, client components
+│   │   ├── api/                99 HTTP method handlers (legacy + new units)
+│   │   ├── console/            U8 Console pages (portfolio, approvals, project, brain, studio, settings)
+│   │   └── ...                 Legacy pages: /, /signin, /setup, /queue, /activity, /weekly, /sales,
+│   │                           /settings, /connection, /buy/[token], /download/[token], /go/[token] route
+│   ├── components/console/     U8 console UI: shell, primitives, screens, client islands
+│   ├── db/                     Shared database client + legacy 34-table schema, indexes, seeds
+│   ├── foundation/
+│   │   ├── db/                 u1 unit DB re-export + tenancy scope() + u1/u2..u7 schema files
+│   │   ├── audit/              u1 append-only audit writer, withAudit unit-of-work, audit page read
+│   │   ├── auth/               Shared session/password/request helpers + legacy guard + u1 owner-session/profile
+│   │   ├── session/            u1 owner session store
+│   │   ├── secret/             u1 encrypted secret store + AES-256-GCM crypto-box
+│   │   ├── project/            u1 project repo + closed lifecycle transition table
+│   │   ├── connection/         u1 Instagram connection binding store
+│   │   ├── recovery/           u1 snapshot export/import
+│   │   ├── ledger/             u2 money gate, caps view
+│   │   ├── jobs/               u2 job store + runner
+│   │   ├── provider/           u2 provider hub, selection, HTTP clients, console operation ports
+│   │   ├── media/              u2 media storage port (memory/Supabase) + media/delivery grants
+│   │   ├── reconcile/          u2 reconciliation sweep
+│   │   ├── brain/              u3 research desk, strategy maker, grounded ask, decision store
+│   │   ├── content/            u4 content repo, renderer/render service, evaluator, reviewDesk, approvalGate
+│   │   ├── instagram/          u5 publication, DM, comments, insights, webhook, connection, client
+│   │   ├── commerce/           u6 offers, listings, checkout, webhooks, delivery, refunds, affiliate,
+│   │   │                       commissions, content deals, privacy, retention, outbox, tick, read models
+│   │   ├── learning/           u7 metrics vault, playbook, weekly analysis, experiment, plan change, tick
+│   │   ├── console/            u8 console view builders, session, validation, errors, format, UI state
+│   │   ├── operations/         u9 backup/restore crypto, exporter, storage, alerts, readiness, log, service
+│   │   ├── clock/ chronicle/ facts/ queue/ rules/ workspace/   Legacy single-owner foundation core
+│   │   ├── voice/ mind/ shop/ face/                             Legacy u2–u5 units (retired foundation)
+│   ├── ui/                     Four presentational components + design tokens CSS
+│   ├── shared/                 Result/Failure, error catalog, redacting logger, zod schemas, env, contracts/v1
+│   └── middleware.ts           Edge origin check + cookie signature gate
+├── tests/                      242 TS files (224 *.test.ts / *.spec.ts), by layer + e2e + fixtures
+├── drizzle/                    15 SQL migrations 0000–0013 + meta journal/snapshots (to 0006)
+├── scripts/                    ops*.mjs (U9), console-budget.mjs, console-timing.mjs, quality-probe.mjs
+├── docs/ops-runbook.md         U9 operations runbook
+├── demo/index.html             Static design demo (not built/linted)
+├── .github/workflows/          ci.yml, ops-backup.yml, ops-drill.yml
+├── package.json, package-lock.json, tsconfig.json, next.config.mjs, eslint.config.mjs
 ├── vitest.config.ts, playwright.config.ts, drizzle.config.ts
-├── README.md, .env.example, AGENTS.md, opencode.json
+├── .env.example, README.md
+└── fix-aidlc-console-flash.ps1 (AI-DLC/opencode tooling helper, not app code)
 ```
 
-20,160 lines of TypeScript/TSX under `src/`, 15,915 under `tests/`; 89 files under
-`tests/` of which 71 are vitest suites and 10 are Playwright specs.
+Observed scale (read from disk, not built): 318 `.ts`/`.tsx` files under `src/`
+(~72,500 lines), 242 files under `tests/` (~59,700 lines), 170 files under
+`src/foundation/`, 78 `route.ts` files / 99 method handlers, 19
+`page.tsx`/`layout.tsx` files.
 
 ## File classification
 
-### `src/app` — pages, route handlers, client components
+Use the categories from `code-analysis-guide.md`:
+
+### `src/shared` — Utility / Model / Configuration
 
 | File | Category | Responsibility |
 |---|---|---|
-| `layout.tsx` | Controller/View | Shell; reads pause, heartbeat and connection to render four site-wide banners |
-| `page.tsx` | Controller/View | Dashboard; owner check then `dashboardView`, embeds `/weekly` and `/sales` in `Suspense` |
-| `blocks.tsx` | View/Utility | Money, reach, waiting, today blocks; `CLICKS_DEFINITION` copy |
-| `nav.tsx` | View | Navigation links |
-| `run-now-button.tsx` | Client/View | One press → `POST /api/run`; prints the run's own sentence in a live region |
-| `queue/page.tsx` | Controller | `listQueue` + `suggestedSlot` |
-| `queue/queue-board.tsx` | Client/View | Approve with a time picker, edit, reject, re-time, "did it post?" |
-| `activity/page.tsx` | Controller | `readActivity`, 100 newest |
-| `weekly/page.tsx` | Controller | `weeklyView`, previous sales, spend, pause summary |
-| `weekly/last-change-card.tsx`, `weekly/pause-summary.tsx` | View | The measured change; the two paused choices |
-| `sales/page.tsx` | Controller | `retryPendingFacts` + `reconcilePayments`, then overview, fold, refunds, orphans |
-| `sales/needs-attention.tsx`, `sales/resend-link.tsx` | Client/View | PAID-NOT-DELIVERED list and one-tap deliver; re-send a link |
-| `settings/page.tsx`, `settings/settings-form.tsx` | Controller + Client | Niche, cap, pause/resume, export link |
-| `connection/page.tsx`, `connection/connection-panel.tsx` | Controller + Client | Three states, paste/verify/disconnect, history |
-| `setup/page.tsx`, `setup/setup-steps.tsx` | Controller + Client | Connect step (informational) and niche save |
-| `signin/page.tsx`, `signin/signin-form.tsx` | Controller + Client | One account, no sign-up |
-| `buy/[token]/page.tsx`, `buy/[token]/pay-button.tsx` | Controller + Client | Buyer page; pay posts to `/api/checkout` |
-| `download/[token]/page.tsx` | Controller | Four delivery checks, order reference, download button |
-| `api/auth/route.ts` | Controller | `POST` sign in / sign out |
-| `api/queue/route.ts` | Controller | `POST` five owner actions |
-| `api/settings/route.ts` | Controller | `GET` settings; `POST` setNiche, setDailyTokenCap, pause, resume |
-| `api/run/route.ts` | Controller | `POST` manual run, owner-only, one a minute |
-| `api/tick/route.ts` | Controller | `POST` clock; tick token; registers u2/u3/u4 handlers |
-| `api/connection/route.ts` | Controller | `GET`, `POST`, `DELETE` the Instagram link |
-| `api/plan-change/route.ts` | Controller | `POST` revert, changeNiche, stop |
-| `api/checkout/route.ts` | Controller | `POST` create a provider payment link |
-| `api/deliver/route.ts` | Controller | `POST` owner delivers a paid order |
-| `api/download/[token]/route.ts` | Controller | `GET` stream the file, count the download |
-| `api/export/route.ts` | Controller | `GET` stream the JSON export |
-| `api/health/route.ts` | Controller | `GET` app/db/lastTickAt/version |
-| `api/webhook/payment/route.ts`, `api/webhook/refund/route.ts` | Controller | `POST` signed provider events |
-| `go/[token]/route.ts` | Controller | `GET` click-out then redirect to the stored target |
+| `result.ts` | Model/Utility | `Failure {code, message, retryable}` and `Result<T>` ok/fail helpers |
+| `errors.ts` | Model/Configuration | Closed `ERROR_CODES` + plain owner sentences |
+| `logger.ts` | Utility | Single redacting structured logger (only allowed `console` user in `src/`) |
+| `schemas.ts` | Model/Utility | Zod boundary schemas (drafts, queue actions, settings, auth, facts, etc.) |
+| `env.ts` | Configuration | Required/optional env readers, model/payment config or null, live flags |
+| `contracts/v1.ts` | Model/Utility | Canonical content hashing for C9/C10 (publish, DM, refund, review hashes) |
 
-### `src/db`
+### `src/db` — Model / Configuration / Test
 
 | File | Category | Responsibility |
 |---|---|---|
-| `schema.ts` | Model/Entity | 34 tables, 24 enums, checks, indexes, relations, inferred types |
-| `client.ts` | Configuration/Repository | One handle, two engines; `setDb` test seam; `withTransaction` |
-| `indexes.ts` | Configuration | The readable index register asserted against `pg_indexes` |
-| `seed.ts` | Test/Fixture | Deterministic fixtures; `reset`; refuses `NODE_ENV=production` |
+| `schema.ts` | Model/Entity | Legacy/retired 34 tables + 27 enums, checks, indexes, relations |
+| `client.ts` | Configuration/Repository | One process DB handle; `postgres` via `pg` or `pglite`; `setDb`, `openDb`, `withTransaction`, PGlite migration concatenation |
+| `indexes.ts` | Configuration | Legacy index register asserted against `pg_indexes` |
+| `seed.ts`, `seed-u1.ts`, `seed-console.ts` | Test/Fixture | Deterministic fixtures/reset, refuse `NODE_ENV=production` |
 
-### `src/foundation/auth`
-
-`guard.ts` (middleware/authority: branded `OwnerSession`), `session.ts` (HMAC
-cookie over a DB row, 30 days, 1-minute touch), `password.ts` (argon2id via native
-bindings, PHC parsing), `rate-limit.ts` (Postgres bucket, 5/min default),
-`request.ts` (JSON read, same-origin, session read, constant-time compare,
-response helpers). Categories: Service/Utility plus one Middleware.
-
-### `src/foundation/workspace`
-
-`settings.ts` — the one row: niche, model block, daily token cap, pause/resume.
-`getSettings` requires an `OwnerSession`; `pause` accepts any actor; `resume`
-requires the owner.
-
-### `src/foundation/queue`
+### `src/foundation/db` — Model / Configuration / Middleware(guard)
 
 | File | Category | Responsibility |
 |---|---|---|
-| `states.ts` | Model | The 11 states, the 11 decisions, the 16 events, state sets |
-| `transitions.ts` | Model/Service | The transition table as data plus a pure lookup |
-| `decide.ts` | Service | `enqueue`, `approve`, `edit`, `reject`, `reapprove`, `resolveUnknown`, `waitingItems`, `rejectionsSince` |
-| `take.ts` | Repository/Service | `peekDue`, `takeApproved` (atomic consume), attempts, C2 result, decisions, `listQueue`, `recordProduct` |
-| `sweep.ts` | Service | Expire (48 h), missed (1 h), stranded (15 min), plan-change apply, `hold` |
-| `readiness.ts` | Service | Per-kind readiness with injectable ports |
-| `suggestion.ts` | Service | Suggested posting time from history, owner choices, or 18:00 IST fallback |
+| `client.ts` | Configuration/Repository | Re-exports shared handle; adds `transaction()` and `STATEMENT_TIMEOUT_MS = 5_000` |
+| `tenancy.ts` | Middleware/Guard | Branded `ProjectId`; `scope(raw)` validates UUID and returns `{projectId, where(table)}`; `MissingProjectScope` |
+| `env.ts` | Configuration | u1 required env check (`DATABASE_URL`, `SESSION_SECRET`, `DATA_KEY_V1`, `APP_ORIGIN`) |
+| `indexes.ts` | Configuration | u1 index register |
+| `schema.ts` | Model/Entity | u1 7 tables (`project`, `project_setting`, `lifecycle_state`, `owner_session`, `secret`, `instagram_connection`, `audit_entry`) |
+| `u2-schema.ts` | Model/Entity | u2 15 tables (jobs, provider config/evals/estimates, caps/reservations/settlements, exceptions/holds/overages, operations, over-cap authorizations, operation confirmations, media objects, delivery grants) |
+| `u3-schema.ts` | Model/Entity | u3 7 tables (research reports, opportunities, affiliate candidates, sources, strategies, creative briefs, decision records) |
+| `u4-schema.ts` | Model/Entity | u4 7 tables (content plans/items, render jobs, evaluations, review items, approvals, authorizations) |
+| `u5-schema.ts` | Model/Entity | u5 6 `instagram_*` tables (publications, insight snapshots, comments, conversations, dm messages, webhook events) |
+| `u6-schema.ts` | Model/Entity | u6 15 `commerce_*` tables (offers, listings, affiliate links, click-outs, buyers, checkouts, sales, deliveries, refunds, commission imports, content deals, retention policies, data requests, webhook events, fact outbox) |
+| `u7-schema.ts` | Model/Entity | u7 7 `learning_*` tables (metric facts/daily, playbook entries/evidence, weekly analyses, plan changes, experiments) |
 
-### `src/foundation/rules`
+Totals across schema files: **98 `pgTable` declarations, 87 `pgEnum`
+declarations**: the legacy 34-table schema and the newer 64-table project-scoped
+schema coexist.
 
-`rules.ts` — R1–R7 as data over `{text, claims}` with plain sentences;
-`check.ts` — one check, three moments (`draft`, `product`, `publish`), writes a
-`finding` and an activity line, fails closed.
+### `src/foundation/*` — Service / Repository / Utility / Configuration
 
-### `src/foundation/facts`
+| Folder | Generation | Category | Key files & patterns |
+|---|---|---|---|
+| `audit/` | u1 | Repository/Service/Utility | `writer.ts` (`appendAudit` insert-only), `unit-of-work.ts` (`withAudit` enforces exactly-one audit in transaction), `page.ts` keyset audit page |
+| `auth/` | mixed | Service/Middleware/Utility | Legacy `guard.ts` (`OwnerSession` brand), `session.ts` (HMAC cookie + WebCrypto), `password.ts` (argon2id PHC), `rate-limit.ts` (Postgres bucket), `request.ts` (JSON/origin/response helpers); new `owner-session.ts` (u1 branded session), `owner-profile.ts` (read-only owner identity) |
+| `session/` | u1 | Repository | `store.ts` — `owner_session` row issue/read/slide/revoke (30-day sliding) |
+| `secret/` | u1 | Service/Utility | `crypto-box.ts` AES-256-GCM with key-version AAD; `store.ts` owner-scoped `get/put/remove/list`, no row read-back |
+| `project/` | u1 | Repository/Service | `repo.ts` owner-bound project CRUD/settings/lifecycle + audit; `lifecycle.ts` closed transition table |
+| `connection/` | u1 | Repository | Instagram account binding (`provider_account_id` unique) |
+| `recovery/` | u1 | Service | `snapshot.ts` export/import with SHA-256 verify before transaction |
+| `ledger/` | u2 | Service/Repository | `ledger.ts` reserve/settle/release/exception/overage/over-cap algorithms; `caps-view.ts` console read model |
+| `jobs/` | u2 | Service/Repository | `store.ts` enqueue/status/list; `runner.ts` claim (`FOR UPDATE SKIP LOCKED`), lease/attempt/retry jitter |
+| `provider/` | u2 | Service/Adapter/Configuration | `hub.ts` reserve→dispatch→settle; `selection.ts` quality-first; `clients/{http,openai,openrouter,index}.ts`; `operations.ts` console confirmation/overcap/provider switch |
+| `media/` | u2 | Service/Adapter | `storage.ts` `MediaStorage` port (memory + Supabase REST adapter); `store.ts` project-scoped media + HMAC delivery grants (7 days/5 downloads) |
+| `reconcile/` | u2 | Service | `sweep.ts` batch reconciliation of stale operations |
+| `brain/` | u3 | Service/Repository/Utility | `researchDesk.ts`, `strategyMaker.ts`, `brainAsk.ts`, `grounding.ts`, `sourceGuard.ts`, `searchPlan.ts`, `brainRepo.ts`, `decisionStore.ts`, `metricsPort.ts`, `runtime.ts` |
+| `content/` | u4 | Service/Repository/Adapter | `contentRepo.ts`, `renderer.ts` (PNG/MP4 via zlib + `h264-mp4-encoder`), `renderService.ts` (job orchestration, Canva/Gemini seams), `evaluator.ts` (ProviderHub reasoning scores), `reviewDesk.ts` (cross-project queue + decisions), `approvalGate.ts` (single-use 15-min tuple-bound auth), `runtime.ts` |
+| `instagram/` | u5 | Service/Repository/Adapter | `publication.ts` (publish + reconciliation/ManualReview), `dm.ts` (24h window, approved replies), `comments.ts`, `insights.ts`, `webhook.ts` (raw HMAC), `connection.ts`, `client.ts` (C10 Graph client + reconciliation reads), `repo.ts`, `runtime.ts`, `tick.ts` |
+| `commerce/` | u6 | Service/Repository/Adapter | `listing.ts`, `checkout.ts`, `webhook.ts`, `delivery.ts`, `refund.ts`, `affiliate.ts`, `commissionImport.ts`, `contentDeal.ts`, `privacy.ts`, `retention.ts`, `outbox.ts`, `readModels.ts`, `repo.ts`, `paymentClient.ts` (C11 Razorpay), `runtime.ts`, `tick.ts`, `config.ts`, `errors.ts`, `refundKey.ts` |
+| `learning/` | u7 | Service/Repository/Utility | `metricsVault.ts` (C7 MetricsPort), `playbook.ts`, `weeklyAnalysis.ts`, `experiment.ts`, `planChange.ts`, `domain.ts` (pure helpers), `repo.ts`, `readModels.ts`, `runtime.ts`, `tick.ts`, `validation.ts`, `errors.ts` |
+| `console/` | u8 | Controller-view/Utility | `portfolioView.ts`, `approvalsView.ts`, `projectView.ts`, `studioView.ts`, `brainView.ts`, `settingsView.ts`, `types.ts` (safe DTOs), `session.ts` (page owner gate), `validation.ts` (strict zod), `errors.ts` (closed mapping/log), `format.ts`, `safe-link.ts`, `sections.ts`, `ui-state.ts` |
+| `operations/` | u9 | Service/Utility/Adapter | `crypto.ts` (AES-256-GCM envelope + manifest), `exporter.ts` (generic logical export/import/checksums), `storage.ts` (artifact adapters + retention math), `alerts.ts`, `audit.ts`, `checks.ts`, `readiness.ts`, `log.ts`, `service.ts`, `types.ts`, `time.ts`, `health-config.ts`, `errors.ts` |
+| `workspace/`, `queue/`, `rules/`, `facts/`, `clock/`, `chronicle/` | legacy u1 | Service/Repository/Model | `workspace/settings.ts`; `queue/{states,transitions,decide,take,sweep,readiness,suggestion}.ts`; `rules/{rules,check}.ts`; `facts/{write,read,fold}.ts`; `clock/{registry,tick,pending}.ts`; `chronicle/append.ts` |
+| `voice/`, `mind/`, `shop/`, `face/` | legacy u2–u5 | Service/Repository/Adapter | `voice/{connection,publish,read,store,registration,platform/*}.ts`; `mind/{run,drafts,angle,playbook,weekly,stopLoss,store,image,registration,model/*}.ts`; `shop/{manufacture,pdf,storage,delivery,checkout,links,webhooks,store,registration,provider/*}.ts`; `face/{dashboard,format,export}.ts` |
 
-`write.ts` (idempotent fact writers), `read.ts` (`factsSince` across five tables
-on their own timestamps, `approvedPlanChangesSince`), `fold.ts` (`foldMoney`,
-`moneySummary`, `foldReach`, `reachSummary`, `usageSummary`, `tokensUsedOn`,
-`estimateCost`, `dateKeyInIst`, the ₹500 cap).
+### `src/app` — Controller / View / Middleware
 
-### `src/foundation/clock`
+- **Server pages/layouts** (`page.tsx`, `layout.tsx`) are thin controllers: read
+  session/cookies, redirect on failure, call a view/service read, render
+  components.
+- **Route handlers** (`route.ts`) are thin controllers: auth guard first
+  (`guard()`/`consoleGuard`/`requireOwner`/tick-token/raw-body HMAC), same-origin
+  on writes, strict zod parsing, call unit service, map known errors to closed
+  codes/HTTP statuses, never expose stack or raw rows.
+- **Client components** (`'use client'`) post JSON to route handlers and render
+  server-provided view models (`queue-board`, `settings-form`, `run-now-button`,
+  `pay-button`, `signin-form`, console `islands.tsx`/`shell.tsx`).
+- **Shared API helpers**: `src/app/api/projects/shared.ts` (`guard`,
+  `refusalFor`), `commerce/shared.ts`, `learning/shared.ts`, `console/shared.ts`
+  (`consoleGuard`, `readStrictBody`, `ownedProject`, `consoleRefusal` with HTTP
+  status map).
+- **`src/middleware.ts`** — edge gate: same-origin on state-changing requests
+  except `PUBLIC_API` (`/api/health`, `/api/ready`, `/api/tick`, `/api/auth`,
+  `/api/webhook`, `/api/checkout`) and `/api/console/*`; cookie-signature check
+  for `/api/projects*` and protected pages (`/queue`, `/activity`, `/settings`,
+  `/setup`, `/weekly`, `/sales`, `/console`).
 
-`registry.ts` (jobs + ports, module-global registry), `tick.ts` (the ordered tick,
-IST helpers, `triggerManufacture`, `startRun`, `maintenancePass`), `pending.ts`
-(pending manufacture triggers stored whole, drained after resume).
+### `src/components/console`, `src/ui` — View / Static
 
-### `src/foundation/chronicle`
+- `components/console/shell.tsx` (client shell, project switcher, create-project
+  dialog, focus-trapped drawer), `primitives.tsx` (Panel, KpiCard, StatusBadge,
+  Banner, Skeleton, EmptyState, InlineChart, SafeAnchor, Money, Table),
+  `screens.tsx` (Portfolio/Approvals/Project/Studio/Brain/Settings screens),
+  `islands.tsx` (24 interactive client islands for console writes).
+- `ui/{banner,button,empty,field}.tsx` + `tokens.css` (legacy design
+  primitives); `app/console/console.css`.
 
-`append.ts` — append-only activity log, heartbeat write and 30-minute health read,
-activity reads, `hasActionSince`.
+### `scripts`, `drizzle`, `tests`, `demo` — Tooling / Migration / Test / Static
 
-### `src/foundation/voice`
-
-| File | Category | Responsibility |
+| Path | Category | Notes |
 |---|---|---|
-| `connection.ts` | Service | `not_connected` / `connected` / `needs_reauthorisation`; connect, disconnect, `markNeedsReauthorisation`, `tokenFor` |
-| `publish.ts` | Service | The publish handler: idempotence, connection, text/hashtags/buy-link/image checks, one platform call, C2 report |
-| `read.ts` | Service | Reconcile pending publications, apply owner answers, comments cursor, reach cadence, single-flight |
-| `store.ts` | Repository | `account_link`, `connection_check`, `publication` rows |
-| `platform/client.ts` | Adapter | Graph HTTP: verify, container, publish, reply, comments, insights, image HEAD |
-| `platform/credentials.ts` | Utility | AES-256-GCM encrypt/decrypt, token normalisation, secret scrubbing |
-| `platform/shapes.ts` | Model | zod shapes for Graph answers, plain-sentence mapping |
-| `registration.ts` | Configuration | Registers `publish` and `read` |
+| `scripts/ops*.mjs` + `ops.d.mts`/`console-budget.d.mts`/`console-timing.d.mts` | Tooling | Plain Node 22 ESM ops runtime, backup/watch/drill/restore/monitor, console budget and timing gates |
+| `scripts/quality-probe.mjs` | Tooling (one-off) | Reads `.env` and can call the live model; not in npm scripts |
+| `drizzle/0000..0013*.sql`, `meta/_journal.json`, `meta/*_snapshot.json` | Migration | 15 SQL files; journal has 15 entries; snapshots stop at 0006 |
+| `tests/**` | Test | Vitest suites by layer, `tests/setup.ts` PGlite harness, fixtures/stubs, Playwright e2e suites |
+| `demo/index.html` | Static/Asset | Static design demo; ignored by eslint |
 
-### `src/foundation/mind`
+## Code patterns
 
-| File | Category | Responsibility |
-|---|---|---|
-| `run.ts` | Service | One run: pause, budget, facts, angle, model call, caps re-check, trim, check, queue, record; run lease |
-| `drafts.ts` | Service | Completeness, source validation (https, allowlist, DNS, no redirect, 5 s), price ladder, limits, C4 hand-off |
-| `model/client.ts` | Adapter | OpenAI-compatible chat call, 45 s, live-host refusal, failure sentences |
-| `model/prompt.ts` | Utility | Fixed prompt shape with untrusted comment block |
-| `model/shapes.ts` | Model | zod draft schemas; a model-written price is not a field |
-| `angle.ts` | Service | Exactly one angle: playbook, approved change, a follower's question, or a new test |
-| `image.ts` | Utility | 5×7 font, template painting, hand-written JPEG encoder, local/R2 store |
-| `playbook.ts` | Service | `uses`/`wins` per pattern, confidence, retirement, `advancePlaybook` |
-| `weekly.ts` | Service | Week bounds, `summariseFacts`, gate values, weakest gate, proposal/revert, measure outcome, `weeklyView` |
-| `stopLoss.ts` | Service | Four-week counter, one pause write, `resetOnOwnerResume` |
-| `store.ts` | Repository | `run`, `playbook_entry`, `weekly_analysis`, `plan_change`, `stop_loss_state`, `run_lease` |
-| `registration.ts` | Configuration | Registers `run` and `missed_run`, holds the test seam for the run context |
+1. **`Result<T, Failure>` at service boundaries** (legacy and shared helpers):
+   explicit ok/fail without throwing; newer units often use typed Error classes
+   with closed `code` enums (`CommerceError`, `ContentError`, `LearningError`,
+   `MoneyError`, `ProviderError`, `InstagramError`, `OpsError`) mapped at the
+   route layer via closed status tables.
+2. **Branded authority types**: `OwnerSession` (legacy and u1),
+   `ProjectId`/`ProjectScope` (`scope()`); type-level enforcement rather than
+   reusable booleans.
+3. **Thin controllers + shared guards**: auth/origin/body validation is first in
+   every handler; helpers return a ready refusal `Response` or a guarded
+   `{ db, owner }`; handlers never parse secrets or leak raw rows.
+4. **Repository + project scope**: every newer repository starts queries from
+   `scope(projectId)` or `requireOwnedProject(db, ownerId, raw)`; keyset
+   pagination capped (commonly ≤ 50).
+5. **Transactional audit invariant**: `withAudit` in u1; newer unit services
+   call `appendAudit(tx, ...)` inside the same `transaction(...)` as domain
+   writes (insert-only table with DB trigger).
+6. **Fixed-order locking and state-conditional updates**: ReviewDesk locks
+   `lifecycle_state → content_item → review_item → approval → authorization`;
+   approval consume revalidates tuple; jobs use `FOR UPDATE SKIP LOCKED`; refunds
+   claim `Dispatching` with a conditional single-row update; delivery counters
+   conditional update with check constraint.
+7. **Deterministic hashing/ids**: canonical JSON + SHA-256 helpers in
+   `shared/contracts/v1.ts` for publish/DM/refund/review hashes; deterministic
+   event/dedupe/fact ids; HMAC-signed tokens and raw-body signature verification
+   on webhooks.
+8. **Runtime dependency seams for tests**: each newer unit has `runtime.ts`
+   (e.g. `brain/runtime.ts`, `content/runtime.ts`, `instagram/runtime.ts`,
+   `commerce/runtime.ts`, `learning/runtime.ts`) resolving production deps
+   (`createProviderHub`, real PaymentClient/MediaStore/MetricsPort, clock,
+   logger) with injectable test stubs. Legacy units use `set*ForTest`/factory
+   setters and `setDb`.
+9. **Validation at every boundary**: zod schemas in routes and shared modules;
+   parsers for webhook/provider payloads; model outputs parsed and unknown
+   fields dropped.
+10. **Safe read models for U8 Console**: view builders compose unit read models
+    through `safeSection`/`dataOr`, return minimized DTOs with no secrets, tokens
+    or buyer PII; client islands call BFF routes that reuse the same validation.
+11. **Bounded tick workers**: explicit budgets/cutoffs (U5 10 jobs/15 s, U6 45 s
+    dedicated / ≤10 s slice, U7 20 projects/45 s/10 s per project) and
+    idempotency keys.
+12. **No raw HTML sinks / no string SQL**: ESLint bans `react/no-danger`; SQL
+    is Drizzle query-builder or sql template tagged expressions; `no-console`
+    allows only the shared logger (and scripts).
 
-### `src/foundation/shop`
-
-| File | Category | Responsibility |
-|---|---|---|
-| `manufacture.ts` | Service | Listing → PDF → product guardrail → store → `stat` → product rows → buy token |
-| `pdf.ts` | Utility | Minimal PDF writer and text extraction for the guardrail |
-| `storage.ts` | Adapter | `ProductStore` port; local directory or R2 with hand-signed SigV4; `MAX_PRODUCT_BYTES` |
-| `delivery.ts` | Service | Four checks, token mint/hash, `deliverSale`, fact ordering, re-send, streaming with `highWaterMark: 0`, `retryPendingFacts` |
-| `checkout.ts` | Service | Resolve the buy token, call the provider, return the checkout URL |
-| `provider/razorpay.ts` | Adapter | Payment link creation, payment listing, live-host refusal, 10 s timeout, no refund member |
-| `provider/signature.ts` | Utility | HMAC-SHA256 over raw body, constant time, 64 KB cap, capped body read |
-| `webhooks.ts` | Service | Gate, parse, confirmed-payment rule, sale insert, orphan handling, refund recording, `reconcilePayments` |
-| `links.ts` | Service | Buy and affiliate tokens, `/go` resolution, click-out fact |
-| `store.ts` | Repository | `shop_product`, `sale`, `delivery`, `link_token`, `click_out`, `refund`, `shop_orphan`, Sales-screen reads |
-| `registration.ts` | Configuration | Registers `manufacture` |
-
-### `src/foundation/face`
-
-`dashboard.ts` (four parallel reads + pause + freshness, no arithmetic),
-`format.ts` (paise → ₹ with Indian grouping, IST stamps, plurals; deliberately
-without `Intl`), `export.ts` (per-table field allowlists, batched generator, the
-exclusion note).
-
-### `src/shared`
-
-`result.ts` (the one `Failure` shape), `errors.ts` (plain message catalogue),
-`logger.ts` (single redacting logger), `schemas.ts` (every boundary payload and
-the C4 refusal), `env.ts` (required vs optional variables, per-unit config
-readers, the model/payment sentences).
-
-### `src/ui`
-
-`banner.tsx`, `button.tsx`, `empty.tsx`, `field.tsx`, `tokens.css`.
-
-## Code patterns used consistently
-
-- **`Result<T, Failure>` everywhere.** No boundary throws; routes map failures to
-  status codes; `failWith(code, sentence, retryable)`.
-- **Plain sentences as product copy.** Error messages are written for the owner,
-  centralised in per-module `*_SENTENCES` objects and quoted in tests.
-- **Dependency injection by setter, not by branch.** `setMindContextFactory`,
-  `setVoiceContextFactory`, `setShopContextFactory`, `setCheckoutProviderFactory`,
-  `setReconcileProviderFactory`, `setOwnerAnswerApplier`, `setDb`. Production code
-  contains no `if (test)` path.
-- **Ports for cross-unit reads.** `ReadinessPorts`, `ImageStore`, `ProductStore`,
-  `PlatformClient`, `ModelClient`, `PaymentProvider`.
-- **Data over control flow.** Transition table, rule list, index register, export
-  field map, price ladder, funnel options — all arrays/records a test can walk.
-- **Time is an argument.** `now: Date` is passed into nearly every function; only
-  routes and pages call `new Date()`.
-- **Idempotence by unique key.** Every fact `eventId`, `providerPaymentId`,
-  `weekStart`, `attemptId` on `publication`, one open attempt per item.
-- **Server components read, client components write.** Client files are the only
-  `'use client'` modules and all go through `fetch` to a route handler.
+No circular imports were observed in the main source reads; the shared
+`src/db/client.ts` is intentionally imported by both legacy modules and new
+units, and `src/foundation/auth/session.ts` cookie helpers are reused by u1
+`owner-session.ts` to keep the same cookie name/attributes.

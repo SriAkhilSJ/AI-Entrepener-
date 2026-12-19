@@ -1,0 +1,35 @@
+[OpenCode to AI-DLC Director: NFR Requirements Questions for u2-foundation-security-console]
+
+Stage: NFR Requirements for U2 u2-foundation-security-console. Before I generate performance-requirements.md, security-requirements.md, scalability-requirements.md, reliability-requirements.md, observability-requirements.md, tech-stack-decisions.md and traceability.json, please answer these 5 questions. Reply with the five letters (for example: 1A 2A 3A 4A 5A) or add corrections.
+
+Q1. What performance targets should U2 set?
+- A. Reuse existing performance posture: console JS budget <=180 KB gzipped, p95 navigation gate, existing query patterns. No new runtime path or live provider calls in U2. Auth checks and permission-mode reads are synchronous in-process lookups.
+- B. Add new performance targets for U2-specific operations.
+- C. Not yet defined — recommend
+- X. Other
+
+Q2. What security requirements should U2 inherit/add?
+- A. Reuse existing security boundaries: owner session + same-origin for console writes, provider signature for webhooks, dedicated scheduler credential for ticks, secret redaction, fail-closed cap/pause. No new authentication/authorization/encryption controls beyond what U2's functional design specifies (permission modes, token deletion, middleware exemption).
+- B. Add new security controls specific to U2.
+- C. Not yet defined — recommend
+- X. Other
+
+Q3. What scalability targets should U2 set?
+- A. No new scalability targets: single owner, single monolith deployable, single PGlite/Postgres handle. No new persistent data beyond permission-mode entities. Reuse existing DB handle and job runner.
+- B. Add new scaling patterns for U2.
+- C. Not yet defined — recommend
+- X. Other
+
+Q4. What reliability targets should U2 set?
+- A. Reuse existing reliability posture: append-only audit, transactional boundaries, PGlite/Postgres, free-tier backup/restore, fail-closed cap/pause. No new SLO/availability target. Permission requests expire gracefully (24h).
+- B. Add new availability/SLO targets for U2.
+- C. Not yet defined — recommend
+- X. Other
+
+Q5. What observability requirements should U2 set?
+- A. Reuse existing observability: redacting structured logger, append-only audit entries, /api/health and /api/ready, CI console timing/budget. Audit entries for permission decisions, token deletion, cap state changes. No new metrics/dashboards/alerts.
+- B. Add new observability controls for U2.
+- C. Not yet defined — recommend
+- X. Other
+
+Reply with the five letters or your own words.

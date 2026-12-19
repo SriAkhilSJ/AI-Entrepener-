@@ -1,178 +1,152 @@
 # Code Quality Assessment — AI Founder
 
-No build, test run or app start was performed for this assessment. Everything
-below is read from source, configuration and the shipped SQL.
+No build, test run, lint or app start was performed for this assessment.
+Everything below is read from source, configuration, migrations and docs.
 
 ## Summary
 
 | Dimension | Rating | Evidence |
 |---|---|---|
-| Naming clarity | Good | Domain words are used literally: `queue_item`, `decision`, `attempt`, `finding`, `publication`, `shop_orphan`, `paid_not_delivered`. No abbreviations in table or column names; every module header explains *why* it exists |
-| Function size | Fair | Functions are single-purpose but long: `tick` (~150 lines), `manufacture` (~170), `publishItem` (~240), `handleRefundWebhook` (~110), `produceWeeklyAnalysis` (~140), `exportChunks` (872-line module of field maps). The "under 30 lines" ideal is not the project's convention |
-| Error handling | Good with two exceptions | Every boundary returns `Result`; pause, rules and unknown publish outcomes fail closed; catches never swallow silently in the core. Exceptions: several owner decisions are multi-statement without a transaction, and `GET /api/settings` catches without logging |
-| Test presence | Good | 71 vitest suites, ~2,443 `expect(` calls, 10 Playwright specs, an axe scan per screen, a planted-secret scan, a live-call refusal test |
-| Duplication | Fair | The price ladder and the IST offset are duplicated; most other repetition is deliberate (plain sentences per module, test fixtures) |
-| Dead code / unused surface | Fair | One unused table, one fact kind nothing writes, three dead config columns, two unused dependencies, unused env variables, a stale setup screen |
-| Documentation | Good | README is a 426-line product + architecture guide; every module carries a "why" header; comments name the rule (`BR2.1`, `C11`, `M1`) they implement. No OpenAPI/Swagger, no ADR folder in-repo |
-| Type safety | Good | `strict` + `noUncheckedIndexedAccess`; branded `OwnerSession`; zod at every boundary; only the DB handle needs a cast (`as unknown as Db` in three places) |
+| Naming clarity | Good | Domain terms are literal (`queue_item`, `decision`, `attempt`, `finding`, `publication`, `shop_orphan`, `paid_not_delivered`, `review_item`, `approval`, `authorization`, `commerce_*`, `learning_*`); folder/module names match business capabilities; every module carries a "why" header |
+| Function size | Fair | Many single-purpose functions, but large service files and long functions exist: `reviewDesk.ts` ~2,102 lines, `commerce/repo.ts` ~1,758, `contentRepo.ts` ~1,661, `ledger.ts` ~1,610, `learning/repo.ts` ~1,580, `dm.ts` ~1,395, `refund.ts` ~1,278, `publication.ts` ~1,160, `provider/operations.ts` ~1,114; no enforced size convention |
+| Error handling | Good | Closed error code sets per unit + plain sentences; `Result<T, Failure>` in legacy/shared; guards/origin/session before body parse; fail-closed pause/rules/publish outcomes; audit write failures roll back mutations; refunds reconcile with explicit owner resolution; only rare catch-and-continue paths (documented) |
+| Test presence | Good | 224 `*.test.ts`/`*.spec.ts` files (242 TS files in `tests/`), 15 Playwright specs, PGlite applied migrations + deterministic fixtures, 80%/80%/80%/75% coverage thresholds, axe accessibility scans, no-live-provider guards, security no-secrets test, ops contract tests |
+| Duplication | Fair | Two full generations coexist (legacy 34-table schema/units vs newer 64-table units), duplicate route concepts (`/api/webhook/*` vs `/api/webhooks/*`, `/api/connection` vs `/api/instagram`, `/api/queue` vs `/api/review`, `/api/settings` vs `/api/console/settings`), duplicated price ladder/IST offsets/approval semantics across generations; repetition also deliberate (test fixtures, plain sentences) |
+| Dead code / unused surface | Fair | `@noble/hashes` declared but unused; unread `.env.example` legacy vars; stale TODO header in `media/storage.ts:73`; one-off `scripts/quality-probe.mjs`; static `demo/index.html`; `fix-aidlc-console-flash.ps1` is AI-DLC tooling at root |
+| Documentation | Good | `README.md` 752 lines covers legacy foundation + new units through u6; `docs/ops-runbook.md` covers U9; extensive module/route doc comments; no OpenAPI, no ADR folder/CONTRIBUTING in-repo; README does not cover U7/U8/U9 |
+| Type safety | Good | `strict` + `noUncheckedIndexedAccess`; branded `OwnerSession` and `ProjectId`; zod boundaries; DB handle casts are localized (`as unknown as Db` in `src/db/client.ts`); one `eslint-disable` for hooks deps |
+| Security posture | Good with one edge-config caveat | Raw-body HMAC before parse on webhooks; signed/encrypted secrets; no token/secret/PII logs; strict CSP-like `react/no-danger` ban; closed rate limits; caveat: `middleware.ts` `PUBLIC_API` does not cover `/api/webhooks/*` or the newer `/api/*/tick` paths (would 403 without `Origin`) |
 
 ## Test coverage (read, not run)
 
-- **Unit/integration**: `npm test` → `vitest run`, node environment, one fork,
-  `tests/setup.ts` builds a real PGlite database from the shipped migrations and
-  seeds deterministic fixtures before each test.
-- **Coverage floor**: `npm run test:coverage` → thresholds lines 80, statements 80,
-  functions 80, branches 75 (`vitest.config.ts`).
-- **Coverage denominator**: `src/**/*.{ts,tsx}` **excluding** `src/app/**/page.tsx`,
-  `src/app/**/layout.tsx`, all `src/app/**/*.tsx`, `src/middleware.ts`, `src/ui/**`
-  and `src/db/seed.ts`. Route handlers, queue, rules, facts, clock, auth,
-  workspace, voice, mind, shop and shared *are* measured. The exclusion is
-  documented and the excluded surfaces are covered by the browser suite.
-- **Suites by layer** (file counts): `tests/api` 15, `tests/mind` 12,
-  `tests/shop` 12, `tests/voice` 7 + `tests/voice/platform` 3, `tests/queue` 5,
-  `tests/face` 5, `tests/facts` 3, `tests/clock` 2, and one each for `auth`,
-  `chronicle`, `db`, `rules`, `security`, `shared`, `workspace`.
-- **Browser suite**: 10 specs — `screens`, `dashboard`, `dashboard-empty`,
-  `buy`, `sales`, `weekly`, `paused`, `connection`, `disconnected`, `first-paint`.
-  Two dev servers: seeded on 3100, empty install on 3101 with its own `distDir`.
-  One worker because two browsers approving the same card would race.
-- **Notable test designs**: `tests/queue/invariants.test.ts` and
-  `transitions.test.ts` walk the table; `tests/shop/provider.test.ts` proves a live
-  provider client cannot be built; `tests/voice/ssrf.test.ts` covers image/affiliate
-  URL refusal; `tests/security/no-secrets.test.ts` plants a token in every place it
-  could travel; `tests/db/schema.test.ts` asserts every registered index exists.
-- **Gaps observed**: `npm run test:e2e` lists nine specs and omits
-  `tests/e2e/first-paint.spec.ts`, so that spec only runs when Playwright is
-  invoked directly. `tests/shared/units.test.ts` covers shared units; no suite
-  asserts `/api/export`'s table list against the schema itself beyond its own
-  held list (the README says the test now holds its own list — by design).
+- **Unit/integration**: `vitest run` → `tests/**/*.test.ts` in node environment,
+  single fork, `tests/setup.ts` builds PGlite from all `drizzle/*.sql` and
+  reseeds deterministic fixtures before each test; `freshDb` clears new unit
+  tables in FK-safe order.
+- **Coverage floor** (`vitest.config.ts`): v8 provider; thresholds lines 80,
+  statements 80, functions 80, branches 75; reporters text/text-summary/
+  json-summary in `./coverage`. Denominator includes routes, services,
+  repositories, queue/rules/facts/clock/auth/workspace/voice/mind/shop/face and
+  new units; excludes `src/app/**/page.tsx`, `layout.tsx`, all
+  `src/app/**/*.tsx`, `src/middleware.ts`, `src/ui/**`, `src/db/seed.ts`,
+  `*.d.ts`.
+- **Suites by directory** (count of `*.test.ts`/`*.spec.ts`): `tests/api` 34,
+  `tests/commerce` 16, `tests/ops` 16, `tests/console` 17, `tests/ledger` 14,
+  `tests/mind` 12, `tests/shop` 12, `tests/learning` 10, `tests/brain` 9,
+  `tests/content` 8, `tests/instagram` 9, `tests/voice` 7 (+`platform` 3),
+  `tests/face` 5, `tests/facts` 3, `tests/jobs` 3, `tests/media` 3,
+  `tests/provider` 3, `tests/db` 3, `tests/queue` 5, `tests/e2e` 15,
+  `tests/audit`/`auth`/`chronicle`/`reconcile`/`recovery`/`rules`/`security`/
+  `session`/`shared`/`tenancy`/`workspace` 1 each, `tests/queue` etc. Total
+  **224 test/spec files** plus helpers/fixtures = **242 TS files** under `tests/`.
+  Grep counts observed: ~1,854 `it(`/`test(` occurrences, >9,000 `expect(`
+  occurrences (not executed).
+- **Browser suite** (`playwright.config.ts`): `tests/e2e` with 15 `.spec.ts`
+  files; three projects/servers — seeded (3100), empty-install (3101,
+  `SEED_EMPTY_INSTALL=1`), console (3102, `SEED_CONSOLE_FIXTURE=1`); one worker,
+  retries 0, 60 s timeout, axe-core scans, console accessibility spec;
+  `npm run test:e2e` lists 14 specs and omits `tests/e2e/first-paint.spec.ts`
+  (runs only when Playwright invoked directly).
+- **Other gates**: `npm run test:shop:no-live` refuses live provider flags/clients;
+  CI workflow separately refuses live provider env flags and credential names;
+  `scripts/console-budget.mjs` JS budget gate; `scripts/console-timing.mjs`
+  production timing gate; security suite `tests/security/no-secrets.test.ts`;
+  tenancy isolation suite; ledger concurrency/reserve/settle/expiry suites;
+  ops backup/restore/drill/monitor/contract suites.
+- **Gaps observed from source**: `npm run test:unit` enumerates only legacy/older
+  folders (new unit folders excluded from that script though included in
+  `npm test`/coverage); `first-paint.spec.ts` omitted from `test:e2e`; middleware
+  tests do not appear to assert `PUBLIC_API` coverage for `/api/webhooks/*` or
+  `/api/*/tick`; no static dependency/audit step (`npm audit`, SCA/SAST) in CI.
 
-## Linting and formatting
+## Linting, formatting and type checking
 
 - **ESLint 9 flat config** (`eslint.config.mjs`): `next/core-web-vitals` +
-  `next/typescript`, plus `no-console` (allow `info`/`warn`/`error`, waived for the
-  logger), `react/no-danger`, `react/no-danger-with-children`. Tests relax
-  `no-explicit-any` and non-null assertions. The framework tree and `demo/` are
-  ignored.
-- **No formatter is configured** (no Prettier config, no format script). Formatting
-  is consistent by hand.
-- **Type check**: `tsc --noEmit` with the strict flags above, run first in CI.
+  `next/typescript`; `no-console` (`error`, allow `info`/`warn`/`error`) waived
+  for `src/shared/logger.ts` and `scripts/**/*.mjs`; `react/no-danger`,
+  `react/no-danger-with-children` errors; tests disable
+  `@typescript-eslint/no-explicit-any` and `no-non-null-assertion`; ignores
+  `.next`, `node_modules`, `coverage`, `drizzle`, playwright-report,
+  test-results, `next-env.d.ts`, AI-DLC trees, `demo/`.
+- **No formatter configured** (no Prettier/Biome config or format script).
+- **Type check**: `tsc --noEmit`, strict + `noUncheckedIndexedAccess` +
+  `noImplicitOverride` + `noFallthroughCasesInSwitch`; run first in CI.
+- **Markers found**: one `TODO(u2-runtime)` comment at
+  `src/foundation/media/storage.ts:73` (implementation now present below it; the
+  file header still calls the adapter a deliberate stub); one
+  `eslint-disable-next-line react-hooks/exhaustive-deps` at
+  `src/components/console/islands.tsx:450`. No `FIXME`/`HACK`/`XXX` markers
+  found in `src/`.
 
-## CI
+## CI/CD
 
-`.github/workflows/ci.yml` — one job on push to `main` and on every pull request:
-checkout → Node 22 + npm cache → `npm ci` → install Playwright chromium →
-**refuse a live payment flag or any payment key** → `npm run test:shop:no-live` →
-`npm run ci` (typecheck → lint → shop guard → coverage → build → e2e).
-Concurrency cancels superseded runs; 30-minute timeout. There is no separate
-staging deploy, no dependency audit step (`npm audit`), no CodeQL/Snyk, and no
-branch protection visible in the repo.
+- `.github/workflows/ci.yml`: one job on push `main`, pull requests and manual
+  dispatch; `ubuntu-latest`, 30-minute timeout; checkout, Node 22 + npm cache,
+  `npm ci`, Playwright chromium install; step refusing live provider flags
+  (`RAZORPAY_LIVE`, `INSTAGRAM_LIVE`, `MODEL_LIVE`) and credential env names
+  (`RAZORPAY_*`, `INSTAGRAM_ACCESS_TOKEN`, `META_ACCESS_TOKEN`, `MODEL_API_KEY`,
+  `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`); `npm run test:shop:no-live`;
+  `npm run ci` (typecheck → lint → shop guard → coverage → build → console
+  budget → e2e → console timing); uploads coverage summary + test-results
+  evidence for 7 days; concurrency cancels superseded runs; `permissions:
+  contents: read`.
+- `.github/workflows/ops-backup.yml`: scheduled 20:30 UTC daily encrypted backup
+  (plus Sunday weekly artifact) and 22:30 UTC missed-backup watch; GitHub
+  artifact retention 7/30 days; issues write for deduped alerts; uses secrets
+  `DATABASE_URL`, `BACKUP_ENCRYPTION_KEY`, optional key version/rotations,
+  `GITHUB_TOKEN`.
+- `.github/workflows/ops-drill.yml`: Sunday 21:30 UTC + `workflow_dispatch`;
+  downloads `backup-*` artifacts; isolated restore drill with production target
+  refusal; issues write.
+- **No deployment workflow** in `.github/workflows/`; `docs/ops-runbook.md`
+  describes Render free web service deploy on merge to `main`, external free
+  uptime monitor, smoke checks and rollback via dashboard redeploy.
+- **Branch protection / PR review / dependency audit / CodeQL** not visible in
+  repo files.
 
 ## Documentation quality
 
-- `README.md` is the product manual: nine screens, the connection's three words,
-  the run / weekly / stop-loss rules, the shop's four ideas, the dashboard, the
-  export, local setup, every command, the unit-scoped commands, and two "built
-  beyond the approved design" sections listing deliberate deviations.
-- Each module's header comment states the rule it implements and the constraint it
-  keeps ("nothing here writes a u1 table", "the token never comes back out of this
-  module", "no screen computes its own total"). That is why a newcomer can find
-  the invariant that matters without reading the whole file.
-- No `docs/` directory, no ADR folder, no OpenAPI document, no CONTRIBUTING. The
-  API contract lives in route comments and this CodeKB.
-- `AGENTS.md`, `aidlc/` and `.aidlc/` are AI-DLC tooling, not application docs.
+- `README.md` (752 lines): product manual for the legacy screens, connection,
+  daily run/weekly/stop-loss, shop, dashboard/export, local setup, commands,
+  unit-scoped commands, runtime/provider/ledger, Brain (u3), content pipeline
+  (u4), Instagram (u5), commerce (u6), architecture layout and deviations. Does
+  **not** describe U7 learning, U8 console, U9 operations (those live in module
+  headers, route comments and `docs/ops-runbook.md`).
+- `docs/ops-runbook.md`: owner prerequisites, scheduled backups/watch, restore
+  drill, owner-only local restore, monitoring/readiness, closed events/audit/
+  privacy rules, deployment/smoke/rollback, quotas/cost.
+- Module headers consistently state purpose, invariants and rule references
+  (`BR*`, `NFR*`, `C*`, `R1–R7`); route files document auth, inputs, effects.
+- No OpenAPI/Swagger, ADR directory, CONTRIBUTING or API reference generated in
+  the repo (API docs here are reverse-engineered). `AGENTS.md`/`aidlc/`/`.aidlc/`
+  are AI-DLC tooling, not application docs.
 
 ## Technical debt signals
 
 | # | Signal | Location | Impact |
 |---|---|---|---|
-| 1 | **No production account provisioning.** The only writer of `account` is `seed()`, which returns early when `NODE_ENV=production`; `OWNER_EMAIL` is in `.env.example` but never read | `src/db/seed.ts:109-125`, `src/db/client.ts:84`, `.env.example` | A production deploy has no way to create the one account. This is a release blocker, not a nicety |
-| 2 | **Owner decisions are not transactional.** `approve`, `edit`, `reject`, `reapprove`, `resolveUnknown` write a `decision` then `UPDATE` the item in separate statements, although the module header says "the write is one transaction". Only `enqueue` uses `withTransaction` | `src/foundation/queue/decide.ts:169-405` | A crash between the two writes leaves a decision the item state does not reflect; the approval rule then reads a decision the row ignores |
-| 3 | **`visit_fact` is never written in application code.** `publishVisitFact` is exported and tested but no route, handler or page calls it | `src/foundation/facts/write.ts:150` (only test callers) | The weekly funnel's `visits` gate always reads 0, so "visits per click" and "sales per visit" are degenerate in production |
-| 4 | **`schedules` table is dead.** Declared, seeded, exported; no application code inserts or reads it. The clock uses `queue_item.scheduled_for` + `schedule_consumed` instead | `src/db/schema.ts:265`, `src/db/seed.ts`, `src/foundation/face/export.ts:386` | Dead schema, dead export surface; a future reader will assume schedules are rows |
-| 5 | **The model block on Settings is display-only.** `workspace_settings.model_base_url`, `model_name`, `key_ref` are read and shown, never written by any route, and the model client reads only `MODEL_*` env | `src/db/schema.ts:148-150`, `src/app/settings/settings-form.tsx:88-90`, `src/foundation/mind/run.ts:143-145` | The owner sees a model configuration that does not drive the model |
-| 6 | **`/setup` is stale.** Step 1 hard-codes "Status: NOT CONNECTED", a disabled Connect button and the sentence "Publishing arrives with the next unit" although `/connection` and u2 shipped | `src/app/setup/setup-steps.tsx` | A first-run screen that contradicts the app's real state |
-| 7 | **Rate limiting is a read-then-write race** and keys on a client-supplied header | `src/foundation/auth/rate-limit.ts:34-61`, `src/foundation/auth/request.ts:82-89` | Concurrent attempts can exceed the cap; a forged `x-forwarded-for` changes the bucket when no trusted proxy strips it |
-| 8 | **Duplicated constants.** The price ladder is declared twice with identical values; the IST offset is redeclared in at least five modules | `src/foundation/mind/drafts.ts:32`, `src/foundation/shop/manufacture.ts:35`; IST in `clock/tick.ts`, `mind/run.ts`, `mind/weekly.ts`, `mind/playbook.ts`, `queue/suggestion.ts`, `face/format.ts` | Silent drift: changing one ladder rung leaves the other behind |
-| 9 | **Whole-table aggregates.** `moneySummary` and `usageSummary` select every fact row and fold in JS; `waitingCount` selects every waiting row to count it | `src/foundation/facts/fold.ts:129-139, 283-310, 142-149` | Fine for one owner's ledger, a scan-and-fold per dashboard render as data grows |
-| 10 | **Silent catch on a settings read** | `src/app/api/settings/route.ts:45-50` | A database fault is reported to the owner but never logged |
-| 11 | **`Intl` in one screen only** | `src/app/activity/page.tsx` (`toLocaleString('en-IN', …)`) vs the deliberate no-`Intl` rule in `face/format.ts` | Timestamp strings can differ between server, browser and CI for the same instant |
-| 12 | **Unused dependencies and variables.** `@noble/hashes` is declared and never imported; `OWNER_EMAIL`, `INSTAGRAM_CLIENT_ID/SECRET/TOKEN_ENCRYPTION_KEY`, `PAYMENT_PROVIDER`, `PAYMENT_KEY`, `PAYMENT_WEBHOOK_SECRET`, `MODEL_BASE_URL`, `MODEL_NAME`, `MODEL_KEY` appear in `.env.example` and nowhere in code | `package.json`, `.env.example` | Install weight and a misleading configuration surface |
-| 13 | **Global mutable test seams.** Seven `set*Factory` setters mutate module state; `readInFlight` is a module boolean | `mind/registration.ts`, `voice/publish.ts`, `shop/registration.ts`, `shop/checkout.ts`, `shop/webhooks.ts`, `voice/read.ts` | Safe because vitest runs a single fork and production has one instance; parallel workers or multiple instances would interfere |
-| 14 | **One-off artefacts in the repo.** `scripts/quality-probe.mjs` reads `.env` and calls a live model provider (not wired to any npm script); `demo/index.html` is a 35 KB static design demo (not built, not linted) | `scripts/`, `demo/` | A stray run can spend money; the demo is documentation, not code |
-| 15 | **A screen-load outbound call.** `/sales` runs `retryPendingFacts` and `reconcilePayments` (a Razorpay list call) on every render | `src/app/sales/page.tsx:62-70` | Page latency and provider rate budget coupled to how often the owner opens a screen |
-| 16 | **`factsSince` truncates at 500 rows per kind** | `src/foundation/facts/read.ts:51-58` | A busy week silently reads a partial week; nothing reports the truncation |
+| 1 | **Dual-generation codebase** — legacy single-owner five-unit stack and newer project-scoped u1–u9 stack coexist and both are live/tested; 98 tables across two schema families, parallel route concepts (`/api/webhook/*` vs `/api/webhooks/*`, `/api/connection` vs `/api/instagram`, `/api/settings` vs `/api/console/settings`, `/api/queue` vs `/api/review`) | `src/db/schema.ts`, `src/foundation/{workspace,queue,...}` vs `src/foundation/{db,audit,...}`; `src/app/**` | Onboarding and regression risk; duplicated business concepts/UI; unclear single source of truth for new features |
+| 2 | **Middleware `PUBLIC_API` gap for new external POST routes** — `PUBLIC_API` contains `/api/webhook` and `/api/tick`, checked by exact/prefix+`/` (`middleware.ts:34,44-46`); `/api/webhooks/payment`, `/api/webhooks/instagram`, `/api/instagram/tick`, `/api/commerce/tick`, `/api/learning/tick` do not match, so the write-origin check (`middleware.ts:55-71`) would return 403 for provider/scheduler callers without `Origin` | `src/middleware.ts:34-71` | Production outage risk for signed webhooks and dedicated ticks unless exempted; also worth confirming with unit tests/integration |
+| 3 | **Migration metadata drift** — 15 SQL migrations through `0013_u2_operation_confirmation.sql`, two `0001_*` files (`0001_voice.sql`, `0001_u1_foundation.sql`), Drizzle snapshots only through `0006_snapshot.json`; PGlite applies concatenated sorted SQL while production uses `drizzle-kit migrate` | `drizzle/`, `drizzle/meta/_journal.json`, `src/db/client.ts:57-75` | Risk of schema divergence/migration generation confusion; snapshot-based tooling cannot represent tables after 0006 |
+| 4 | **Documentation/script drift** — README stops at U6; `test:unit` omits newer unit test folders; `test:e2e` omits `first-paint.spec.ts`; stale `TODO` and "stub" header in `media/storage.ts` despite implemented adapter | `README.md`, `package.json` scripts, `src/foundation/media/storage.ts:9-11,70-77` | Misleading contributor docs; some tests not run by named scripts |
+| 5 | **Unused dependencies / env surface** — `@noble/hashes` declared but unimported; `OWNER_EMAIL`, `INSTAGRAM_CLIENT_ID/SECRET/TOKEN_ENCRYPTION_KEY`, `PAYMENT_PROVIDER/KEY/WEBHOOK_SECRET`, `MODEL_BASE_URL/NAME/KEY` appear in `.env.example` but not read in `src/` | `package.json`, `.env.example` | Install weight and confusing configuration surface |
+| 6 | **Legacy production provisioning** — `src/db/seed.ts` refuses `NODE_ENV=production` and is the only writer of the legacy `account` row found; `OWNER_EMAIL` is unread; new owner sessions/projects depend on an existing account row | `src/db/seed.ts`, `src/db/client.ts`, `.env.example` | A clean production deploy needs an accounted provisioning path; release-blocking risk for fresh installs |
+| 7 | **Global mutable test seams / in-process singletons** — exported `__setReadyChecksForTest` (`api/ready/route.ts:14`), `setHealthTimeoutMsForTest` (`operations/health-config.ts`), legacy registry, global DB holder, `readInFlight`, `set*Factory` seams | `src/app/api/ready/route.ts`, `foundation/operations/health-config.ts`, legacy modules | Safe for single-fork tests/single process; problematic for parallel workers or multi-instance deployment |
+| 8 | **Rate limiter race and client-keyed buckets** — `checkRateLimit` selects, then inserts/updates in separate statements; bucket uses client address header | `src/foundation/auth/rate-limit.ts:25-65`, `auth/request.ts` | Concurrent requests can exceed limits; forged forwarding header shifts bucket absent trusted proxy |
+| 9 | **Large modules/monolith files** — top source files 1,100–2,100 lines (`reviewDesk.ts`, `commerce/repo.ts`, `components/console/islands.tsx`, `contentRepo.ts`, `ledger.ts`, `learning/repo.ts`, `dm.ts`, `refund.ts`, `publication.ts`, `provider/operations.ts`) | paths above | Harder review/testing; big client island bundle for console |
+| 10 | **Possible screen-load external calls in legacy `/sales`** — prior architecture note: `retryPendingFacts` / `reconcilePayments` on render (provider call coupled to page load) | `src/app/sales/page.tsx` | Page latency and provider budget coupling |
+| 11 | **Legacy seed/rate-limit/secret coupling** — new units reuse legacy `auth/request.ts`, `auth/session.ts` cookie helpers, `auth/rate-limit.ts`, and legacy `account`/`session` tables for login; sessions are mirrored into `owner_session` | `src/foundation/auth/*`, `src/foundation/auth/owner-session.ts` | Two session models sharing one cookie; changes to legacy auth affect both generations |
+| 12 | **One-off / non-product files in repo** — `scripts/quality-probe.mjs` reads `.env` and calls the live model; `demo/index.html` 35 KB static demo; `fix-aidlc-console-flash.ps1` AI-DLC/opencode Windows helper | `scripts/`, `demo/`, root | Stray live spend risk; repository noise; not linted/built |
+| 13 | **No formatter / no static analysis or dependency audit in CI** — ESLint + tsc only; no Prettier/Biome, no `npm audit`/SCA/SAST workflow | `eslint.config.mjs`, `.github/workflows/ci.yml` | Style consistency by hand; supply-chain/vulnerability checks manual |
+| 14 | **Test fixture secrets in repo** — fixed fixture secrets in `tests/setup.ts` and `playwright.config.ts`, legacy seed password refused in production | `tests/setup.ts:31-44`, `playwright.config.ts:41-61`, `src/db/seed.ts` | Acceptable test fixtures; must never be reused as production env values |
+| 15 | **Closed error code duplication** — each unit has its own error class/code list and console/route wrappers map codes to HTTP status | `commerce/errors.ts`, `content/contentRepo.ts`, `learning/errors.ts`, `instagram/errors.ts`, `console/errors.ts`, `api/*/shared.ts` | Many status maps to keep in sync; new codes need updates in multiple maps |
 
-No `TODO`, `FIXME`, `HACK` or `XXX` markers exist anywhere in `src/`, `tests/` or
-`scripts/`. No `eslint-disable` comments were found. No hard-coded credentials were
-found in source; the one planted password is the documented fixture
-(`owner@example.com` / `correct-horse-battery` in `src/db/seed.ts`, refused in
-production).
+## Notes on scan constraints
 
-## Architectural gaps
-
-- **No durable job queue.** `/api/tick` is the only driver; a missed tick is
-  recovered by the heartbeat banner and the `missed_run` line, not by replay. A
-  publish whose call never answered becomes `unknown` and waits for a human, which
-  is the correct product decision but not a scalable one.
-- **One tick does everything serially.** Expiry, missed, stranded, plan-change
-  apply, the 50-minute run, pending drains, up to 10 publishes and the read pass
-  all happen inside one request. A slow model run delays publishing for that tick.
-- **In-process single-flight for reads.** `readInFlight` does not survive multiple
-  instances; only the run lease is database-backed.
-- **Ports are structural, not enforced.** `ReadinessPorts`, `ImageStore`,
-  `ProductStore`, `PlatformClient`, `ModelClient`, `PaymentProvider` are TypeScript
-  types; nothing stops a module importing another unit's table directly, and
-  several modules do exactly that for reads (`mind/playbook.ts` reads
-  `publications`; `queue/readiness.ts` reads `products` and `comments`).
-- **A "one writer" rule enforced by comment.** The queue being the only writer of
-  its state, and one screen never computing a total, are tested in places but not
-  guarded mechanically.
-- **Time zone hard-coded.** IST is five and a half hours in six modules, the week
-  starts Monday, the run is 04:00, the rollover at 05:00. Multi-market means
-  threading a locale, not a config change.
-
-## What would block a much larger multi-project product
-
-These are structural, not cosmetic. Each one is a schema or process change, not a
-refactor:
-
-1. **No tenant dimension anywhere.** `workspace_settings` is one row keyed
-   `'primary'`; `stop_loss_state` and `run_lease` are one row each; `account`,
-   `account_link`, `session` and `rate_limit` are global; every unique index
-   (`weekStart`, `pattern + kind`, `platform + account_ref`, `providerPaymentId`)
-   is global. There is no `project_id`/`org_id`, no row-level security, no scoping
-   helper. Supporting N projects is a schema-wide migration plus a query-layer
-   rewrite, and the single-row tables must first become per-project rows.
-2. **One owner identity.** The branded `OwnerSession` is minted from a single
-   `account` row; the login route looks up one email. There is no user table
-   concept, no roles, no invitation, and no account creation path at all (finding
-   #1). Multi-tenant needs identity, membership and authorisation, none of which
-   exist.
-3. **One Instagram account and one payment account.** `account_link` is unique on
-   `platform + account_ref`; the connection screen owns "the" link. `Razorpay` keys
-   are process-wide env. N projects means N credentials with per-tenant storage and
-   per-tenant webhook routing — the webhook routes have no tenant resolution
-   because `notes.productId` is the only routing key.
-4. **Process-wide singletons.** The registry, the DB holder in `globalThis`, the
-   model/voice/shop context factories, `readInFlight`, and the env-derived client
-   config are all one-per-process. Horizontal scaling is possible for reads, but
-   the run/read/publish cadence assumes "one process does the work".
-5. **The clock is external and global.** A single `TICK_SECRET` proves the
-   scheduler; there is no per-project schedule, no job isolation, no fairness, and
-   one slow project's run blocks every other project's publish in that tick.
-6. **Prompt and model configuration are env, not data.** `MODEL_ENDPOINT`,
-   `MODEL_ID`, `SOURCE_ALLOWLIST` and the ₹500 lifetime cap are process constants.
-   Per-project models, budgets and source allowlists have no storage.
-7. **Business rules are global.** R1–R7 are one rule list for every account; the
-   price ladder, the 3/5/1 draft limits, the 10-item queue ceiling, the 48-hour
-   expiry, the five-download link and the four-week stop-loss are constants, not
-   per-project policy.
-8. **No API versioning or public contract.** Handlers are internal Next routes with
-   `{ok, error}` bodies and no version prefix or OpenAPI document. An external
-   product surface would need a versioned contract layer.
-9. **Money and locale are single-market.** Integer paise, ₹ formatting with Indian
-   grouping, `Asia/Kolkata` in the schedule default, and Razorpay as the only rail.
-10. **Test seams are module globals.** Seven setter-based seams assume one process
-    and one test worker; a larger suite would need real dependency injection to
-    parallelise.
+- No build/test/lint/app start was executed (scan-only brief).
+- Real `.env`/`.env.local` files were not opened; only `.env.example` and test
+  configuration were read.
+- AI-DLC tooling trees and build outputs/dependency folders/caches were skipped.
+- Findings are source-read observations; the middleware `PUBLIC_API` and
+  provisioning points should be confirmed by the requirement/design stages before
+  relying on them in production.

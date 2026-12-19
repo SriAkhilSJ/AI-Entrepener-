@@ -1,0 +1,54 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-loop-skeleton",
+  "upstream": {
+    "acceptanceCriteria": ["AC1.4.1", "AC1.4.2", "AC1.4.3", "AC1.4.4"],
+    "businessRules": ["BR1.1", "BR1.2", "BR1.3", "BR1.4"],
+    "contracts": ["C05", "C09"],
+    "requirements": ["FR1.4", "FR1.5", "FR4.3", "FR6.4", "FR8.1", "FR8.2"]
+  },
+  "tests": {
+    "tests/skeleton/loop.test.ts": ["happy path", "per-seam failure", "U1 reset"],
+    "tests/skeleton/seams.test.ts": ["BR1.1", "BR1.2", "BR1.3", "C05", "C09", "FR6.4", "stub probes"]
+  },
+  "upstream_ids": [
+    "AC1.4.1", "AC1.4.2", "AC1.4.3", "AC1.4.4",
+    "NFR3.1", "NFR3.2", "NFR3.3", "NFR3.4", "NFR3.5",
+    "NFR1.1", "NFR1.2", "NFR1.3", "NFR1.4", "NFR1.5", "NFR1.6", "NFR1.7",
+    "NFR2.6", "NFR2.7", "NFR2.8", "NFR2.1", "NFR2.2", "NFR2.3", "NFR2.4",
+    "NFR4.5", "NFR4.6", "NFR4.7",
+    "BR1.1", "BR1.2", "BR1.3", "BR1.4"
+  ],
+  "coverage": [
+    { "id": "AC1.4.1", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "AC1.4.2", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "AC1.4.3", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "AC1.4.4", "status": "OK", "target": "tests/skeleton/loop.test.ts" },
+    { "id": "NFR3.1", "status": "N/A", "target": "no new runtime path in U1; stubbed seams only" },
+    { "id": "NFR3.2", "status": "N/A", "target": "no new console bundle in U1" },
+    { "id": "NFR3.3", "status": "N/A", "target": "no new navigation path in U1" },
+    { "id": "NFR3.4", "status": "OK", "target": "tests/skeleton/loop.test.ts" },
+    { "id": "NFR3.5", "status": "N/A", "target": "no new database queries or migrations in U1" },
+    { "id": "NFR1.1", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "NFR1.2", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "NFR1.3", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "NFR1.4", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "NFR1.5", "status": "N/A", "target": "no new permission surface in U1; existing boundaries reused" },
+    { "id": "NFR1.6", "status": "N/A", "target": "no new auth path in U1" },
+    { "id": "NFR1.7", "status": "N/A", "target": "no new token-deletion path in U1" },
+    { "id": "NFR2.6", "status": "N/A", "target": "no new load/capacity targets in U1" },
+    { "id": "NFR2.7", "status": "N/A", "target": "no new schema or migrations in U1" },
+    { "id": "NFR2.8", "status": "OK", "target": "tests/skeleton/loop.test.ts" },
+    { "id": "NFR2.1", "status": "N/A", "target": "no new reliability surface in U1" },
+    { "id": "NFR2.2", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "NFR2.3", "status": "OK", "target": "tests/skeleton/loop.test.ts" },
+    { "id": "NFR2.4", "status": "OK", "target": "tests/skeleton/loop.test.ts" },
+    { "id": "NFR4.5", "status": "N/A", "target": "no new observability surface in U1; existing observability reused" },
+    { "id": "NFR4.6", "status": "N/A", "target": "no new metrics/dashboards/alerts/traces in U1" },
+    { "id": "NFR4.7", "status": "OK", "target": "tests/skeleton/loop.test.ts" },
+    { "id": "BR1.1", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "BR1.2", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "BR1.3", "status": "OK", "target": "tests/skeleton/seams.test.ts" },
+    { "id": "BR1.4", "status": "OK", "target": "tests/skeleton/seams.test.ts" }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "stage": "nfr-design",
+  "unit": "u2-foundation-security-console",
+  "upstream_ids": [
+    "NFR3.1", "NFR3.2", "NFR3.3", "NFR3.4", "NFR3.5", "NFR3.6", "NFR3.7",
+    "NFR1.1", "NFR1.2", "NFR1.3", "NFR1.4", "NFR1.5", "NFR1.6", "NFR1.7", "NFR1.8", "NFR1.9", "NFR1.10", "NFR1.11",
+    "NFR2.1", "NFR2.2", "NFR2.3", "NFR2.4",
+    "NFR4.1", "NFR4.2", "NFR4.3", "NFR4.4", "NFR4.5"
+  ],
+  "coverage": [
+    { "id": "NFR3.1", "status": "OK", "target": "No new model/provider calls; auth checks are in-process" },
+    { "id": "NFR3.2", "status": "OK", "target": "Existing console JS budget gate (<=180 KB gzipped)" },
+    { "id": "NFR3.3", "status": "OK", "target": "Existing p95 navigation timing gate" },
+    { "id": "NFR3.4", "status": "OK", "target": "PGlite fixtures + stubbed seams in CI" },
+    { "id": "NFR3.5", "status": "OK", "target": "No new database queries beyond permission-mode entities" },
+    { "id": "NFR3.6", "status": "OK", "target": "Synchronous in-process lookups (< 1ms)" },
+    { "id": "NFR3.7", "status": "OK", "target": "O(1) session validation (< 5ms)" },
+    { "id": "NFR1.1", "status": "OK", "target": "Existing owner session + same-origin boundary" },
+    { "id": "NFR1.2", "status": "OK", "target": "Existing provider signature + scheduler credential boundary" },
+    { "id": "NFR1.3", "status": "OK", "target": "Redacting logger/audit; fixtures contain no secrets" },
+    { "id": "NFR1.4", "status": "OK", "target": "Fail-closed cap/pause read model (treat unreadable as paused)" },
+    { "id": "NFR1.5", "status": "OK", "target": "Permission modes internal-only; public actions require owner approval" },
+    { "id": "NFR1.6", "status": "OK", "target": "Single owner account; no sign-up path" },
+    { "id": "NFR1.7", "status": "OK", "target": "Immediate Instagram token deletion on disconnect/revocation" },
+    { "id": "NFR1.8", "status": "OK", "target": "Permission requests expire after 24h; expiry recorded in audit" },
+    { "id": "NFR1.9", "status": "OK", "target": "Allow Once consumed once or expires 24h; Allow Automatically bounded 30-day" },
+    { "id": "NFR1.10", "status": "OK", "target": "V1 data inventory; no card/bank details; retention/erasure rules" },
+    { "id": "NFR1.11", "status": "OK", "target": "Audit entries without secrets/tokens" },
+    { "id": "NFR2.1", "status": "OK", "target": "No new load/capacity targets; reuse existing DB handle/job runner" },
+    { "id": "NFR2.2", "status": "OK", "target": "No new schema beyond permission-mode entities" },
+    { "id": "NFR2.3", "status": "OK", "target": "O(1) permission-mode reads; no N+1 queries" },
+    { "id": "NFR2.4", "status": "OK", "target": "Integration tests use in-memory fixtures and stubbed seams" },
+    { "id": "NFR4.1", "status": "OK", "target": "Append-only audit, transactional boundaries, free-tier backup/restore" },
+    { "id": "NFR4.2", "status": "OK", "target": "Fail-closed on unreadable cap/pause state" },
+    { "id": "NFR4.3", "status": "OK", "target": "Permission requests expire gracefully (24h)" },
+    { "id": "NFR4.4", "status": "OK", "target": "No live external calls in tests" },
+    { "id": "NFR4.5", "status": "OK", "target": "Existing tests remain green" }
+  ]
+}
